@@ -20,6 +20,11 @@ export function runBoundCodecTests(): void {
   for (const mb of MODEL_BYTES) {
     const codec = createModernFractalCodec(mb);
     if (codec.modelByte !== mb) throw new Error(`[boundcodec] codec.modelByte ${codec.modelByte} !== ${mb}`);
+    // 0x16 SET_CHANNEL is GATED (status-5 stub on fw13) — it must not be a
+    // member of the production codec. The supported path is func 0x0B.
+    if ('buildSetChannelNative' in codec) {
+      throw new Error('[boundcodec] gated 0x16 builder leaked into the production codec');
+    }
 
     const frames: Record<string, number[] | number[][]> = {
       buildSetParameter: codec.buildSetParameter(58, 1, 3),
@@ -27,7 +32,6 @@ export function runBoundCodecTests(): void {
       buildGetParameter: codec.buildGetParameter(58, 1),
       buildSetBypass: codec.buildSetBypass(58, true),
       buildSetChannel: codec.buildSetChannel(58, 1),
-      buildSetChannelNative: codec.buildSetChannelNative(58, 1),
       buildSetScene: codec.buildSetScene(2),
       buildSetSceneNative: codec.buildSetSceneNative(2),
       buildSetGridCell: codec.buildSetGridCell({ row: 1, col: 1, blockId: 58, rows: 4 }),

@@ -61,7 +61,14 @@ export const SUB_PARAM_FLAGS = 0x1b;
 export const SUB_TYPED_GET = 0x09;
 export const SUB_GLOBAL_TABLE = 0x4b;
 export const SUB_PRESET_DIRECTORY = 0x2a;
-export const SUB_ENUM_LABEL_SWEEP = 0x1c;
+/**
+ * fn=0x01 sub 0x1C — the DEFINITION record view (36 raw bytes -> a 65-byte
+ * reply). The old name `SUB_ENUM_LABEL_SWEEP` was wrong (catalogue D-10): the
+ * enum-label view is 0x1F, not 0x1C.
+ */
+export const SUB_DEFINITION_RECORD = 0x1c;
+/** @deprecated misnomer — 0x1C is the definition record; the label view is 0x1F. */
+export const SUB_ENUM_LABEL_SWEEP = SUB_DEFINITION_RECORD;
 export const SUB_ENUM_LIST = 0x56;
 /** Write sub-actions (editor → device): block insert / cell-select / store / routing. */
 export const SUB_GRID_INSERT = 0x32;
@@ -91,7 +98,7 @@ export const GEN3_RESPONSE_LENGTHS: Readonly<Record<number, number>> = Object.fr
   [0x19]: 23,
   [0x25]: 23,
   [0x27]: 23,
-  [SUB_ENUM_LABEL_SWEEP]: 65,
+  [SUB_DEFINITION_RECORD]: 65,
 });
 
 /** Bodies page every 256 values (FM9-confirmed: a 588-value burst paged 256+256+76). */

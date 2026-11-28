@@ -43,7 +43,7 @@ import {
 } from '../../shared/septet32.js';
 import { encode14, decode14, packValue16, unpackValue16 } from '../../shared/septet16.js';
 import { decodeSeptetStream } from '../../shared/septetStream.js';
-import { buildFunc1Request } from '../common/container.js';
+import { buildFunc1Request, parseFunc1Reply } from '../common/container.js';
 import {
   LARGE_RECORD_FUNCS,
   assertLargeRecordGroupSupported,
@@ -138,7 +138,18 @@ export const FN_PARAMETER_SETGET = 0x01;
 /** III parameter SETGET sub-action codes (pos 6-7 of the envelope). */
 const SUB_ACTION_SET_TYPED: readonly [number, number] = [0x09, 0x00];
 const SUB_ACTION_STATE_BROADCAST: readonly [number, number] = [0x04, 0x01];
-export const SUB_ACTION_SET_CHANNEL_NATIVE: readonly [number, number] = [0x16, 0x00];
+/**
+ * func-1 sub-op 0x16 — SET_CHANNEL at the sub-op level, REJECTED on FM3
+ * firmware 13: the FW13S image resolves it to a constant `movs r3,#5`
+ * status-5 stub (canonical spec `func:0x01/sub:0x16`, C-03; audit D-06,
+ * M-17). It is gated (`GEN3_GATED_SUBOPS` in `gen3/common/telemetry.ts`) and
+ * kept here only as the captured-frame record.
+ *
+ * The supported channel write is func 0x0B SET — `buildSetChannel`.
+ */
+export const SUB_ACTION_SET_CHANNEL_NATIVE_REJECTED: readonly [number, number] = [0x16, 0x00];
+/** @deprecated the op is a status-5 reject on fw13 — use `buildSetChannel` (func 0x0B). */
+export const SUB_ACTION_SET_CHANNEL_NATIVE = SUB_ACTION_SET_CHANNEL_NATIVE_REJECTED;
 export const SUB_ACTION_SET_SCENE_NATIVE: readonly [number, number] = [0x24, 0x00];
 
 /** Logical 14-bit sub-op of a legacy `[lo, hi]` wire pair. */
@@ -418,33 +429,106 @@ export function buildGetParameter(
 }
 
 /**
- * GET CURRENT TYPE NAME (function 0x01, sub-action 0x1F 0x00).
+ * func-1 sub-op 0x1F — ONE ENUM LABEL AT ORDINAL SS (canonical spec v2.0.0,
+ * `func:0x01/sub:0x1F`; also the definition-walk existence probe).
  *
- * The gen-3 editor reads a block's current type/model NAME with this sub-action
- * (effectId + the block's "type" paramId as the target; the value field stays
- * zero). The device replies with the long fn=0x01 GET frame whose display-string
- * region carries the model name — decode the reply with `parseGetParameterResponse`
- * (`.displayString`). Byte-confirmed on FM9 fw 11.0 (capture 2026-06-19): the
- * reverb/amp/drive type reads returned "Small Room" / "59 Bassguy Bright" /
- * "Rat Distortion". (`buildGetParameter`'s `09 00` GET elicits the same
- * display-string reply; this `1F 00` form matches what the editor sends.)
+ * The ordinal rides the 5-septet `value` field; the reply payload is the label
+ * string. Status 3/5 on a probe is a normal answer. The old "current type name"
+ * reading was a MISNOMER (audit D-11): that builder always sent ordinal 0, so
+ * it read label 0 of the enum table, never "the current type".
+ */
+export const SUB_ACTION_ENUM_LABEL = 0x1f;
+/** @deprecated misnomer — same 0x1F sub-op is `SUB_ACTION_ENUM_LABEL`. */
+export const SUB_ACTION_GET_TYPE_NAME = SUB_ACTION_ENUM_LABEL;
+
+/**
+ * Build an ENUM-LABEL-AT-ORDINAL request (fn=0x01 sub `1F 00`).
  *
  * Wire (23 bytes): `F0 00 01 74 <model> 01 1F 00 <eid:14b LE> <pid:14b LE>
- *  00*9 <cks> F7`. Read-only; carries no value, mutates nothing.
+ *  <ordinal:5-septet u32> 00 00 00 00 <cks> F7`. Read-only.
+ *
+ * `ordinal` is the enum label to fetch (the parameter's raw value for the
+ * "current" label). Decode the reply with `parseEnumLabelResponse`.
  */
-export const SUB_ACTION_GET_TYPE_NAME = 0x1f;
+export function buildRequestEnumLabel(
+  effectId: number,
+  paramId: number,
+  ordinal: number,
+  modelByte: number = AXE_FX_III_MODEL_ID,
+): number[] {
+  if (!Number.isInteger(ordinal) || ordinal < 0 || ordinal > 0xffffffff) {
+    throw new Error(`buildRequestEnumLabel: ordinal ${ordinal} is not a 32-bit enum ordinal`);
+  }
+  return buildFunc1Request({
+    model: modelByte,
+    subOp: SUB_ACTION_ENUM_LABEL,
+    effectId,
+    paramId,
+    value: ordinal,
+  });
+}
 
+/** A decoded fn=0x01 sub `1F` reply: the enum label at the requested ordinal. */
+export interface Gen3EnumLabel {
+  /** Echoed logical sub-op (0x1F). */
+  readonly subOp: number;
+  /** Echoed block id. */
+  readonly effectId: number;
+  /** Echoed parameter id. */
+  readonly paramId: number;
+  /** Ordinal echoed in the value field — the label that was read. */
+  readonly ordinal: number;
+  /** Validity word (`FUNC1_STATUS`): 0 ok / 3 pid out of range / 5 declined. */
+  readonly status: number;
+  /** The label, decoded from the declared payload and cut at the first NUL. */
+  readonly label: string;
+}
+
+/**
+ * Decode one ENUM-LABEL-AT-ORDINAL reply (fn=0x01 sub `1F 00`) through the
+ * canonical func-1 reply parser: declared `len`, septet stream, checksum and the
+ * echoed sub/eid/pid are all validated before the label is trusted.
+ *
+ * The payload is a fixed-width label buffer, NUL-terminated, so the label is the
+ * leading run up to the first NUL (the same rule `cache/liveWalk.ts` applies to
+ * a `0x1F` reply).
+ */
+export function parseEnumLabelResponse(
+  bytes: readonly number[],
+  modelByte: number = AXE_FX_III_MODEL_ID,
+  what = 'parseEnumLabelResponse',
+): Gen3EnumLabel {
+  const reply = parseFunc1Reply(bytes, { model: modelByte, subOp: SUB_ACTION_ENUM_LABEL }, what);
+  let end = 0;
+  while (end < reply.payloadBytes.length && reply.payloadBytes[end] !== 0x00) end += 1;
+  return {
+    subOp: reply.subOp,
+    effectId: reply.effectId,
+    paramId: reply.paramId,
+    ordinal: reply.valueU32,
+    status: reply.status,
+    label: String.fromCharCode(...Array.from(reply.payloadBytes.subarray(0, end))),
+  };
+}
+
+/**
+ * @deprecated MISNOMER (catalogue C-14, audit D-11). Sub 0x1F is ONE ENUM LABEL
+ * AT ORDINAL SS, not a "current type name" read — use `buildRequestEnumLabel`
+ * and pass the parameter's current raw value as the ordinal.
+ *
+ * This wrapper is byte-compatible with the old builder: it emits ordinal 0
+ * (label zero of the enum table), which is what the old name always sent. The
+ * catalogue has no separate "current type name" operation for this sub-op; the
+ * display-string reads this library captured arrived on a `09 00` GET reply
+ * (`parseGen3SetValueEcho().displayName`), and the catalogue's per-pid 32-byte
+ * label read is sub 0x1A (not implemented here).
+ */
 export function buildRequestCurrentTypeName(
   effectId: number,
   typeParamId: number,
   modelByte: number = AXE_FX_III_MODEL_ID,
 ): number[] {
-  return buildFunc1Request({
-    model: modelByte,
-    subOp: SUB_ACTION_GET_TYPE_NAME,
-    effectId,
-    paramId: typeParamId,
-  });
+  return buildRequestEnumLabel(effectId, typeParamId, 0, modelByte);
 }
 
 /**
@@ -1659,23 +1743,27 @@ export function buildSetChannel(
 }
 
 /**
- * SET CHANNEL via FM3-Edit's fn=0x01 native write shape.
+ * FM3-Edit's captured fn=0x01 `16 00` channel frame — GATED / NOT A PRODUCTION
+ * BUILDER.
  *
- * FM3-Edit 2026-07 capture: Amp channel A/B uses sub-action `16 00`,
- * effectId = block id, paramId = 0, and the channel index as a raw 32-bit
- * integer in the fn=0x01 value field. This is intentionally separate from
- * `buildSetChannel` (the public-spec 0x0B frame) because non-FM3 devices are
- * not yet capture-confirmed for this write path.
+ * The catalogue resolves func-1 sub 0x16 to a CONSTANT STATUS-5 STUB on FM3
+ * firmware 13.00-beta-3 (`func:0x01/sub:0x16`, C-03; audit D-06, M-17), so a
+ * real unit rejects it and the channel never changes. The supported channel
+ * write is func 0x0B SET — `buildSetChannel`, which is hardware-exercised.
+ *
+ * Deliberately NOT exported by the package barrel and NOT a member of
+ * `ModernFractalCodec`; 0x16 is listed in `GEN3_GATED_SUBOPS`. This function
+ * stays module-local so the captured bytes remain reproducible offline.
  */
-export function buildSetChannelNative(
+export function buildSetChannelNativeUnverified(
   effectId: number,
   channel: 0 | 1 | 2 | 3,
   modelByte: number = AXE_FX_III_MODEL_ID,
 ): number[] {
   if (!Number.isInteger(channel) || channel < 0 || channel > 3) {
-    throw new Error(`buildSetChannelNative: channel ${channel} out of range (0..3 = A..D)`);
+    throw new Error(`buildSetChannelNativeUnverified: channel ${channel} out of range (0..3 = A..D)`);
   }
-  return buildFn01RawValueFrame(SUB_ACTION_SET_CHANNEL_NATIVE, effectId, 0, channel, modelByte);
+  return buildFn01RawValueFrame(SUB_ACTION_SET_CHANNEL_NATIVE_REJECTED, effectId, 0, channel, modelByte);
 }
 
 /** GET CHANNEL (function 0x0B with `dd=0x7F`). */
@@ -2315,7 +2403,10 @@ export interface ModernFractalCodec {
   /** CONTINUOUS SET (sub 52 00): `normalized` in [0,1] → float32(normalized) @pos12. */
   buildSetParameterContinuous(effectId: number, paramId: number, normalized: number): number[];
   buildGetParameter(effectId: number, paramId: number): number[];
-  /** GET CURRENT TYPE NAME (sub 1F 00): reply decodes via parseGetParameterResponse().displayString. */
+  /** ENUM LABEL AT ORDINAL (sub 1F 00): ordinal in the value field; reply = `parseEnumLabelResponse`. */
+  buildRequestEnumLabel(effectId: number, paramId: number, ordinal: number): number[];
+  parseEnumLabelResponse(bytes: readonly number[]): ReturnType<typeof parseEnumLabelResponse>;
+  /** @deprecated misnomer for sub 0x1F (always ordinal 0) — use buildRequestEnumLabel. */
   buildRequestCurrentTypeName(effectId: number, typeParamId: number): number[];
   isGetParameterResponse(bytes: readonly number[]): boolean;
   parseGetParameterResponse(
@@ -2323,7 +2414,6 @@ export interface ModernFractalCodec {
   ): ReturnType<typeof parseGetParameterResponse>;
   buildSetBypass(effectId: number, bypassed: boolean): number[];
   buildSetChannel(effectId: number, channel: 0 | 1 | 2 | 3): number[];
-  buildSetChannelNative(effectId: number, channel: 0 | 1 | 2 | 3): number[];
   buildSetScene(sceneIndex: number): number[];
   buildSetSceneNative(sceneIndex: number): number[];
   buildSetGridCell(opts: { row: number; col: number; blockId: number; rows?: number }): number[];
@@ -2407,10 +2497,11 @@ export function createModernFractalCodec(
     buildSetParameter: (e, p, v) => buildSetParameter(e, p, v, modelByte),
     buildSetParameterContinuous: (e, p, v) => buildSetParameterContinuous(e, p, v, modelByte),
     buildGetParameter: (e, p) => buildGetParameter(e, p, modelByte),
+    buildRequestEnumLabel: (e, p, o) => buildRequestEnumLabel(e, p, o, modelByte),
+    parseEnumLabelResponse: (b) => parseEnumLabelResponse(b, modelByte),
     buildRequestCurrentTypeName: (e, p) => buildRequestCurrentTypeName(e, p, modelByte),
     buildSetBypass: (e, b) => buildSetBypass(e, b, modelByte),
     buildSetChannel: (e, c) => buildSetChannel(e, c, modelByte),
-    buildSetChannelNative: (e, c) => buildSetChannelNative(e, c, modelByte),
     buildSetScene: (s) => buildSetScene(s, modelByte),
     buildSetSceneNative: (s) => buildSetSceneNative(s, modelByte),
     buildSetGridCell: (opts) => buildSetGridCell(opts, modelByte),

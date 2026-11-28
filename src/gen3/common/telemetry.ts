@@ -32,8 +32,9 @@
  * GATED — deliberately NOT exposed: `0x9F` (C-01 OPEN: preset header vs cab/IR
  * record read, two competing payload layouts), `0xA0` (U-14: an unexplained
  * constant probe), the request-dependent typed-block accessors (`0x02`-`0x07`,
- * `0x18`, `0x83`) and the whole forwarded-generic namespace. See
- * `GEN3_GATED_SUBOPS`; none of them has a builder in this module.
+ * `0x18`, `0x83`), the whole forwarded-generic namespace, and the rejected
+ * `0x16` SET_CHANNEL stub (C-03: use func 0x0B SET). See `GEN3_GATED_SUBOPS`;
+ * none of them has a production builder here.
  *
  * Pure code, browser-safe, transport-independent: no I/O, no scheduling.
  */
@@ -206,7 +207,12 @@ export function isGen3TelemetryVerified(model: number, subOp: number): boolean {
   return profile !== undefined && profile.validatedSubOps.includes(subOp);
 }
 
-/** Ops that are known but deliberately NOT implemented here, with the reason. */
+/**
+ * Ops that are known but deliberately NOT implemented here, with the reason.
+ * Includes the one gated WRITE that shares this list: func-1 sub 0x16
+ * (SET_CHANNEL) is a constant status-5 stub on FM3 fw13 — the supported
+ * channel write is func 0x0B SET (`buildSetChannel`).
+ */
 export interface Gen3GatedSubOp {
   readonly subOp: number;
   readonly id: string;
@@ -224,6 +230,13 @@ export const GEN3_GATED_SUBOPS: readonly Gen3GatedSubOp[] = Object.freeze([
     subOp: 0xa0,
     id: 'func:0x01/sub:0xA0',
     reason: 'U-14 — a constant 0.85f fingerprint probe; purpose unknown, no consumer',
+  }),
+  Object.freeze({
+    subOp: 0x16,
+    id: 'func:0x01/sub:0x16',
+    reason:
+      'C-03 / D-06 — FW13S resolves sub 0x16 to a constant status-5 stub (no receipt of a successful ' +
+      'channel change on any build, M-17); the supported channel write is func 0x0B SET (`buildSetChannel`)',
   }),
   ...([0x02, 0x03, 0x04, 0x06, 0x07, 0x18, 0x83] as const).map((subOp) =>
     Object.freeze({

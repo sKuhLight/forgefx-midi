@@ -10,9 +10,10 @@
  * packing fails here first.
  *
  * Migrated authors covered:
- *   - gen3/axe-fx-iii/setParam.ts  SET (0x09/0x52), GET, 0x1F type name, 0x1B
+ *   - gen3/axe-fx-iii/setParam.ts  SET (0x09/0x52), GET, 0x1F enum label, 0x1B
  *     raw GET is readPolls; 0x26 store, 0x27 switch, 0x32 grid insert,
- *     0x30/0x33 selector, 0x28/0x2B name writes, 0x16 native channel
+ *     0x30/0x33 selector, 0x28/0x2B name writes, and the gated 0x16 captured
+ *     frame (kept module-local, never a production builder)
  *   - gen3/axe-fx-iii/telemetry.ts 0x19 tuner / output-meter / block-monitor polls
  *   - gen3/axe-fx-iii/readPolls.ts 0x1B raw value, 0x01/0x1A point reads
  *   - cache/liveWalk.ts + cache/gen3WalkModel.ts self-describe queries
@@ -30,7 +31,7 @@ import {
   buildSetParameter,
   buildSetParameterContinuous,
   buildGetParameter,
-  buildRequestCurrentTypeName,
+  buildRequestEnumLabel,
   buildSetGridCell,
   buildSetGridRouting,
   buildSetGridSelector,
@@ -39,7 +40,6 @@ import {
   buildSetSceneName,
   buildStorePreset,
   buildSwitchPresetSysEx,
-  buildSetChannelNative,
   buildTunerPoll,
   buildOutputMeterPoll,
   buildBlockMonitorPoll,
@@ -48,6 +48,9 @@ import {
   buildBlockDescriptorRead,
   buildParamInfoRead,
 } from '../../../src/gen3/axe-fx-iii/index.js';
+// 0x16 is GATED (not exported by the barrel): the frame is pinned as a captured
+// record only, never as a production builder. See `channel-path.test.ts`.
+import { buildSetChannelNativeUnverified } from '../../../src/gen3/axe-fx-iii/setParam.js';
 import { buildDefQuery, buildValueQuery, buildEnumQuery } from '../../../src/cache/liveWalk.js';
 import {
   buildBlockDescriptorQuery,
@@ -100,8 +103,8 @@ const cases: Case[] = [
     want: 'f000017411010900420000000000000000000000005ef7',
   },
   {
-    label: 'buildRequestCurrentTypeName FM3 reverb (0x1F sub-op)',
-    built: () => buildRequestCurrentTypeName(66, 6, 0x11),
+    label: 'buildRequestEnumLabel FM3 reverb (0x1F sub-op, ordinal 0)',
+    built: () => buildRequestEnumLabel(66, 6, 0, 0x11),
     want: 'f000017411011f00420006000000000000000000004ef7',
   },
   {
@@ -115,8 +118,8 @@ const cases: Case[] = [
     want: 'f000017411012700000000005b03000000000000006af7',
   },
   {
-    label: 'buildSetChannelNative FM3 channel C (0x16, raw u32 value)',
-    built: () => buildSetChannelNative(1, 2, 0x11),
+    label: 'buildSetChannelNativeUnverified FM3 channel C (GATED 0x16 captured frame, not production)',
+    built: () => buildSetChannelNativeUnverified(1, 2, 0x11),
     want: 'f0000174110116000100000002000000000000000000f7',
   },
   {

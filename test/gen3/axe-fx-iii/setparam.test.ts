@@ -19,7 +19,6 @@ import {
   buildSetBypass,
   buildGetBypass,
   buildSetChannel,
-  buildSetChannelNative,
   buildGetChannel,
   buildSetScene,
   buildSetSceneNative,
@@ -55,6 +54,8 @@ import {
   resolveGen3EnumOrdinal,
   createModernFractalCodec,
 } from '../../../src/gen3/axe-fx-iii/index.js';
+// GATED 0x16 captured frame: module-local, not part of the package barrel.
+import { buildSetChannelNativeUnverified } from '../../../src/gen3/axe-fx-iii/setParam.js';
 import { FM3_ENUM_OVERRIDES } from '../../../src/gen3/fm3/index.js';
 import { FM9_ENUM_OVERRIDES } from '../../../src/gen3/fm9/index.js';
 import { AXE3_ENUM_OVERRIDES } from '../../../src/gen3/axe-fx-iii/index.js';
@@ -85,8 +86,8 @@ const cases: Case[] = [
   { label: 'buildSetChannel(46, 1)', built: buildSetChannel(46, 1), expected: 'f0000174100b2e000131f7' },
   { label: 'buildSetChannel(46, 3)', built: buildSetChannel(46, 3), expected: 'f0000174100b2e000333f7' },
   { label: 'buildGetChannel(46)', built: buildGetChannel(46), expected: 'f0000174100b2e007f4ff7' },
-  { label: 'buildSetChannelNative(58, 0, 0x11) — FM3-Edit Amp A capture', built: buildSetChannelNative(58, 0, 0x11), expected: 'f0000174110116003a00000000000000000000000039f7' },
-  { label: 'buildSetChannelNative(58, 1, 0x11) — FM3-Edit Amp B capture', built: buildSetChannelNative(58, 1, 0x11), expected: 'f0000174110116003a00000001000000000000000038f7' },
+  { label: 'buildSetChannelNativeUnverified(58, 0, 0x11) — GATED 0x16 captured frame (status-5 on fw13), NOT production', built: buildSetChannelNativeUnverified(58, 0, 0x11), expected: 'f0000174110116003a00000000000000000000000039f7' },
+  { label: 'buildSetChannelNativeUnverified(58, 1, 0x11) — GATED 0x16 captured frame (status-5 on fw13), NOT production', built: buildSetChannelNativeUnverified(58, 1, 0x11), expected: 'f0000174110116003a00000001000000000000000038f7' },
 
   // 0x0C SET/GET SCENE
   { label: 'buildSetScene(0)', built: buildSetScene(0), expected: 'f0000174100c0019f7' },

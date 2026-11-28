@@ -80,6 +80,7 @@ import { runVp4SetParamTests, VP4_SETPARAM_CASE_COUNT } from './gen3/vp4/setpara
 import { runVp4StructureBlobTests, VP4_STRUCTUREBLOB_CASE_COUNT } from './gen3/vp4/structureblob.test.js';
 import { runDiscreteOverlayTests, DISCRETE_OVERLAY_CASE_COUNT } from './gen3/discrete-overlay.test.js';
 import { runGen3TypeNameTests, GEN3_TYPENAME_CASE_COUNT } from './gen3/axe-fx-iii/typename.test.js';
+import { runGen3ChannelPathTests, GEN3_CHANNEL_PATH_CASE_COUNT } from './gen3/axe-fx-iii/channel-path.test.js';
 import { runAm4InternalFromDisplayTests, AM4_INTERNAL_FROM_DISPLAY_CASE_COUNT } from './am4/internalfromdisplay.test.js';
 import { runAxeFxIIApplicabilityTests, AXEFX2_APPLICABILITY_CASE_COUNT } from './gen2/axe-fx-ii/applicability.test.js';
 import { runSharedDisplayScaleTests, SHARED_DISPLAYSCALE_CASE_COUNT } from './shared/displayscale.test.js';
@@ -259,6 +260,7 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `vp4/structureblob (${VP4_STRUCTUREBLOB_CASE_COUNT} goldens)`, run: runVp4StructureBlobTests },
   { name: `gen3/discrete-overlay (${DISCRETE_OVERLAY_CASE_COUNT} cases)`, run: runDiscreteOverlayTests },
   { name: `gen3/typename (${GEN3_TYPENAME_CASE_COUNT} goldens)`, run: runGen3TypeNameTests },
+  { name: `gen3/channel-path (${GEN3_CHANNEL_PATH_CASE_COUNT} cases: 0x16 gated, func 0x0B is the channel write)`, run: runGen3ChannelPathTests },
   { name: `gen3/params-ranges-agree (${PARAMS_RANGES_AGREE_CASE_COUNT} cases)`, run: runParamsRangesAgreeTests },
   { name: `gen3/enum-overlay-device-truth (${ENUM_OVERLAY_DEVICE_TRUTH_CASE_COUNT} cases)`, run: runEnumOverlayDeviceTruthTests },
   { name: `am4/internalFromDisplay (${AM4_INTERNAL_FROM_DISPLAY_CASE_COUNT} cases)`, run: runAm4InternalFromDisplayTests },

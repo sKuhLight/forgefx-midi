@@ -33,8 +33,17 @@
  *   - SET_PRESET_NAME / SET_SCENE_NAME — names are query-only.
  */
 import { fractalChecksum } from '../../shared/checksum.js';
-import { packValueChunked, unpackValueChunked } from '../../shared/packValue.js';
+import { unpackValueChunked } from '../../shared/packValue.js';
+import {
+  decode5SeptetFloat32,
+  encode5SeptetFloat32,
+  float32Bits,
+  pack5Septet32,
+  unpack5Septet32,
+} from '../../shared/septet32.js';
 import { encode14, decode14, packValue16, unpackValue16 } from '../../shared/septet16.js';
+import { decodeSeptetStream } from '../../shared/septetStream.js';
+import { buildFunc1Request } from '../common/container.js';
 import {
   LARGE_RECORD_FUNCS,
   assertLargeRecordGroupSupported,
@@ -132,6 +141,11 @@ const SUB_ACTION_STATE_BROADCAST: readonly [number, number] = [0x04, 0x01];
 export const SUB_ACTION_SET_CHANNEL_NATIVE: readonly [number, number] = [0x16, 0x00];
 export const SUB_ACTION_SET_SCENE_NATIVE: readonly [number, number] = [0x24, 0x00];
 
+/** Logical 14-bit sub-op of a legacy `[lo, hi]` wire pair. */
+function subOpOf(subAction: readonly [number, number]): number {
+  return (subAction[0] & 0x7f) | ((subAction[1] & 0x7f) << 7);
+}
+
 /** Query sentinel — when this is the value byte, the device responds with current state. */
 export const QUERY_SENTINEL = 0x7f;
 
@@ -145,6 +159,12 @@ export const QUERY_SENTINEL = 0x7f;
  * Build an envelope: `F0 00 01 74 [model] [function] [payload...]
  * [checksum] F7`. Checksum covers everything from `F0` through the
  * last payload byte (XOR-7bit).
+ *
+ * NOT for `fn 0x01`. Every func-1 frame in this module goes through
+ * `buildFunc1Request` (`gen3/common/container.ts`), the single canonical
+ * func-1 container: the 15-byte header, the two-septet sub-op, the 5-septet
+ * value and the `len + ceil(len*8/7)` payload stream are encoded in one place
+ * (audit defect D-08). This helper remains for the other function bytes.
  */
 function buildEnvelope(
   fn: number,
@@ -207,75 +227,12 @@ function buildEnvelope(
 export { packValue16, unpackValue16 };
 
 /**
- * Pack a 32-bit unsigned value into five 7-bit septets, LSB-first.
- *
- * Mirrors the editor's canonical fn=0x01 payload builder in AxeEdit III:
- *
- *   pbVar4[6]  = (v >> 0)  & 0x7f
- *   pbVar4[7]  = (v >> 7)  & 0x7f
- *   pbVar4[8]  = (v >> 14) & 0x7f
- *   pbVar4[9]  = (v >> 21) & 0x7f
- *   pbVar4[10] = (v >> 28)
- *
- * Range: 0..2^32-1. For values in 0..16383, bytes 0-1 carry the low
- * 14 bits LSB-first and bytes 2-4 are zero (the low-14-bit prefix is
- * identical to `packValue16(v).slice(0, 2)`).
- *
- * The integer packer underlying `encode5SeptetFloat32`, which `buildSetParameter`
- * uses to place the float32 value32 field at pos 12-16. (The previous note that
- * this was "not used on the wire" reflected the pos-15 packValue16 misread,
- * corrected 2026-06-08.)
+ * The 5-septet 32-bit value codecs live in `shared/septet32.ts` — one canonical
+ * implementation (see package-1 report §9.2). Re-exported here because this
+ * codec's public surface has always exposed them; `pack5Septet32` is the integer
+ * packer behind `encode5SeptetFloat32`, which the `fn 0x01` SET builders use.
  */
-export function pack5Septet32(value: number): [number, number, number, number, number] {
-  if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) {
-    throw new Error(`pack5Septet32 input out of range (0..2^32-1): ${value}`);
-  }
-  return [
-    (value >>> 0) & 0x7f,
-    (value >>> 7) & 0x7f,
-    (value >>> 14) & 0x7f,
-    (value >>> 21) & 0x7f,
-    (value >>> 28) & 0x7f,
-  ];
-}
-
-/** Inverse of `pack5Septet32`: 5 LSB-first septets → unsigned 32-bit. */
-export function unpack5Septet32(s0: number, s1: number, s2: number, s3: number, s4: number): number {
-  return (
-    ((s0 & 0x7f)) | ((s1 & 0x7f) << 7) | ((s2 & 0x7f) << 14)
-    | ((s3 & 0x7f) << 21) | ((s4 & 0x7f) << 28)
-  ) >>> 0;
-}
-
-const _f32buf = new ArrayBuffer(4);
-const _f32 = new Float32Array(_f32buf);
-const _u32 = new Uint32Array(_f32buf);
-
-/**
- * Decode a 5-septet-LE little-endian IEEE-754 float32. This is the
- * NORMALIZED value space FM9-Edit uses for mouse-drag SETs (sub-action
- * `52 00`) and for the 60-byte SET value-echo response — FM9-confirmed
- * from a community hardware capture (2026-06-03). Continuous params normalize to
- * `[0,1]` (wire16/65534); enum/type params report `index/(count-1)`
- * (e.g. Reverb type Medium Spring = 16/78 = 0.205128).
- */
-export function decode5SeptetFloat32(s0: number, s1: number, s2: number, s3: number, s4: number): number {
-  _u32[0] = unpack5Septet32(s0, s1, s2, s3, s4);
-  return _f32[0];
-}
-
-/**
- * Encode an IEEE-754 float32 as 5 LSB-first 7-bit septets — the inverse of
- * `decode5SeptetFloat32` and the value field every gen-3 SET carries at payload
- * pos 12. Discrete type/model selects pass `float32(read-ordinal)`; continuous
- * knob drags pass `float32(normalized 0..1)`. Wire-confirmed on FM3 fw 12.00
- * (BoodieTraps, 2026-06-08) and against our own FM9 capture (reverb ordinal 16 →
- * float32 16.0 → septets [00,00,00,0c,04]).
- */
-export function encode5SeptetFloat32(value: number): [number, number, number, number, number] {
-  _f32[0] = value;
-  return pack5Septet32(_u32[0]);
-}
+export { decode5SeptetFloat32, encode5SeptetFloat32, pack5Septet32, unpack5Septet32 };
 
 /**
  * Parse the gen-3 SET value-echo / GET response (FM9-confirmed). The device
@@ -359,12 +316,14 @@ export const SUB_ACTION_SET_CONTINUOUS: readonly [number, number] = [0x52, 0x00]
 
 /**
  * Low-level gen-3 SET frame: the value rides as a 5-septet LE float32 at payload
- * pos 12 (NOT a packValue16 at pos 15), followed by FOUR trailing zero bytes.
- * `subAction` selects discrete (`09 00`) vs continuous (`52 00`).
+ * pos 12 (NOT a packValue16 at pos 15). `subAction` selects discrete (`09 00`)
+ * vs continuous (`52 00`).
  *
  * Wire shape (23 bytes), byte-exact vs FM3 fw 12.00 + FM9 captures:
  *   F0 00 01 74 <model> 01 <sub:2> <eid:14b LE> <pid:14b LE>
  *      <float32:5-septet @12-16> 00 00 00 00 <xor cks> F7
+ *
+ * The four trailing zeros are the container's `f5` and `len` fields (both 0).
  */
 function buildSetParameterFloat(
   effectId: number,
@@ -373,13 +332,13 @@ function buildSetParameterFloat(
   subAction: readonly [number, number],
   modelByte: number,
 ): number[] {
-  return buildEnvelope(FN_PARAMETER_SETGET, [
-    ...subAction,
-    ...encode14(effectId),
-    ...encode14(paramId),
-    ...encode5SeptetFloat32(floatValue),
-    0x00, 0x00, 0x00, 0x00,
-  ], modelByte);
+  return buildFunc1Request({
+    model: modelByte,
+    subOp: subOpOf(subAction),
+    effectId,
+    paramId,
+    value: float32Bits(floatValue),
+  });
 }
 
 function buildFn01RawValueFrame(
@@ -389,13 +348,13 @@ function buildFn01RawValueFrame(
   rawValue: number,
   modelByte: number,
 ): number[] {
-  return buildEnvelope(FN_PARAMETER_SETGET, [
-    ...subAction,
-    ...encode14(effectId),
-    ...encode14(paramId),
-    ...pack5Septet32(rawValue),
-    0x00, 0x00, 0x00, 0x00,
-  ], modelByte);
+  return buildFunc1Request({
+    model: modelByte,
+    subOp: subOpOf(subAction),
+    effectId,
+    paramId,
+    value: rawValue,
+  });
 }
 
 /**
@@ -448,14 +407,14 @@ export function buildGetParameter(
   paramId: number,
   modelByte: number = AXE_FX_III_MODEL_ID,
 ): number[] {
-  return buildEnvelope(FN_PARAMETER_SETGET, [
-    ...SUB_ACTION_SET_TYPED,
-    ...encode14(effectId),
-    ...encode14(paramId),
-    0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00,
-  ], modelByte);
+  // Value / f5 / len are all zero: the container emits the same nine zeros the
+  // hand-built payload used to carry.
+  return buildFunc1Request({
+    model: modelByte,
+    subOp: subOpOf(SUB_ACTION_SET_TYPED),
+    effectId,
+    paramId,
+  });
 }
 
 /**
@@ -480,15 +439,12 @@ export function buildRequestCurrentTypeName(
   typeParamId: number,
   modelByte: number = AXE_FX_III_MODEL_ID,
 ): number[] {
-  return buildEnvelope(FN_PARAMETER_SETGET, [
-    SUB_ACTION_GET_TYPE_NAME,
-    0x00,
-    ...encode14(effectId),
-    ...encode14(typeParamId),
-    0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00,
-  ], modelByte);
+  return buildFunc1Request({
+    model: modelByte,
+    subOp: SUB_ACTION_GET_TYPE_NAME,
+    effectId,
+    paramId: typeParamId,
+  });
 }
 
 /**
@@ -886,7 +842,7 @@ export function assembleGen3BlockBulkRead(
 // of 0x08 on the effect id marks a shunt / routing element; real blocks have
 // it zero. Rejections arrive as 0x64 MULTIPURPOSE_RESPONSE.
 
-const FN_SET_GRID_CELL = FN_PARAMETER_SETGET; // 0x01
+// fn=0x01 — the frame is built by the shared func-1 container.
 const GRID_INSERT_SUB_ACTION = 0x32;
 
 /**
@@ -919,14 +875,12 @@ export function buildSetGridCell(opts: {
   }
   const gridPos = (col - 1) * rows + (row - 1);
   // Payload: [sub-action, pad, effectId@8-9, 2 pad, gridPos@12-13, 7 pad].
-  return buildEnvelope(FN_SET_GRID_CELL, [
-    GRID_INSERT_SUB_ACTION,
-    0x00,
-    ...encode14(blockId),
-    0x00, 0x00,
-    ...encode14(gridPos),
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-  ], modelByte);
+  return buildFunc1Request({
+    model: modelByte,
+    subOp: GRID_INSERT_SUB_ACTION,
+    effectId: blockId,
+    value: gridPos,
+  });
 }
 
 // ── SET_GRID_ROUTING (fn=0x01 sub=0x35) ────────────────────────────
@@ -1042,17 +996,20 @@ export function buildSetGridRouting(opts: {
 
   // Payload layout (bytes after fn=0x01):
   // [sub=0x35, 0, 0, 0, 0, 0, OP, 0, 0, 0, 0, 0, 0, 0x02, 0, b21, b22, b23]
-  // The constant 0x02 at payload[13] (wire byte 19) is the edge-record marker.
-  return buildEnvelope(FN_PARAMETER_SETGET, [
-    GRID_ROUTING_SUB_ACTION,
-    0x00,
-    0x00, 0x00, 0x00, 0x00,
-    op,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x02,
-    0x00,
-    b21, b22, b23,
-  ], modelByte);
+  //
+  // Wire bytes 19-20 are the container's `len` field (= 2 raw payload bytes);
+  // the three following septets are that 2-byte edge record's canonical 8-to-7
+  // encoding (frame length 26 = 21 + ceil(2*8/7) + 2, which is why the older
+  // "0x02 is a marker" note was inconsistent with the length law). The routing
+  // formulas below compute the septets directly, so they are decoded back to
+  // the two payload bytes the container re-packs — byte-identical on all 640
+  // reachable (rows, srcRow, srcCol, destRow) shapes.
+  return buildFunc1Request({
+    model: modelByte,
+    subOp: GRID_ROUTING_SUB_ACTION,
+    value: op,
+    payload: decodeSeptetStream([b21, b22, b23], 2),
+  });
 }
 
 // ── GRID SELECTOR WRITE (fn=0x01 sub=0x30) + GRID CLEAR (sub=0x33) ──
@@ -1129,15 +1086,11 @@ function resolveGridPosition(opts: GridCellRef | { index: number }, what: string
 function buildGridIndexFrame(subAction: number, gridPos: number, modelByte: number): number[] {
   // Payload: [sub, pad, blockId14=0, paramId14=0, value32=index
   // (raw uint32 5-septet, not float32), modifier14=0, tailCount14=0].
-  return buildEnvelope(FN_PARAMETER_SETGET, [
-    subAction,
-    0x00,
-    0x00, 0x00,
-    0x00, 0x00,
-    ...pack5Septet32(gridPos),
-    0x00, 0x00,
-    0x00, 0x00,
-  ], modelByte);
+  return buildFunc1Request({
+    model: modelByte,
+    subOp: subAction,
+    value: gridPos,
+  });
 }
 
 /**
@@ -1316,19 +1269,17 @@ function buildFn01NameFrame(
   builder: string,
   modelByte: number,
 ): number[] {
-  const tail = packValueChunked(encodeName32(name, builder));
   // Payload: [sub, pad, blockId14=0, paramId14, value32=0, modifier14=0,
   // tailCount14=32, 8-to-7-packed 32-byte name (37 wire bytes)].
-  return buildEnvelope(FN_PARAMETER_SETGET, [
-    subAction,
-    0x00,
-    0x00, 0x00,
-    ...encode14(paramId),
-    0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00,
-    ...encode14(NAME_FIELD_BYTES),
-    ...tail,
-  ], modelByte);
+  // The container derives tailCount from the payload length and packs it with
+  // the canonical continuous septet stream — byte-identical to the editor's
+  // streaming packer (`packValueChunked` here, cross-asserted in the tests).
+  return buildFunc1Request({
+    model: modelByte,
+    subOp: subAction,
+    paramId,
+    payload: encodeName32(name, builder),
+  });
 }
 
 /**
@@ -1404,7 +1355,7 @@ export function buildClearAllSceneNames(
 // Note this LSB-first layout differs from the fn=0x03 preset-dump
 // REQUEST, whose preset number is big-endian.
 
-const FN_STORE_PRESET = FN_PARAMETER_SETGET; // 0x01
+// fn=0x01 — the frame is built by the shared func-1 container.
 const STORE_SUB_ACTION = 0x26;
 
 /**
@@ -1420,12 +1371,11 @@ export function buildStorePreset(
   }
   // Payload: [sub-action, 5 pad, pn_lo, pn_hi, 7 pad]. presetNumber sits
   // at payload positions 6-7 (envelope bytes 12-13), septet-encoded.
-  return buildEnvelope(FN_STORE_PRESET, [
-    STORE_SUB_ACTION,
-    0x00, 0x00, 0x00, 0x00, 0x00,
-    ...encode14(presetNumber),
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-  ], modelByte);
+  return buildFunc1Request({
+    model: modelByte,
+    subOp: STORE_SUB_ACTION,
+    value: presetNumber,
+  });
 }
 
 // ── LARGE-RECORD GROUP (fn=0x5a header + fn=0x5b chunk + fn=0x5c footer) ─
@@ -1650,13 +1600,11 @@ export function buildSwitchPresetSysEx(
       `buildSwitchPresetSysEx: preset out of range (0..16383): ${presetNumber}`,
     );
   }
-  return buildEnvelope(FN_PARAMETER_SETGET, [
-    ...SUB_ACTION_SWITCH_PRESET,
-    0x00, 0x00, // blockId14 = 0
-    0x00, 0x00, // paramId14 = 0
-    ...encode14(presetNumber), // preset# = 14-bit LE int at pos 12
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // 7 trailing zeros
-  ], modelByte);
+  return buildFunc1Request({
+    model: modelByte,
+    subOp: subOpOf(SUB_ACTION_SWITCH_PRESET),
+    value: presetNumber,
+  });
 }
 
 // ── 0x0A SET/GET BYPASS ────────────────────────────────────────────

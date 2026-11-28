@@ -29,12 +29,15 @@
  * builder here goes through `encodeSubOp14`, so a `>0x7F` sub-op cannot be
  * emitted single-byte by accident.
  *
- * NOTE ON CONSOLIDATION (deferred, by design): origin still contains five
- * independent func-1 envelope authors (`setParam.ts`, `telemetry.ts`,
- * `gridLayout.ts`, `readPolls.ts`, `cache/gen3WalkModel.ts`) plus mock copies.
- * This module is the canonical container for NEW codecs; migrating the existing
- * five is package 2 work (audit defect D-08) and must not break the byte-exact
- * goldens those modules already satisfy.
+ * CONSOLIDATION STATUS (audit defect D-08, package 4): the five historical
+ * func-1 envelope authors now build through this module —
+ * `gen3/axe-fx-iii/setParam.ts`, `gen3/axe-fx-iii/telemetry.ts`,
+ * `gen3/axe-fx-iii/readPolls.ts`, `cache/gen3WalkModel.ts`, `cache/liveWalk.ts`
+ * — and `gen3/axe-fx-iii/gridLayout.ts` reaches it via
+ * `gen3/common/statusRecord.ts`. Their pre-migration frames are pinned in
+ * `test/gen3/common/func1-consolidation.test.ts`. The 0x35 routing tail, which
+ * looks like a hand-packed edge record, is the canonical 8-to-7 encoding of a
+ * declared 2-byte payload (see `buildSetGridRouting`).
  *
  * Pure code, browser-safe, transport-independent: builds and parses bytes only.
  */

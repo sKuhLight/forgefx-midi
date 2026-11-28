@@ -10,10 +10,9 @@
  * revision word. Its float32 reading is `IEEE-754 reinterpretation of the same
  * 32 bits` — engineering units (Hz/dB/ms) OR normalized 0..1, per parameter.
  *
- * This module is the single canonical implementation for new code. The
- * Axe-Fx III codec (`gen3/axe-fx-iii/setParam.ts`) still carries a byte-identical
- * private copy from before this module existed; consolidating it is a later
- * package (the wire contract is the same, so only the call sites change).
+ * This module is the single canonical implementation. The Axe-Fx III codec
+ * (`gen3/axe-fx-iii/setParam.ts`) re-exports these functions instead of keeping
+ * its own copy (the wire contract is the same, so only the call sites changed).
  *
  * Pure code, browser-safe.
  */
@@ -44,6 +43,18 @@ const _f32buf = new ArrayBuffer(4);
 const _f32 = new Float32Array(_f32buf);
 const _u32 = new Uint32Array(_f32buf);
 
+/**
+ * The IEEE-754 bits of `value` as an unsigned 32-bit word — the integer the
+ * 5-septet value field actually carries. `IEEE-754(x)` and the same 32 bits
+ * read as a u32 are the same wire septets, so this is the bridge between a
+ * float-valued request (`fn 0x01` typed/continuous SET) and the container's
+ * integer `value` field.
+ */
+export function float32Bits(value: number): number {
+  _f32[0] = value;
+  return _u32[0];
+}
+
 /** Reinterpret the 32 bits of 5 LSB-first septets as an IEEE-754 float32. */
 export function decode5SeptetFloat32(s0: number, s1: number, s2: number, s3: number, s4: number): number {
   _u32[0] = unpack5Septet32(s0, s1, s2, s3, s4);
@@ -52,6 +63,5 @@ export function decode5SeptetFloat32(s0: number, s1: number, s2: number, s3: num
 
 /** Encode an IEEE-754 float32 as 5 LSB-first septets (inverse of the above). */
 export function encode5SeptetFloat32(value: number): [number, number, number, number, number] {
-  _f32[0] = value;
-  return pack5Septet32(_u32[0]);
+  return pack5Septet32(float32Bits(value));
 }

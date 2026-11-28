@@ -162,6 +162,10 @@ import {
   GEN3_STATUS_RECORD_CASE_COUNT,
 } from './gen3/common/status-record.test.js';
 import {
+  runGen3Func1ConsolidationTests,
+  GEN3_FUNC1_CONSOLIDATION_CASE_COUNT,
+} from './gen3/common/func1-consolidation.test.js';
+import {
   runGen3StatusDumpTests,
   GEN3_STATUS_DUMP_CASE_COUNT,
 } from './gen3/axe-fx-iii/status-dump.test.js';
@@ -329,6 +333,7 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `gen3/common container (${GEN3_COMMON_CONTAINER_CASE_COUNT} cases: encodeSubOp14, func-1 round-trip, septet stream)`, run: runGen3CommonContainerTests },
   { name: `gen3/common telemetry reads (${GEN3_TELEMETRY_READS_CASE_COUNT} HW-validated cases: 0x20/0x21/0x4C/0x4D/0x9B/0x79)`, run: runGen3TelemetryReadsTests },
   { name: `gen3/common status record (${GEN3_STATUS_RECORD_CASE_COUNT} cases: single 0x2E poll, 496/640 length-driven grid, CPU @ +0x0C)`, run: runGen3StatusRecordTests },
+  { name: `gen3/common func-1 consolidation (${GEN3_FUNC1_CONSOLIDATION_CASE_COUNT} pre-refactor byte goldens + container equivalence)`, run: runGen3Func1ConsolidationTests },
   { name: `axe-fx-iii/status dump (${GEN3_STATUS_DUMP_CASE_COUNT} cases: 0x13 model-byte parse)`, run: runGen3StatusDumpTests },
   { name: `gen3/writer rename (${GEN3_WRITER_RENAME_CASE_COUNT} cases: sub 0x28 opcode)`, run: runGen3WriterRenameTests },
 ];

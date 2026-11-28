@@ -31,7 +31,6 @@
  * above with different padding — is not a read/poll frame.
  */
 import { buildFunc1Request } from '../common/container.js';
-import { fractalChecksum } from '../../shared/checksum.js';
 import { buildTunerPoll, buildCpuPoll, buildOutputMeterPoll, GEN3_OUTPUT_METERS } from './telemetry.js';
 import { buildGetTempo, buildGetScene } from './setParam.js';
 
@@ -44,13 +43,14 @@ export const SUB_ACTION_GET_RAW_VALUE = 0x1b;
  * or an ASCII char for label fields); used for the Foot Controller live read-back.
  */
 export function buildGetRawParamValue(effectId: number, paramId: number, modelByte: number): number[] {
-  const enc14 = (n: number) => [n & 0x7f, (n >> 7) & 0x7f];
-  const body = [
-    0xf0, 0x00, 0x01, 0x74, modelByte & 0x7f, 0x01, SUB_ACTION_GET_RAW_VALUE, 0x00,
-    ...enc14(effectId), ...enc14(paramId),
-    0, 0, 0, 0, 0, 0, 0, 0, 0,
-  ];
-  return [...body, fractalChecksum(body), 0xf7];
+  // The hand-built predecessor masked each id to its 14-bit field; keep that so
+  // out-of-field ids still produce the identical frame.
+  return buildFunc1Request({
+    model: modelByte & 0x7f,
+    subOp: SUB_ACTION_GET_RAW_VALUE,
+    effectId: effectId & 0x3fff,
+    paramId: paramId & 0x3fff,
+  });
 }
 
 /**

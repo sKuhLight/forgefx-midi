@@ -227,8 +227,8 @@
  * The shared test device (`test/cache/cacheDevice.ts`) models "answers
  * everything"; the suites also replay the opposite (silent addresses).
  */
-import { fractalChecksum } from '../shared/checksum.js';
 import { decodeSeptetStream } from '../shared/septetStream.js';
+import { buildFunc1Request } from '../gen3/common/container.js';
 import { buildSetParameterContinuous } from '../gen3/axe-fx-iii/setParam.js';
 import { GEN3_LABEL_TYPECODE_CLASSES, gen3TypecodeClass, gen3WalkProfile } from './gen3WalkModel.js';
 import type { RecordSource } from './buildProfile.js';
@@ -239,8 +239,6 @@ import type { CacheRecord, EnumRecord, FloatRecord, FloatTaper } from './types.j
 // Frame constants
 // ---------------------------------------------------------------------------
 
-/** Fractal manufacturer SysEx header. */
-const MFR = [0xf0, 0x00, 0x01, 0x74] as const;
 /** Self-describe function byte. */
 const FN_SELFDESCRIBE = 0x01;
 
@@ -263,21 +261,30 @@ export const REPLY_SENTINEL_TAGS: ReadonlySet<number> = TAG_SENTINELS;
 // Pure codec — query builders
 // ---------------------------------------------------------------------------
 
+/**
+ * Build one func 0x01 self-describe query on the shared func-1 container
+ * (`gen3/common/container.ts`, audit defect D-08). Field mapping:
+ *
+ *   sub-op   the view byte (0x1C definition, 0x00 value, 0x1F enum label)
+ *   effectId `a` — the block
+ *   paramId  `b` — the parameter
+ *   value    `c` — the label ordinal (0 for the definition/value views)
+ *   payload  none
+ *
+ * The legacy hand-built header wrote only the low TWO septets of the `c` word
+ * (`c` is a label ordinal or 0), so the value is masked to 14 bits to keep the
+ * frame byte-identical; its trailing `f5`/`n` words were always zero.
+ */
 function buildQuery(model: number, view: number, block: number, param: number, sub: number): Uint8Array {
-  // Header: u16 sub | u16 a | u16 b | u32 c | u16 | u16 n. The walk's c word never exceeds 14
-  // bits (a label ordinal or 0), so only the two low septets are written.
-  const body = new Array<number>(15).fill(0);
-  body[0] = view & 0x7f; // sub, low septet
-  body[2] = block & 0x7f; // a (block) low
-  body[3] = (block >> 7) & 0x7f; // a high — reaches effectId>=128 (Synth 130-133,
-  //                                Mixer 128/129). HW-verified FM3 fw12.00 2026-07-16;
-  //                                symmetric to the param (body[5]) splits.
-  body[4] = param & 0x7f; // b (param) low
-  body[5] = (param >> 7) & 0x7f; // b high
-  body[6] = sub & 0x7f; // c, low septet
-  body[7] = (sub >> 7) & 0x7f; // c, next septet
-  const core = [...MFR, model & 0x7f, FN_SELFDESCRIBE, ...body];
-  return Uint8Array.from([...core, fractalChecksum(core), 0xf7]);
+  return Uint8Array.from(
+    buildFunc1Request({
+      model: model & 0x7f,
+      subOp: view & 0x7f,
+      effectId: block & 0x3fff,
+      paramId: param & 0x3fff,
+      value: sub & 0x3fff,
+    }),
+  );
 }
 
 /** Build a DEFINITION query (view 0x1c) for (model, block, param). */

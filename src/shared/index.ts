@@ -86,6 +86,7 @@ export { decodeSeptetStream, encodeSeptetStream, septetStreamLength } from './se
 export {
   pack5Septet32,
   unpack5Septet32,
+  float32Bits,
   decode5SeptetFloat32,
   encode5SeptetFloat32,
 } from './septet32.js';

@@ -42,7 +42,7 @@
  *
  * Pure and browser-safe — no `node:*`, no `Buffer`.
  */
-import { fractalChecksum } from '../shared/checksum.js';
+import { buildFunc1Request } from '../gen3/common/container.js';
 import { AXE3_EFFECT_ID_TABLE } from '../gen3/axe-fx-iii/effectIds.js';
 import { FM3_EFFECT_ID_TABLE } from '../gen3/fm3/effectIds.js';
 import { FM9_EFFECT_ID_TABLE } from '../gen3/fm9/effectIds.js';
@@ -163,25 +163,13 @@ function buildSubQuery(model: number, sub: number, a: number, b: number, c: numb
   if (!Number.isInteger(a) || a < 0 || a > 0x3fff) throw new Error(`gen3 self-describe: a ${a} is not a 14-bit field`);
   if (!Number.isInteger(b) || b < 0 || b > 0x3fff) throw new Error(`gen3 self-describe: b ${b} is not a 14-bit field`);
   if (!Number.isInteger(c) || c < 0 || c > MAX_C_WORD) throw new Error(`gen3 self-describe: c ${c} is not a 28-bit word`);
-  const body = [
-    sub & 0x7f,
-    (sub >> 7) & 0x7f,
-    a & 0x7f,
-    (a >> 7) & 0x7f,
-    b & 0x7f,
-    (b >> 7) & 0x7f,
-    c & 0x7f,
-    (c >> 7) & 0x7f,
-    (c >> 14) & 0x7f,
-    (c >> 21) & 0x7f,
-    0, // c bits 28..31 (0 for every 28-bit c; the packer sends them as one raw byte)
-    0,
-    0, // the header's +0x10 word
-    0,
-    0, // n: no payload
-  ];
-  const core = [0xf0, 0x00, 0x01, 0x74, model & 0x7f, 0x01, ...body];
-  return Uint8Array.from([...core, fractalChecksum(core), 0xf7]);
+  // The shared func-1 container encodes the header above (sub/a/b/c map onto
+  // sub-op / effectId / paramId / value), the `f5` and `n` words are zero, and
+  // `c` rides the same 5 LSB-first septets — with bits 28..31 (always 0 here)
+  // in the fifth septet.
+  return Uint8Array.from(
+    buildFunc1Request({ model, subOp: sub, effectId: a, paramId: b, value: c }),
+  );
 }
 
 /**

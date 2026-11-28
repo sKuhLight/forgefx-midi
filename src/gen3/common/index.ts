@@ -16,6 +16,7 @@
 // - `ack`         the func 0x64 error/acknowledgement response parser and the
 //                FM3 fw13 result-code table.
 // - `nameField`  the ONE 32-byte name-field decoder shared by the above.
+// - `funcCapabilities` the FM3-absent top-level groups (0x5A-0x5C, 0x67-0x69).
 //
 // Pure, browser-safe, transport-independent. Existing per-device codecs keep
 // their own envelopes until the package-2 consolidation (audit defect D-08).
@@ -284,6 +285,27 @@ export type {
   Gen3TransferSessionCursor,
   Gen3TransferSessionAux,
 } from './transferSession.js';
+
+export {
+  GEN3_FM3_UNSUPPORTED_STATUS,
+  FUNC_LARGE_RECORD_HEADER,
+  FUNC_LARGE_RECORD_CHUNK,
+  FUNC_LARGE_RECORD_FOOTER,
+  FUNC_FULLRES_HEADER,
+  FUNC_FULLRES_CHUNK,
+  FUNC_FULLRES_FOOTER,
+  GEN3_FM3_ABSENT_FUNCS,
+  GEN3_FM3_ABSENT_FUNC_BYTES,
+  gen3FuncAbsence,
+  gen3ModelFuncSupport,
+  isGen3FuncUnsupportedOnFm3,
+  assertGen3FuncNotUnsupportedOnModel,
+} from './funcCapabilities.js';
+export type {
+  Gen3ModelFuncSupport,
+  Gen3AbsentFuncFamily,
+  Gen3FuncAbsence,
+} from './funcCapabilities.js';
 
 
 export {

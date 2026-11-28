@@ -26,6 +26,12 @@
 //                `deviceExecution: 'requires-operator-authorization'`.
 // - `funcWrites` the top-level WRITE primitives (0x04 re-emit, 0x14 tempo SET)
 //                with the same write metadata gate; 0x14 refuses the FM3.
+// - `systemReads` the 0x47 identity read (FM3-static only) plus the GATED
+//                top-level read table (0x0F looper status is NOT implemented:
+//                its status-bit contract is unsettled).
+// - `typedReads` the sub-0x00 READ half of the shared typed block (D-04 read
+//                side), byte-identical to the package-10 SET encoder, with
+//                `readOnlySafe: false` because block+0x14C may run.
 //
 // Pure, browser-safe, transport-independent. Existing per-device codecs keep
 // their own envelopes until the package-2 consolidation (audit defect D-08).
@@ -488,6 +494,59 @@ export type {
   Gen3TempoMatch,
   Gen3TempoAcknowledgement,
 } from './funcWrites.js';
+
+export {
+  FUNC_IDENTITY,
+  FUNC_LOOPER,
+  GEN3_READ_DIRECTION,
+  GEN3_READ_DEVICE_EXECUTION,
+  GEN3_IDENTITY_ALLOWED_MODELS,
+  GEN3_IDENTITY_REFUSED_MODELS,
+  GEN3_IDENTITY_REQUEST_BYTES,
+  GEN3_IDENTITY_REPLY_BYTES,
+  GEN3_IDENTITY_PAYLOAD_BYTES,
+  GEN3_IDENTITY_FM3_PAYLOAD,
+  GEN3_SYSTEM_READ_CONTRACTS,
+  gen3SystemReadContract,
+  buildIdentityRequest,
+  parseIdentityReply,
+  isIdentityReply,
+  parseIdentityAck,
+  parseIdentityAcknowledgement,
+  GEN3_GATED_READS,
+  gen3GatedRead,
+  isGen3ReadGated,
+} from './systemReads.js';
+export type {
+  Gen3ReadDirection,
+  Gen3ReadDeviceExecution,
+  Gen3SystemReadEvidence,
+  Gen3SystemReadContract,
+  Gen3IdentityHypotheses,
+  Gen3IdentityReply,
+  Gen3IdentityMatch,
+  Gen3SystemReadAckOptions,
+  Gen3IdentityAcknowledgement,
+  Gen3GatedRead,
+} from './systemReads.js';
+
+export {
+  SUB_TYPED_READ_00,
+  GEN3_TYPED_READ_DIRECTION,
+  GEN3_TYPED_READ_DEVICE_EXECUTION,
+  GEN3_TYPED_READ_CONTRACTS,
+  gen3TypedReadContract,
+  buildTypedValueReadRequest,
+  parseTypedValueReadReply,
+  isTypedValueReadReply,
+} from './typedReads.js';
+export type {
+  Gen3TypedReadDirection,
+  Gen3TypedReadEvidence,
+  Gen3TypedReadContract,
+  Gen3TypedValueReadReply,
+  Gen3TypedValueReadMatch,
+} from './typedReads.js';
 
 export {
   STATUS_RECORD_SUB_OP,

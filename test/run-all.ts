@@ -187,6 +187,10 @@ import {
   GEN3_TRANSFER_SESSION_CASE_COUNT,
 } from './gen3/common/transfer-session.test.js';
 import {
+  runGen3TransferEngineTests,
+  GEN3_TRANSFER_ENGINE_CASE_COUNT,
+} from './gen3/common/transfer.test.js';
+import {
   runGen3FuncCapabilitiesTests,
   GEN3_FUNC_CAPABILITIES_CASE_COUNT,
 } from './gen3/common/func-capabilities.test.js';
@@ -380,6 +384,7 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `gen3/common sub-op namespace gating (${GEN3_SUBOP_NAMESPACE_GATING_CASE_COUNT} cases: 0x9F ungated after U2, gate lookup, cab-bank walk)`, run: runGen3SubOpNamespaceGatingTests },
   { name: `gen3/common preset header (${GEN3_PRESET_HEADER_CASE_COUNT} cases: 0x9F builder, field layout, handler errors, 0x130 geometry)`, run: runGen3PresetHeaderTests },
   { name: `gen3/common transfer session (${GEN3_TRANSFER_SESSION_CASE_COUNT} cases: 0x69-0x6D read-only peeks, status-5 convention)`, run: runGen3TransferSessionTests },
+  { name: `gen3/common transfer engine (${GEN3_TRANSFER_ENGINE_CASE_COUNT} cases: begin/chunk/commit, 0x64 acks, abort/timeout, gating, real-fixture round-trip)`, run: runGen3TransferEngineTests },
   { name: `gen3/common func capabilities (${GEN3_FUNC_CAPABILITIES_CASE_COUNT} cases: 0x5A-0x5C/0x67-0x69 unsupported on FM3, III/FM9 unclaimed)`, run: runGen3FuncCapabilitiesTests },
   { name: `axe-fx-iii/status dump (${GEN3_STATUS_DUMP_CASE_COUNT} cases: 0x13 model-byte parse)`, run: runGen3StatusDumpTests },
   { name: `gen3/writer rename (${GEN3_WRITER_RENAME_CASE_COUNT} cases: sub 0x28 opcode)`, run: runGen3WriterRenameTests },

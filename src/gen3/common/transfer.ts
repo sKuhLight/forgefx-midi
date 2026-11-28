@@ -1508,7 +1508,12 @@ export async function executeTransferPlan(
   if (authProblem !== null) return gated(authProblem);
 
   if (options.preflight !== undefined) {
-    const snapshot = await options.preflight();
+    let snapshot: TransferSessionSnapshot | null;
+    try {
+      snapshot = await options.preflight();
+    } catch (error) {
+      return gated(`session preflight failed: ${(error as Error).message}`);
+    }
     if (snapshot === null) {
       return gated(
         'session preflight could not read the 0x69 state; refusing to write blind into an unknown session',
@@ -1642,8 +1647,15 @@ export async function executeTransferPlan(
   }
 
   let completion: TransferCompletionCheck | undefined;
+  let probeError: string | undefined;
   if (options.verifyCompletion !== undefined) {
-    const snapshot = await options.verifyCompletion();
+    let snapshot: TransferSessionSnapshot | null;
+    try {
+      snapshot = await options.verifyCompletion();
+    } catch (error) {
+      snapshot = null;
+      probeError = `post-commit completion probe failed: ${(error as Error).message}`;
+    }
     if (snapshot !== null) completion = evaluateTransferCompletion(snapshot, plan.stagedBytes);
     if (completion !== undefined && completion.stateError) {
       return {
@@ -1667,6 +1679,7 @@ export async function executeTransferPlan(
     bytesSent,
     acks,
     ...(lastAck !== undefined ? { lastAck } : {}),
+    ...(probeError !== undefined ? { error: probeError } : {}),
     retryable: false,
     possibleWedge: false,
     ...(completion !== undefined ? { completion } : {}),

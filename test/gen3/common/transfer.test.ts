@@ -604,6 +604,18 @@ cases.push(async () => {
   });
   assert(unverified.status === 'completed', 'cursor mismatch status');
   assert(unverified.completion?.verified === false && unverified.silentNonCommitRisk === true, 'cursor mismatch risk');
+
+  // A throwing probe must not turn a completed commit into an exception.
+  const probeThrew = await executeTransferPlan(plan, {
+    transport: makeMock((sent) => ackFrame(sent[5] ?? 0)).transport,
+    authorization: AUTH,
+    verifyCompletion: () => {
+      throw new Error('probe offline');
+    },
+  });
+  assert(probeThrew.status === 'completed', `throwing probe status ${probeThrew.status}`);
+  assert(/probe failed/.test(probeThrew.error ?? ''), 'throwing probe error text');
+  assert(probeThrew.silentNonCommitRisk === true, 'throwing probe must keep the risk flag');
 });
 
 /* ------------------------------------------------------------------ *
@@ -636,6 +648,15 @@ cases.push(async () => {
     preflight: () => null,
   });
   assert(unreadableRun.status === 'gated', 'unreadable preflight must fail closed');
+  const preflightThrew = await executeTransferPlan(plan, {
+    transport: makeMock((sent) => ackFrame(sent[5] ?? 0)).transport,
+    authorization: AUTH,
+    preflight: () => {
+      throw new Error('peek offline');
+    },
+  });
+  assert(preflightThrew.status === 'gated', 'throwing preflight must fail closed');
+  assert(/preflight failed/.test(preflightThrew.error ?? ''), 'throwing preflight error text');
 
   const partial = await executeTransferPlan(plan, {
     transport: makeMock((sent) => ackFrame(sent[5] ?? 0)).transport,

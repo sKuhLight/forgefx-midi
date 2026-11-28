@@ -151,6 +151,143 @@ export function decodeLargeRecordFooterPayload(
   );
 }
 
+/**
+ * Options for {@link decodeLargeRecordChunkPayload}.
+ */
+export interface LargeRecordChunkDecodeOptions {
+  /** Require this declared element count (the 14-bit prefix). */
+  readonly expectedWordCount?: number;
+  /**
+   * Accept the archive/reader's sign-extended fifth septet (`0x78..0x7F` for a
+   * word with bit 31 set) in addition to the masked `0x00..0x0F` form.
+   * Default `true`.
+   */
+  readonly allowSignExtendedHighSeptet?: boolean;
+  /** Error prefix. */
+  readonly what?: string;
+}
+
+/** A decoded `2-byte count + 5-septet words` payload. */
+export interface DecodedLargeRecordChunk {
+  /** Declared element count (14-bit LSB-first prefix). */
+  readonly wordCount: number;
+  /** The u32 values (the fifth septet's high bits beyond bit 31 are masked off). */
+  readonly words: Uint32Array;
+  /** How many words carried the sign-extended `0x78..0x7F` fifth septet. */
+  readonly signExtendedWords: number;
+}
+
+/** Lean check for an unsigned 32-bit integer without the `Number.isInteger` detour. */
+function isUint32(value: number): boolean {
+  return Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
+}
+
+/**
+ * `0x5B` / `0x68` / `0x7B` chunk payload: `count:2x7 LE` followed by `count`
+ * u32 words as 5 LSB-first septets each.
+ *
+ * The FIFTH septet is written the way the reference archive writer writes it
+ * (verified byte-identical over all 4,096 chunks of the 512-record FM3 user-cab
+ * fixture): a word with bit 31 clear carries its high nibble (`0x00..0x07`); a
+ * word with bit 31 set carries that nibble sign-extended (`0x78..0x7F`) because
+ * the writer shifts a signed 32-bit value. The device reader masks back to
+ * 32 bits, so both forms are legal on the wire.
+ */
+export function encodeLargeRecordChunkPayload(words: ArrayLike<number>): Uint8Array {
+  const wordCount = words.length;
+  if (!Number.isInteger(wordCount) || wordCount < 1 || wordCount > 0x3fff) {
+    throw new Error(
+      `encodeLargeRecordChunkPayload: word count ${wordCount} does not fit the 14-bit prefix`,
+    );
+  }
+  const out = new Uint8Array(2 + wordCount * 5);
+  out[0] = wordCount & 0x7f;
+  out[1] = (wordCount >> 7) & 0x7f;
+  for (let i = 0; i < wordCount; i++) {
+    const word = words[i];
+    if (!isUint32(word)) {
+      throw new Error(`encodeLargeRecordChunkPayload: word ${i} is not a uint32`);
+    }
+    const off = 2 + i * 5;
+    out[off] = word & 0x7f;
+    out[off + 1] = (word >>> 7) & 0x7f;
+    out[off + 2] = (word >>> 14) & 0x7f;
+    out[off + 3] = (word >>> 21) & 0x7f;
+    const high = (word >>> 28) & 0x0f;
+    out[off + 4] = (word & 0x80000000) !== 0 ? (high | 0x78) & 0x7f : high;
+  }
+  return out;
+}
+
+/**
+ * Inverse of {@link encodeLargeRecordChunkPayload}. Validates the declared
+ * count against the payload length, every septet's 7-bit range, and the two
+ * canonical fifth-septet forms. A fifth septet in `0x08..0x77` is neither the
+ * masked nor the sign-extended form of the word it belongs to, so it is
+ * rejected instead of being silently masked (it could not be re-encoded
+ * losslessly).
+ */
+export function decodeLargeRecordChunkPayload(
+  payload: ArrayLike<number>,
+  options: LargeRecordChunkDecodeOptions = {},
+): DecodedLargeRecordChunk {
+  const what = options.what ?? 'decodeLargeRecordChunkPayload';
+  if (payload.length < 2) {
+    throw new Error(`${what}: chunk payload is ${payload.length} bytes, expected at least 2`);
+  }
+  const wordCount = ((payload[0] ?? 0) | ((payload[1] ?? 0) << 7)) & 0x3fff;
+  if (options.expectedWordCount !== undefined && wordCount !== options.expectedWordCount) {
+    throw new Error(
+      `${what}: chunk declares ${wordCount} words, expected ${options.expectedWordCount}`,
+    );
+  }
+  if (wordCount < 1) {
+    throw new Error(`${what}: chunk declares ${wordCount} words; a chunk needs at least one`);
+  }
+  if (payload.length !== 2 + wordCount * 5) {
+    throw new Error(
+      `${what}: payload is ${payload.length} bytes, expected ${2 + wordCount * 5} for ${wordCount} words`,
+    );
+  }
+  const allowSignExtended = options.allowSignExtendedHighSeptet ?? true;
+  const words = new Uint32Array(wordCount);
+  let signExtendedWords = 0;
+  for (let i = 0; i < wordCount; i++) {
+    const off = 2 + i * 5;
+    for (let s = 0; s < 5; s++) {
+      if ((payload[off + s] ?? 0) > 0x7f) {
+        throw new Error(`${what}: word ${i} septet ${s} is not 7-bit`);
+      }
+    }
+    const high = payload[off + 4] ?? 0;
+    const word =
+      ((payload[off] ?? 0) |
+        ((payload[off + 1] ?? 0) << 7) |
+        ((payload[off + 2] ?? 0) << 14) |
+        ((payload[off + 3] ?? 0) << 21) |
+        ((high & 0x0f) << 28)) >>>
+      0;
+    const masked = (word >>> 28) & 0x0f;
+    const signExtended = ((masked | 0x78) & 0x7f);
+    const canonical =
+      high === masked ||
+      (allowSignExtended && (word & 0x80000000) !== 0 && high === signExtended);
+    if (!canonical) {
+      throw new Error(
+        `${what}: word ${i} has non-canonical fifth septet 0x${high.toString(16)} ` +
+          `(word 0x${word.toString(16).padStart(8, '0')}); expected 0x${masked
+            .toString(16)
+            .padStart(2, '0')} or the sign-extended 0x${signExtended
+            .toString(16)
+            .padStart(2, '0')}`,
+      );
+    }
+    if (high > 0x0f) signExtendedWords += 1;
+    words[i] = word;
+  }
+  return { wordCount, words, signExtendedWords };
+}
+
 /** XOR32 over every record word (the `0x5C` footer / `0x69` footer value). */
 export function xor32Words(words: ArrayLike<number>): number {
   let xor = 0;

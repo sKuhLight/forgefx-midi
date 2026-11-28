@@ -255,6 +255,46 @@ export {
 } from './cabGroup.js';
 export type { CabGroupHeader, CabGroupSlot } from './cabGroup.js';
 
+// User CAB / IR dump+restore CODEC (0x19 trigger + 0x7A/0x7B/0x7C group) —
+// offline parse/build only; sending the frames to a device stays GATED.
+export {
+  USER_CAB_FUNCS,
+  USER_CAB_READ_MODEL_FM3,
+  USER_CAB_REQUEST_BYTES,
+  USER_CAB_HEADER_PAYLOAD_LEN,
+  USER_CAB_CHUNK_PAYLOAD_LEN,
+  USER_CAB_FOOTER_PAYLOAD_LEN,
+  USER_CAB_CHUNK_WORDS,
+  USER_CAB_CHUNKS,
+  USER_CAB_TOTAL_WORDS,
+  USER_CAB_RECORD_BYTES,
+  USER_CAB_FRAMES,
+  USER_CAB_GROUP_BYTES,
+  USER_CAB_BANK_BASE,
+  USER_CAB_BANK_SIZE,
+  USER_CAB_READ_ID_LIMIT,
+  USER_CAB_RESTORE_SLOT_MIN,
+  USER_CAB_RESTORE_SLOT_MAX,
+  USER_CAB_LAYOUT,
+  USER_CAB_MARKER,
+  USER_CAB_DEVICE_RESTORE_GATE,
+  userCabSlot,
+  userCabIndex,
+  buildUserCabDumpRequest,
+  userCabFrameCount,
+  parseUserCabGroup,
+  parseUserCabBank,
+  buildUserCabGroup,
+  buildUserCabBank,
+} from './userCabDump.js';
+export type {
+  UserCabMarkerKind,
+  UserCabWirePayloads,
+  UserCabRecord,
+  ParsedUserCabGroup,
+  ParsedUserCabBank,
+} from './userCabDump.js';
+
 // Preset + cab bundle (.fasBundle): ZIP + XML manifest.
 export {
   FAS_BUNDLE_MANIFEST_ENTRY,

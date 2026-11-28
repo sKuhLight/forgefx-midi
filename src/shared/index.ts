@@ -103,12 +103,18 @@ export {
   assertLargeRecordGroupSupported,
   encodeLargeRecordHeaderPayload,
   decodeLargeRecordHeaderPayload,
+  encodeLargeRecordChunkPayload,
+  decodeLargeRecordChunkPayload,
   encodeLargeRecordFooterPayload,
   decodeLargeRecordFooterPayload,
   xor32Words,
   largeRecordFrameCount,
 } from './largeRecord.js';
-export type { LargeRecordHeader } from './largeRecord.js';
+export type {
+  LargeRecordHeader,
+  LargeRecordChunkDecodeOptions,
+  DecodedLargeRecordChunk,
+} from './largeRecord.js';
 export {
   POLL_QUANTUM_MS,
   MIN_FRAME_GAP_MS,

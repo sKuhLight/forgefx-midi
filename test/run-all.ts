@@ -182,6 +182,10 @@ import {
   runGen3WriterRenameTests,
   GEN3_WRITER_RENAME_CASE_COUNT,
 } from './devices/gen3/writer-rename.test.js';
+import {
+  runUserCabDumpTests,
+  USER_CAB_DUMP_CASE_COUNT,
+} from './gen3/user-cab-dump.test.js';
 
 const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   {
@@ -348,6 +352,7 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `gen3/common sub-op namespace gating (${GEN3_SUBOP_NAMESPACE_GATING_CASE_COUNT} cases: 0x9F preset-header gated, cab-bank walk exempt)`, run: runGen3SubOpNamespaceGatingTests },
   { name: `axe-fx-iii/status dump (${GEN3_STATUS_DUMP_CASE_COUNT} cases: 0x13 model-byte parse)`, run: runGen3StatusDumpTests },
   { name: `gen3/writer rename (${GEN3_WRITER_RENAME_CASE_COUNT} cases: sub 0x28 opcode)`, run: runGen3WriterRenameTests },
+  { name: `gen3/userCabDump (${USER_CAB_DUMP_CASE_COUNT} cases: 0x19 trigger + 0x7A/0x7B/0x7C parse/build, fixture lossless round-trip)`, run: runUserCabDumpTests },
 ];
 
 let failures = 0;

@@ -392,4 +392,16 @@ export {
   GRAPH_CURVE_SEPTETS,
   GRAPH_CURVE_WIRE_LEN,
 } from './telemetry.js';
-export { SUB_ACTION_GET_RAW_VALUE, buildGetRawParamValue, isGen3ReadPollFrame } from './readPolls.js';
+export {
+  SUB_ACTION_GET_RAW_VALUE,
+  SUB_ACTION_GET_VALUE,
+  SUB_ACTION_GET_RANGE,
+  SUB_ACTION_BLOCK_DESCRIPTOR,
+  SUB_ACTION_PARAM_INFO,
+  buildGetRawParamValue,
+  buildGetParamValue,
+  buildGetParamRange,
+  buildBlockDescriptorRead,
+  buildParamInfoRead,
+  isGen3ReadPollFrame,
+} from './readPolls.js';

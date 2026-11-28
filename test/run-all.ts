@@ -97,6 +97,7 @@ import { runLiveWalkBounds, LIVEWALK_BOUNDS_CASE_COUNT } from './cache/livewalk-
 import { runLiveWalkHints, LIVEWALK_HINTS_CASE_COUNT } from './cache/livewalk-hints.test.js';
 import { runFullWalk, FULLWALK_CASE_COUNT } from './cache/fullwalk.test.js';
 import { runKnobRule, KNOBRULE_CASE_COUNT } from './cache/knobrule.test.js';
+import { runRecordFromRow, RECORD_FROM_ROW_CASE_COUNT } from './cache/record-from-row.test.js';
 import { runWalkReplay, WALKREPLAY_CASE_COUNT } from './cache/walkreplay.test.js';
 import { runFingerprint, FINGERPRINT_CASE_COUNT } from './cache/fingerprint.test.js';
 import { runCatalogBridge, CATALOG_BRIDGE_CASE_COUNT } from './cache/catalog-bridge.test.js';
@@ -274,6 +275,7 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `cache/livewalk-hints (${LIVEWALK_HINTS_CASE_COUNT} cases)`, run: runLiveWalkHints },
   { name: `cache/fullwalk (${FULLWALK_CASE_COUNT} cases)`, run: runFullWalk },
   { name: `cache/knobrule (${KNOBRULE_CASE_COUNT} cases)`, run: runKnobRule },
+  { name: `cache/record-from-row (${RECORD_FROM_ROW_CASE_COUNT} cases, catalog rows + real FM3 walk)`, run: runRecordFromRow },
   { name: `cache/walkreplay (${WALKREPLAY_CASE_COUNT} device captures)`, run: runWalkReplay },
   { name: `cache/fingerprint (${FINGERPRINT_CASE_COUNT} cases)`, run: runFingerprint },
   { name: `cache/catalog-bridge (${CATALOG_BRIDGE_CASE_COUNT} cases, FM3 catalog vs fw 12.0 walk profile)`, run: runCatalogBridge },

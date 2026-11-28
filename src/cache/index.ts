@@ -27,8 +27,14 @@ export {
   REDACTION_FILLER,
 } from './redact.js';
 export type { UserNameTableKind, CacheRedaction, RedactCacheResult } from './redact.js';
-export { buildDeviceCache, buildDeviceCacheDetailed, rangeRowOf, HW_SEEDS } from './assign.js';
-export type { BuildDeviceCacheOptions, DeviceCacheDetail, DeviceCacheSection } from './assign.js';
+export { buildDeviceCache, buildDeviceCacheDetailed, rangeRowOf, recordFromRow, isKnobRecord, HW_SEEDS } from './assign.js';
+export type {
+  BuildDeviceCacheOptions,
+  DeviceCacheDetail,
+  DeviceCacheSection,
+  CatalogRangeRow,
+  RecordFromRowOptions,
+} from './assign.js';
 export {
   PROFILE_FORMAT,
   RAW_FORMAT,

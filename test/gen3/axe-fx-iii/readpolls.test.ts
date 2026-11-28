@@ -2,8 +2,24 @@
  * Gen-3 read/poll frames on the dual-use channels (`readPolls.ts`) — accepted
  * only byte-for-byte: the exact builder output for the model, never a variant,
  * never another model's frame, never another 0x01 sub-action or a SET.
+ *
+ * Also covers the two point reads that are NOT in the poll predicate's set:
+ * `buildBlockDescriptorRead` (sub `01 00`) and `buildParamInfoRead` (sub `1A 00`),
+ * plus the source-branch aliases, against their catalogue reply lengths.
  */
-import { buildGetRawParamValue, isGen3ReadPollFrame, SUB_ACTION_GET_RAW_VALUE } from '../../../src/gen3/axe-fx-iii/readPolls.js';
+import {
+  buildGetRawParamValue,
+  buildGetParamValue,
+  buildGetParamRange,
+  buildBlockDescriptorRead,
+  buildParamInfoRead,
+  isGen3ReadPollFrame,
+  SUB_ACTION_GET_RAW_VALUE,
+  SUB_ACTION_GET_VALUE,
+  SUB_ACTION_GET_RANGE,
+  SUB_ACTION_BLOCK_DESCRIPTOR,
+  SUB_ACTION_PARAM_INFO,
+} from '../../../src/gen3/axe-fx-iii/readPolls.js';
 import {
   buildTunerPoll,
   buildCpuPoll,
@@ -11,6 +27,8 @@ import {
   GEN3_OUTPUT_METERS,
 } from '../../../src/gen3/axe-fx-iii/telemetry.js';
 import { buildGetTempo, buildGetScene, createModernFractalCodec } from '../../../src/gen3/axe-fx-iii/setParam.js';
+import { buildFunc1Request, func1SubOpOf, parseFunc1Reply } from '../../../src/gen3/common/container.js';
+import { encodeSeptetStream } from '../../../src/shared/septetStream.js';
 import { fractalChecksum } from '../../../src/shared/checksum.js';
 
 function fail(msg: string): never {
@@ -26,7 +44,22 @@ function envelope(model: number, fn: number, data: number[]): number[] {
   return [...body, fractalChecksum(body), 0xf7];
 }
 
-export const GEN3_READPOLLS_CASE_COUNT = 6;
+/** A func-1 reply of the catalogue's shape: header + declared raw length + the septet payload. */
+function func1Reply(model: number, sub: number, eid: number, pid: number, payload: Uint8Array): number[] {
+  const body = [
+    0xf0, 0x00, 0x01, 0x74, model, 0x01,
+    sub & 0x7f, (sub >> 7) & 0x7f,
+    eid & 0x7f, (eid >> 7) & 0x7f,
+    pid & 0x7f, (pid >> 7) & 0x7f,
+    0, 0, 0, 0, 0, // value (unused by these handlers)
+    0, 0, // status: ok
+    payload.length & 0x7f, (payload.length >> 7) & 0x7f,
+    ...encodeSeptetStream(payload),
+  ];
+  return [...body, fractalChecksum(body), 0xf7];
+}
+
+export const GEN3_READPOLLS_CASE_COUNT = 9;
 
 export function runGen3ReadPollsTests(): void {
   // 1 ── every read/poll builder's output is accepted for its own model
@@ -88,4 +121,86 @@ export function runGen3ReadPollsTests(): void {
   // 6 ── non-frames are rejected
   if (isGen3ReadPollFrame([], M)) fail('empty buffer accepted');
   if (isGen3ReadPollFrame([0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7], M)) fail('universal SysEx accepted');
+
+  // 7 ── block-descriptor READ (sub 01 00): 23 bytes, the shared container's exact layout.
+  //        F0 00 01 74 <model> 01 01 00 <eid:2×7 LE> <pid:2×7 LE> 00×9 cs F7
+  if (SUB_ACTION_BLOCK_DESCRIPTOR !== 0x01 || SUB_ACTION_GET_VALUE !== 0x01) fail('sub 0x01 constant moved');
+  const desc = buildBlockDescriptorRead(58, 10, M);
+  if (toHex(desc) !== 'f0000174110101003a000a0000000000000000000024f7') fail(`block descriptor ${toHex(desc)}`);
+  if (toHex(buildGetParamValue(58, 10, M)) !== toHex(desc)) fail('buildGetParamValue is not the sub 0x01 builder');
+  if (toHex(buildFunc1Request({ model: M, subOp: 0x01, effectId: 58, paramId: 10 })) !== toHex(desc)) {
+    fail('block descriptor read is not the shared container\'s frame');
+  }
+  if (func1SubOpOf(desc) !== 0x01) fail('block descriptor sub-op does not decode to 0x01');
+  for (let i = 1; i < desc.length - 1; i++) if (desc[i]! > 0x7f) fail(`0x01 request emitted non-7-bit byte ${hx(desc[i]!)}`);
+  //        a model byte is part of the frame, never inherited
+  for (const m of [0x10, 0x11, 0x12, 0x14]) {
+    const f = buildBlockDescriptorRead(58, 10, m);
+    if (f[4] !== m) fail(`block descriptor model byte ${hx(m)} not carried`);
+    if (m !== M && toHex(f) === toHex(desc)) fail(`block descriptor frame @${hx(m)} equals the @${hx(M)} frame`);
+  }
+
+  // 8 ── value + label READ (sub 1A 00) and BOTH catalogue reply lengths through the container:
+  //        sub 0x01 -> 115 bytes / 80-byte payload; sub 0x1A -> 60 bytes / 32-byte payload.
+  if (SUB_ACTION_PARAM_INFO !== 0x1a || SUB_ACTION_GET_RANGE !== 0x1a) fail('sub 0x1A constant moved');
+  const label = buildParamInfoRead(58, 10, M);
+  if (toHex(label) !== 'f000017411011a003a000a000000000000000000003ff7') fail(`param info ${toHex(label)}`);
+  if (toHex(buildGetParamRange(58, 10, M)) !== toHex(label)) fail('buildGetParamRange is not the sub 0x1A builder');
+  if (func1SubOpOf(label) !== 0x1a) fail('param info sub-op does not decode to 0x1A');
+  //        the two builders differ ONLY in the sub-op field (bytes 6..7)
+  if (toHex(label.slice(0, 6)) !== toHex(desc.slice(0, 6)) || toHex(label.slice(8, -2)) !== toHex(desc.slice(8, -2))) {
+    fail('0x01 and 0x1A requests differ outside the sub-op field (and the checksum it feeds)');
+  }
+
+  const descriptorPayload = Uint8Array.from({ length: 80 }, (_, i) => (i * 29 + 7) & 0xff);
+  const descriptorReply = func1Reply(M, 0x01, 58, 10, descriptorPayload);
+  if (descriptorReply.length !== 115) fail(`descriptor reply ${descriptorReply.length} bytes != 115`);
+  const d = parseFunc1Reply(descriptorReply, { model: M, subOp: 0x01, effectId: 58, paramId: 10, payloadLength: 80 });
+  if (d.length !== 115 || d.payloadBytes.length !== 80 || toHex(Array.from(d.payloadBytes)) !== toHex(Array.from(descriptorPayload))) {
+    fail('descriptor reply does not parse as 80 payload bytes');
+  }
+  if (d.status !== 0) fail(`descriptor reply validity ${d.status} != 0`);
+
+  const labelPayload = Uint8Array.from(
+    Array.from({ length: 32 }, (_, i) => (i < 13 ? 'DELAY TIME   '.charCodeAt(i) : 0x00)),
+  );
+  const labelReply = func1Reply(M, 0x1a, 58, 10, labelPayload);
+  if (labelReply.length !== 60) fail(`label reply ${labelReply.length} bytes != 60`);
+  const l = parseFunc1Reply(labelReply, { model: M, subOp: 0x1a, effectId: 58, paramId: 10, payloadLength: 32 });
+  if (l.length !== 60 || l.payloadBytes.length !== 32) fail('label reply does not parse as 32 payload bytes');
+  if (String.fromCharCode(...Array.from(l.payloadBytes.slice(0, 12))) !== 'DELAY TIME  ') {
+    fail(`label payload ${JSON.stringify(String.fromCharCode(...Array.from(l.payloadBytes)))}`);
+  }
+  //        the two reply lengths are NOT interchangeable for a sub-op
+  let wrongLengthRejected = false;
+  try {
+    parseFunc1Reply(descriptorReply, { subOp: 0x01, payloadLength: 32 });
+  } catch {
+    wrongLengthRejected = true;
+  }
+  if (!wrongLengthRejected) fail('an 80-byte descriptor reply parsed as a 32-byte payload');
+
+  // 9 ── out-of-range input throws; neither read is a poll frame (their replies must be correlated)
+  for (const [name, build] of [
+    ['buildGetParamValue eid 0x4000', () => buildGetParamValue(0x4000, 0, M)],
+    ['buildGetParamValue pid -1', () => buildGetParamValue(0, -1, M)],
+    ['buildGetParamValue fractional eid', () => buildGetParamValue(1.5, 0, M)],
+    ['buildGetParamValue model 0x80', () => buildGetParamValue(0, 0, 0x80)],
+    ['buildGetParamRange pid 0x4000', () => buildGetParamRange(0, 0x4000, M)],
+    ['buildParamInfoRead model 0', () => buildParamInfoRead(0, 0, 0)],
+  ] as const) {
+    let threw = false;
+    try {
+      build();
+    } catch {
+      threw = true;
+    }
+    if (!threw) fail(`${name} did not throw`);
+  }
+  if (isGen3ReadPollFrame(desc, M)) fail('the block descriptor read is not a poll frame');
+  if (isGen3ReadPollFrame(label, M)) fail('the param info read is not a poll frame');
+  //        and the predicate still rejects both under every other gen-3 model
+  for (const m of [0x10, 0x12, 0x14]) {
+    if (isGen3ReadPollFrame(desc, m) || isGen3ReadPollFrame(label, m)) fail(`a point read accepted as a poll @${hx(m)}`);
+  }
 }

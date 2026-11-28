@@ -33,6 +33,7 @@ import type {
   RangeSectionMeta,
   TypeModel,
 } from './types.js';
+import type { RawRecord } from './profileDoc.js';
 
 // ---------------------------------------------------------------------------
 // Float cleanup (port of the offline float helpers)
@@ -84,10 +85,20 @@ export const KNOB_DISPLAY_MAX = 10;
 type MeasuredTaper = FloatTaper & { shape: 'linear' | 'log' | 'custom' };
 
 /** The reliable fit of a full-mode taper sweep; 'flat' / 'unknown' / unreliable carry none. */
-function measuredTaper(r: CacheRecord): MeasuredTaper | undefined {
+function measuredTaper(r: { kind: string; taper?: FloatTaper }): MeasuredTaper | undefined {
   if (r.kind !== 'float' || !r.taper || !r.taper.reliable) return undefined;
   const { shape } = r.taper;
   return shape === 'linear' || shape === 'log' || shape === 'custom' ? (r.taper as MeasuredTaper) : undefined;
+}
+
+/**
+ * A float record the typecode-0x52 knob rule applies to (see `KNOB_TYPECODE`): no unit read off the device and
+ * no measured taper that is not linear. `rangeRowOf` derives a linear 0..10 display for exactly these.
+ */
+export function isKnobRecord(r: { kind: string; tc: number; unit?: string; taper?: FloatTaper }): boolean {
+  if (r.kind !== 'float' || r.tc !== KNOB_TYPECODE || r.unit) return false;
+  const measured = measuredTaper(r);
+  return measured === undefined || measured.shape === 'linear';
 }
 
 /** Relative-tolerance float compare (default 2%), or absolute < 1e-6. */
@@ -479,12 +490,11 @@ const DEFAULT_ROSTER_OVERRIDES: Record<string, string> = { DELAY: 'DELAY_MODEL' 
  * `enumCount`, device unit and measured taper, plus the cleaned label list of an enum record.
  */
 export function rangeRowOf(
-  r: CacheRecord,
+  r: CacheRecord | RawRecord,
   opts: { enumBoundsAreOrdinals?: boolean } = {},
 ): { row: RangeDef; labels?: string[] } {
   const measured = measuredTaper(r);
-  const knob =
-    r.kind === 'float' && r.tc === KNOB_TYPECODE && !r.unit && (measured === undefined || measured.shape === 'linear');
+  const knob = isKnobRecord(r);
   // AM4/VP4 value-list bounds are raw ordinals; the record's default field is their count, not a scale.
   const scale = r.kind === 'enum' && opts.enumBoundsAreOrdinals ? 0 : r.def;
   const entry: RangeDef = {
@@ -511,6 +521,80 @@ export function rangeRowOf(
     entry.taper = 'linear'; // typecode-0x52 knob: linear 0..10 (no measured taper to prefer)
   }
   return labels === undefined ? { row: entry } : { row: entry, labels };
+}
+
+/**
+ * A range row as the shipped catalogs carry it: the derived `RangeDef` plus the device default as the stored
+ * u16 (`defaultRaw`: an enum's ordinal, a float's linearly normalised 0..65534 position) that the generator
+ * adds. `rangeRowOf` never emits `defaultRaw` (a cache record has no default slot), so it is the one field of a
+ * catalog row that does not survive `rangeRowOf(recordFromRow(row))`.
+ */
+export type CatalogRangeRow = RangeDef & { readonly defaultRaw?: number };
+
+/** What `recordFromRow` needs besides the row. */
+export interface RecordFromRowOptions {
+  /** Parameter id the record sits at (default 0). */
+  id?: number;
+  /** Section tag / block address the record sits in (default 0). */
+  section?: number;
+  /** The row's label list (`enumOverrides[family][pid]`), for an enum row (default none). */
+  labels?: readonly string[];
+}
+
+/** The f32 a decoded cache or definition reply would hold for `x`. */
+const f32 = (x: number): number => Math.fround(x);
+
+/**
+ * A typecode-0x52 knob row exactly as `rangeRowOf` derives it: no unit, and no measured taper that is not
+ * linear. Its display bounds are the fixed 0..10 of the rule, whatever the definition's own bounds were.
+ */
+function isKnobRow(row: Pick<RangeDef, 'kind' | 'typecode' | 'unit' | 'taper'>): boolean {
+  return row.kind === 'float' && row.typecode === KNOB_TYPECODE && !row.unit && (row.taper === undefined || row.taper === 'linear');
+}
+
+/**
+ * The record a range row stands for: the inverse of `rangeRowOf`, so `rangeRowOf(recordFromRow(row)).row`
+ * equals `row` (but for `defaultRaw`, see `CatalogRangeRow`) for every row `rangeRowOf` can produce. The
+ * display bounds go back through the display multiplier (`min = displayMin / scale`, `max = displayMax / scale`;
+ * scale 0 shows the value as it is), `scale` becomes the record's `def` slot, an enum's `enumCount` its `count`
+ * and `labels` its `values`; unit and a reliable linear / log / custom taper are kept as the walk reads them.
+ * The returned record is a new object with byte position 0.
+ *
+ * What the row cannot say is invented, deterministically, and never shows in the derived row:
+ *   - a typecode-0x52 knob row lost its definition bounds (the rule shows 0..10 whatever they were): the
+ *     record spans `0 .. 10 / scale` (0..10 at scale 0), so its display is linear 0..10 either way;
+ *   - the symbol-id-like fields of a float record (`t1`, `t2`) and an enum's `x` are 0.
+ * An all-zero row (unused slot) becomes the all-zero float record the editor cache carries for it.
+ * Rows `rangeRowOf` cannot produce (a taper `flat`, a typecode-0x52 row without its linear taper, an enum row
+ * without a count) come back as the nearest record; whether they round-trip is for the caller to check.
+ *
+ * How the record is read back matters for one device family: an AM4/VP4 ordinal row (scale 0) must be read
+ * through `rangeRowOf(rec, { enumBoundsAreOrdinals: true })` again; the invariant above assumes the default
+ * display-scale reading, which is what the gen-3 catalogs use.
+ */
+export function recordFromRow(row: CatalogRangeRow, opts: RecordFromRowOptions = {}): CacheRecord {
+  const { id = 0, section = 0 } = opts;
+  const scale = row.scale;
+  const knob = isKnobRow(row);
+  const back = (display: number): number => f32(scale === 0 ? display : display / scale);
+  const min = knob ? 0 : back(row.displayMin);
+  const max = knob ? f32(scale > 0 ? KNOB_DISPLAY_MAX / scale : KNOB_DISPLAY_MAX) : back(row.displayMax);
+  const base = { section, offset: 0, id, tc: row.typecode, min, max, def: f32(scale), step: f32(row.step) };
+  const unit = row.unit !== undefined ? { unit: row.unit } : {};
+  if (row.kind === 'enum') {
+    const values = [...(opts.labels ?? [])];
+    return { ...base, ...unit, kind: 'enum', count: row.enumCount ?? values.length, values, x: 0 };
+  }
+  let taper: FloatTaper | undefined;
+  if (!knob && (row.taper === 'linear' || row.taper === 'log' || row.taper === 'custom')) {
+    taper = {
+      shape: row.taper,
+      err: null,
+      reliable: true,
+      points: row.taper === 'custom' ? (row.taperPoints ?? []).map(([n, v]) => [n, v] as const) : [],
+    };
+  }
+  return { ...base, ...unit, kind: 'float', t1: 0, t2: 0, ...(taper ? { taper } : {}) };
 }
 
 /** One section (cache section tag, or block address of a live walk) as `buildDeviceCacheDetailed` saw it. */

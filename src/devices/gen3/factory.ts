@@ -157,8 +157,10 @@ export interface FractalModernConfig {
    * 'standard' (Axe-Fx III per the v1.4 spec: bank = CC0<<7 | CC32).
    * Set 'msb' for devices that read the bank from CC0/MSB and ignore CC32 —
    * without it, any preset above 127 lands in bank 0. FM9: hardware-confirmed
-   * 2026-06-06. FM3: fw 12.00 field-confirmed to IGNORE CC32 (2026-06-12),
-   * despite the v1.4 spec naming the FM3 'standard'. See buildSwitchPresetPC.
+   * 2026-06-06. Set 'pc-high' for the FM3 (fw 12.00, hardware-confirmed
+   * 2026-07-16): recall = (PC<<7) | CC0 — CC0 carries the low 7 bits and the
+   * Program Change the high 7 bits, CC32 ignored. 'msb' mislands FM3 presets
+   * >=128, so the FM3 is neither 'standard' nor 'msb'. See buildSwitchPresetPC.
    */
   bank_select?: import('../../gen3/axe-fx-iii/index.js').Gen3BankSelectMode;
   /**

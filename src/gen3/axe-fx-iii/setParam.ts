@@ -1513,7 +1513,7 @@ export function xorChecksum32Words(words: readonly number[]): number {
 
 /**
  * Build the short-MIDI byte sequence to switch the III to preset
- * `presetNumber` (0..1023). Returns 9 bytes:
+ * `presetNumber` (0..1023). Returns 8 bytes (three short messages):
  *
  *   `B0 00 bankMsb`     (Control Change 0 = Bank Select MSB)
  *   `B0 20 bankLsb`     (Control Change 32 = Bank Select LSB)
@@ -1534,23 +1534,28 @@ export function xorChecksum32Words(words: readonly number[]): number {
  *     reads bank = (CC0 << 7) | CC32, so CC0 = bank>>7 (MSB) and CC32 =
  *     bank&0x7f (LSB). For banks 0..7 CC0 is 0 and CC32 carries the bank.
  *   - `'msb'` (FM9, hardware-confirmed on a real unit 2026-06-06 via the
- *     community fm9-catalog probe; FM3 fw 12.00 field-confirmed to IGNORE
- *     CC32 on 2026-06-12 — a 'standard' switch to preset 438 landed on
- *     54 = 438 mod 128, so the FM3 is NOT 'standard' despite the v1.4
- *     spec naming it): the device reads the bank from CC0/MSB and
- *     IGNORES CC32. With the standard encoding, any preset above 127 (bank
- *     >0) lands in bank 0 because the bank sits in CC32, which gets dropped.
- *     So the bank must go in CC0; CC32 is sent as 0 (ignored).
- *     Note the FM3's default switch_preset path is the SysEx-native
- *     sub=0x27 switch (FM3-hardware-confirmed), not PC — see
- *     buildSwitchPresetSysEx.
+ *     community fm9-catalog probe): the device reads the bank from CC0/MSB
+ *     and IGNORES CC32. With the standard encoding, any preset above 127
+ *     (bank >0) lands in bank 0 because the bank sits in CC32, which gets
+ *     dropped. So the bank must go in CC0; CC32 is sent as 0 (ignored).
+ *     (FM3 fw 12.00 also IGNORES CC32 — a 'standard' switch to preset 438
+ *     landed on 54 = 438 mod 128 on 2026-06-12 — but it is not 'msb' either:
+ *     see 'pc-high'.)
+ *   - `'pc-high'` (FM3 fw 12.00, hardware-confirmed 2026-07-16):
+ *     recall = (PC << 7) | CC0 — CC0 = low 7 bits, PC = high 7 bits (bank),
+ *     CC32 ignored. This is the MIRROR of 'msb' (which the FM3 config
+ *     previously used as an untested inference); on FM3 'msb' mislands any
+ *     preset >=128 (e.g. 384 → 3). FM3's live switch_preset still defaults to
+ *     the SysEx-native sub=0x27 path (buildSwitchPresetSysEx, separately
+ *     hardware-confirmed); 'pc-high' is the correct encoding for any PC-based
+ *     FM3 recall (send_program_change docs / PC callers).
  *
  * This is a per-device read divergence with no single universal encoding
  * (a CC0-only reader and a (CC0<<7)|CC32 reader cannot both be satisfied for
  * bank>0), so the mode is selected per device via the codec config. AM4 and
  * Axe-Fx II switch presets over SysEx, not PC+bank, and are unaffected.
  */
-export type Gen3BankSelectMode = 'standard' | 'msb';
+export type Gen3BankSelectMode = 'standard' | 'msb' | 'pc-high';
 
 export function buildSwitchPresetPC(
   presetNumber: number,
@@ -1566,6 +1571,17 @@ export function buildSwitchPresetPC(
     throw new Error(`buildSwitchPresetPC: channel ${channel} out of range (1..16).`);
   }
   const ch0 = (channel - 1) & 0x0f;
+  if (bankSelect === 'pc-high') {
+    // FM3 fw 12.00 (hardware-confirmed 2026-07-16): preset recall
+    // = (PC << 7) | CC0 — CC0 carries the LOW 7 bits, Program Change the HIGH 7 bits, CC32
+    // ignored. Self-consistent across probes: CC0=0/PC=3→384, CC0=3/PC=5→643, CC0=3/PC=7→899.
+    // This is the OPPOSITE of 'msb' (bank in CC0); 'msb' mislands FM3 presets >=128.
+    return [
+      0xb0 | ch0, 0x00, presetNumber & 0x7f, // CC 0 = low 7 bits
+      0xb0 | ch0, 0x20, 0, // CC 32 = ignored on FM3 (sent as 0)
+      0xc0 | ch0, (presetNumber >> 7) & 0x7f, // Program Change = high 7 bits
+    ];
+  }
   const bank = Math.floor(presetNumber / 128);
   const pc = presetNumber % 128;
   const [bankMsb, bankLsb] =

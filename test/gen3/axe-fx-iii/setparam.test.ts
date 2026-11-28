@@ -102,6 +102,14 @@ const cases: Case[] = [
   { label: 'buildSwitchPresetPC(412) standard — bank 3 in CC32', built: buildSwitchPresetPC(412), expected: 'b00000b02003c01c' },
   { label: 'buildSwitchPresetPC(412, 1, "msb") FM9 — bank 3 in CC0', built: buildSwitchPresetPC(412, 1, 'msb'), expected: 'b00003b02000c01c' },
   { label: 'buildSwitchPresetPC(27, 1, "msb") FM9 — bank 0 unchanged', built: buildSwitchPresetPC(27, 1, 'msb'), expected: 'b00000b02000c01b' },
+  // 'pc-high' (FM3 fw 12.00, hardware-confirmed 2026-07-16): recall = (PC<<7)|CC0,
+  // CC0 = low 7 bits, PC = high 7 bits, CC32 ignored. Self-consistent probes:
+  // 384 → CC0=0/PC=3, 643 → CC0=3/PC=5, 899 → CC0=3/PC=7. Mirror of 'msb'.
+  { label: 'buildSwitchPresetPC(384, 1, "pc-high") FM3 — CC0=0 PC=3', built: buildSwitchPresetPC(384, 1, 'pc-high'), expected: 'b00000b02000c003' },
+  { label: 'buildSwitchPresetPC(643, 1, "pc-high") FM3 — CC0=3 PC=5', built: buildSwitchPresetPC(643, 1, 'pc-high'), expected: 'b00003b02000c005' },
+  { label: 'buildSwitchPresetPC(899, 1, "pc-high") FM3 — CC0=3 PC=7', built: buildSwitchPresetPC(899, 1, 'pc-high'), expected: 'b00003b02000c007' },
+  { label: 'buildSwitchPresetPC(412, 1, "pc-high") — mirror of msb', built: buildSwitchPresetPC(412, 1, 'pc-high'), expected: 'b0001cb02000c003' },
+  { label: 'codec(0x11,pc-high).buildSwitchPresetPC(384) — FM3 default mode', built: createModernFractalCodec(0x11, { bankSelect: 'pc-high' }).buildSwitchPresetPC(384), expected: 'b00000b02000c003' },
   // Codec binding: the III codec (default) stays standard; the FM9 codec
   // (bankSelect 'msb') threads the mode through to the builder.
   { label: 'codec(0x10).buildSwitchPresetPC(412) — III standard', built: createModernFractalCodec(0x10).buildSwitchPresetPC(412), expected: 'b00000b02003c01c' },
@@ -478,6 +486,47 @@ export function runAxeFxIIISetParamTests(): void {
   ];
   for (const [label, built, want] of oracle) {
     if (hex(built) !== want) failed.push(`oracle frame drift: ${label}\n  ours: ${hex(built)}\n  want: ${want}`);
+  }
+
+  // ── FM3 Program Change recall — presets >= 128 must land on themselves ──────
+  // The FM3 (fw 12.00) reads preset = (PC << 7) | CC0: the Program Change carries
+  // the high 7 bits and CC0 the low 7 bits; CC32 is ignored. Proven on hardware
+  // (2026-07-16) with CC0=0/PC=3 → 384, CC0=3/PC=5 → 643, CC0=3/PC=7 → 899.
+  // 'msb' (bank in CC0, PC = preset mod 128) is the mirror of that rule and
+  // mislands every preset >= 128 — the bug this mode exists to fix.
+  const recallOf = (msg: readonly number[]): number => (msg[7]! << 7) | msg[2]!;
+  for (const preset of [0, 1, 27, 64, 127, 128, 129, 255, 256, 383, 384, 511, 512, 643, 899, 1023]) {
+    const msg = buildSwitchPresetPC(preset, 1, 'pc-high');
+    if (msg.length !== 8) throw new Error(`pc-high(${preset}): ${msg.length} bytes, expected 8`);
+    if (msg[0] !== 0xb0 || msg[1] !== 0x00 || msg[3] !== 0xb0 || msg[4] !== 0x20 || msg[6] !== 0xc0) {
+      throw new Error(`pc-high(${preset}): not CC0 + CC32 + PC on channel 1 — ${hex(msg)}`);
+    }
+    if (msg[5] !== 0) throw new Error(`pc-high(${preset}): CC32 must be 0 (ignored on FM3) — ${hex(msg)}`);
+    if (recallOf(msg) !== preset) {
+      throw new Error(`pc-high(${preset}): recalls ${recallOf(msg)} — ${hex(msg)}`);
+    }
+    // <128 is still recalled unchanged (the low bits move to CC0; the preset does not).
+    if (preset < 128 && (msg[7] !== 0 || msg[2] !== preset)) {
+      throw new Error(`pc-high(${preset}): a sub-128 preset must be CC0=${preset}/PC=0 — ${hex(msg)}`);
+    }
+  }
+  // 'msb' on the same preset is the falsified mirror: 384 → 3 (what the FM3 did before).
+  if (recallOf(buildSwitchPresetPC(384, 1, 'msb')) !== 3) {
+    throw new Error('msb(384) is expected to misland on 3 under the FM3 rule');
+  }
+  // the channel nibble is honoured in all three short messages
+  if (hex(buildSwitchPresetPC(384, 3, 'pc-high')) !== 'b20000b22000c203') {
+    throw new Error(`pc-high(384, ch 3) drift — ${hex(buildSwitchPresetPC(384, 3, 'pc-high'))}`);
+  }
+  // model-correct config: the FM3 uses 'pc-high', the FM9 keeps its 'msb' truth
+  if (FM3_CONFIG.bank_select !== 'pc-high') {
+    throw new Error(`FM3_CONFIG.bank_select = ${FM3_CONFIG.bank_select}, expected 'pc-high'`);
+  }
+  if (FM9_CONFIG.bank_select !== 'msb') {
+    throw new Error(`FM9_CONFIG.bank_select = ${FM9_CONFIG.bank_select}, expected 'msb' (unchanged)`);
+  }
+  if (hex(createModernFractalCodec(FM3_CONFIG.model_byte, { bankSelect: FM3_CONFIG.bank_select }).buildSwitchPresetPC(384)) !== 'b00000b02000c003') {
+    throw new Error('a codec built from FM3_CONFIG does not switch 384 with the pc-high encoding');
   }
 
   if (failed.length > 0) {

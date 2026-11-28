@@ -6,7 +6,8 @@
  * the roster:
  *   1. every entry's family exists in the III catalogs; families are unique;
  *   2. every placeable entry's first id and instance span equal the roster's;
- *   3. the six roster-only ids are `roster`, every other entry is `verified`;
+ *   3. the six roster-only ids are `roster`, every other entry is `spec` (static/editor-derived,
+ *      NOT hardware-verified — the old `verified` label was an over-claim);
  *   4. Dynamic Distortion and NAM have no entry; the only roster ids without an entry are the
  *      tuner and the Preset FC (no parameter family);
  *   5. reserved id spans never overlap, and the instance-aware lookup resolves every instance;
@@ -92,7 +93,7 @@ const cases: Array<[string, () => void]> = [
       if (axe3EffectIdEntry(firstId)?.entry.confidence !== 'roster') fail(`lookup of ${firstId} must be roster`);
     }
     for (const e of AXE3_EFFECT_ID_TABLE) {
-      if (!ROSTER_ONLY.some(([f]) => f === e.family) && e.confidence !== 'verified') fail(`${e.family} must be verified`);
+      if (!ROSTER_ONLY.some(([f]) => f === e.family) && e.confidence !== 'spec') fail(`${e.family} must be spec`);
     }
     // The IR Capture utility is virtual; the other five are placeable blocks.
     const virtual = roster.filter((e) => e.addressing === 'virtual').map((e) => e.family);

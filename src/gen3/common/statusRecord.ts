@@ -38,6 +38,7 @@
  */
 
 import { buildFunc1Request, parseFunc1Reply, func1StatusName } from './container.js';
+import { GEN3_NAME_FIELD_BYTES, decodeGen3NameField } from './nameField.js';
 
 /** Logical sub-op of the status/grid record read. */
 export const STATUS_RECORD_SUB_OP = 0x2e;
@@ -119,13 +120,7 @@ export function buildStatusRecordPoll(model: number): number[] {
 }
 
 function readName(payload: Uint8Array, offset: number): string {
-  let out = '';
-  for (let i = 0; i < STATUS_RECORD_NAME_BYTES; i++) {
-    const byte = payload[offset + i] ?? 0;
-    if (byte === 0) break;
-    out += String.fromCharCode(byte);
-  }
-  return out.trimEnd();
+  return decodeGen3NameField(payload, offset, GEN3_NAME_FIELD_BYTES);
 }
 
 function geometryFor(model: number, cellCount: number, what: string): { rows: number; cols: number } {

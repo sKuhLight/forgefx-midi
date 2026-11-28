@@ -6,6 +6,9 @@
 //                plus the evidence/gating tables.
 // - `statusRecord` the ONE `0x2E` status/grid codec (poll + length-driven
 //                payload: CPU @ +0x0C, names, cells @ +0x130).
+// - `localReads`  the ARM-local read-only name/index codecs (0x29 / 0x2A /
+//                0x2C / 0x2D / 0x31) and their reply geometry.
+// - `nameField`  the ONE 32-byte name-field decoder shared by the above.
 //
 // Pure, browser-safe, transport-independent. Existing per-device codecs keep
 // their own envelopes until the package-2 consolidation (audit defect D-08).
@@ -93,6 +96,40 @@ export type {
   Gen3CpuMute,
   Gen3BlockInstanceFlag,
 } from './telemetry.js';
+
+export { GEN3_NAME_FIELD_BYTES, decodeGen3NameField } from './nameField.js';
+
+export {
+  SUB_CURRENT_PRESET_READ,
+  SUB_STORED_SLOT_NAME_READ,
+  SUB_CURRENT_SCENE_READ,
+  SUB_SCENE_NAMES_READ,
+  SUB_SELECTOR_INDEX_READ,
+  GEN3_PRESET_SLOT_COUNT,
+  GEN3_SELECTOR_INDEX_MAX,
+  GEN3_SCENE_NAME_COUNT,
+  GEN3_EMPTY_SLOT_NAME,
+  GEN3_LOCAL_READ_CONTRACTS,
+  gen3LocalReadContract,
+  buildCurrentPresetRead,
+  parseCurrentPreset,
+  buildStoredSlotNameRead,
+  parseStoredSlotName,
+  buildCurrentSceneRead,
+  parseCurrentScene,
+  buildSceneNamesRead,
+  parseSceneNames,
+  buildSelectorIndexRead,
+  parseSelectorIndex,
+} from './localReads.js';
+export type {
+  Gen3LocalReadContract,
+  Gen3CurrentPreset,
+  Gen3StoredSlotName,
+  Gen3CurrentScene,
+  Gen3SceneNames,
+  Gen3SelectorIndex,
+} from './localReads.js';
 
 export {
   STATUS_RECORD_SUB_OP,

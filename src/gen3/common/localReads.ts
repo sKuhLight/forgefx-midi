@@ -1,0 +1,365 @@
+/**
+ * Gen-3 ARM-local READ-ONLY codecs: the preset/scene name family and the
+ * selector-cursor read, built on the canonical shared func-1 container
+ * (`./container.ts`).
+ *
+ * Canonical contracts (`gen3-protocol-spec.json` v2.0.0, read-only, none with
+ * an unknown payload field — so none is gated):
+ *
+ *   func:0x01/sub:0x29  GET current preset index + name
+ *     request   23 B, no fields, len 0
+ *     reply     60 B: value = current preset index (u32 at 0xC1820008),
+ *               payload = 32-byte preset name
+ *
+ *   func:0x01/sub:0x2A  stored-slot name read (preset directory entry)
+ *     request   23 B: value = slot 0..0x1FF (512 slots on the FM3), len 0
+ *     reply     60 B: value = 0, payload = 32-byte name OR the literal
+ *               "<EMPTY>" (8 bytes) in a zeroed buffer whose remaining 24 bytes
+ *               are buffer RESIDUE — never padding, never part of the name
+ *
+ *   func:0x01/sub:0x2C  GET current scene index + scene name
+ *     request   23 B, no fields, len 0
+ *     reply     60 B: value = scene index (u32 at grid+0x08),
+ *               payload = 32-byte name at 0xC1820038 + index*0x20
+ *
+ *   func:0x01/sub:0x2D  8 x 32-byte scene-name array
+ *     request   23 B, no fields, len 0
+ *     reply     316 B: value = 0, payload = 0x100 bytes = 8 names
+ *               (the 0x2E record's +0x30 slice; a redundant but real accessor,
+ *               canonical spec `redundantAccessPaths` — prefer 0x2E when the
+ *               whole status record is wanted)
+ *
+ *   func:0x01/sub:0x31  GET selector / UI cursor index
+ *     request   23 B, no fields, len 0
+ *     reply     23 B: value = selector index 0..0x2F — the word sub 0x30 writes
+ *               and the front panel uses
+ *
+ * The 14-bit sub-op field is encoded by the container, so none of these can
+ * emit a non-7-bit byte. Device discipline: every builder requires an explicit
+ * registered gen-3 model byte and has NO default (never guess a device).
+ *
+ * NOT here (deliberate):
+ *   - `sub 0x2F` (grid cell block-ids): its payload is byte-identical to the
+ *     `0x2E` record's `+0x130` cell array, already decoded by
+ *     `parseStatusRecord` / `parseStatusRecordCells` (C-16) — no redundant op.
+ *   - `sub 0x9F`: the unqualified preset-header read stays gated (C-01); the
+ *     legitimate FM3 cab/IR bank walk lives in `cache/gen3WalkModel.ts`.
+ *
+ * Pure code, browser-safe, transport-independent: builds and parses bytes only.
+ */
+import { buildFunc1Request, func1StatusName, parseFunc1Reply } from './container.js';
+import type { Func1Reply } from './container.js';
+import { GEN3_NAME_FIELD_BYTES, decodeGen3NameField } from './nameField.js';
+import { assertGen3Model } from './telemetry.js';
+
+/** func-1 sub-op: GET current preset index + name. */
+export const SUB_CURRENT_PRESET_READ = 0x29;
+/** func-1 sub-op: stored-slot (preset directory) name read. */
+export const SUB_STORED_SLOT_NAME_READ = 0x2a;
+/** func-1 sub-op: GET current scene index + scene name. */
+export const SUB_CURRENT_SCENE_READ = 0x2c;
+/** func-1 sub-op: the 8 x 32-byte scene-name array. */
+export const SUB_SCENE_NAMES_READ = 0x2d;
+/** func-1 sub-op: GET selector / UI cursor index. */
+export const SUB_SELECTOR_INDEX_READ = 0x31;
+
+/** Preset slots serviced by `0x2A` on the FM3 (0..0x1FF). The III has 1024 (X-01). */
+export const GEN3_PRESET_SLOT_COUNT = 0x200;
+/** Largest selector index the `0x31` contract defines (0..0x2F). */
+export const GEN3_SELECTOR_INDEX_MAX = 0x2f;
+/** Scene names in the `0x2C` / `0x2D` / `0x2E` name array. */
+export const GEN3_SCENE_NAME_COUNT = 8;
+/** The literal `0x2A` returns for an empty preset slot. */
+export const GEN3_EMPTY_SLOT_NAME = '<EMPTY>';
+
+/** One read-only local op, as catalogued. Sizes are the contract's own numbers. */
+export interface Gen3LocalReadContract {
+  readonly subOp: number;
+  readonly id: string;
+  readonly title: string;
+  /** Required total reply length in bytes. */
+  readonly replyBytes: number;
+  /** Declared payload byte count of a well-formed reply. */
+  readonly payloadBytes: number;
+}
+
+/** The five ops this module implements, with the catalogue's reply geometry. */
+export const GEN3_LOCAL_READ_CONTRACTS: readonly Gen3LocalReadContract[] = Object.freeze([
+  Object.freeze({
+    subOp: SUB_CURRENT_PRESET_READ,
+    id: 'func:0x01/sub:0x29',
+    title: 'GET current preset index + name',
+    replyBytes: 60,
+    payloadBytes: GEN3_NAME_FIELD_BYTES,
+  }),
+  Object.freeze({
+    subOp: SUB_STORED_SLOT_NAME_READ,
+    id: 'func:0x01/sub:0x2A',
+    title: 'Stored-slot name read (preset directory entry)',
+    replyBytes: 60,
+    payloadBytes: GEN3_NAME_FIELD_BYTES,
+  }),
+  Object.freeze({
+    subOp: SUB_CURRENT_SCENE_READ,
+    id: 'func:0x01/sub:0x2C',
+    title: 'GET current scene index + scene name',
+    replyBytes: 60,
+    payloadBytes: GEN3_NAME_FIELD_BYTES,
+  }),
+  Object.freeze({
+    subOp: SUB_SCENE_NAMES_READ,
+    id: 'func:0x01/sub:0x2D',
+    title: 'The 8 x 32-byte scene-name array',
+    replyBytes: 316,
+    payloadBytes: GEN3_NAME_FIELD_BYTES * GEN3_SCENE_NAME_COUNT,
+  }),
+  Object.freeze({
+    subOp: SUB_SELECTOR_INDEX_READ,
+    id: 'func:0x01/sub:0x31',
+    title: 'GET selector / UI cursor index',
+    replyBytes: 23,
+    payloadBytes: 0,
+  }),
+]);
+
+/** The catalogued local-read contract for a logical sub-op, if it is one of the five. */
+export function gen3LocalReadContract(subOp: number): Gen3LocalReadContract | undefined {
+  return GEN3_LOCAL_READ_CONTRACTS.find((contract) => contract.subOp === subOp);
+}
+
+function requireContract(subOp: number, what: string): Gen3LocalReadContract {
+  const contract = gen3LocalReadContract(subOp);
+  if (!contract) throw new Error(`${what}: sub-op 0x${subOp.toString(16)} is not a catalogued local read`);
+  return contract;
+}
+
+function buildRead(subOp: number, model: number, value: number, what: string): number[] {
+  assertGen3Model(model, what);
+  requireContract(subOp, what);
+  return buildFunc1Request({ model, subOp, value });
+}
+
+const EMPTY_SLOT_BYTES: readonly number[] = Object.freeze(
+  Array.from(GEN3_EMPTY_SLOT_NAME, (c) => c.charCodeAt(0) & 0x7f),
+);
+
+function isDeclined(reply: Func1Reply): string | null {
+  if (reply.status === 0) return null;
+  const name = func1StatusName(reply.status);
+  return `the device declined the read (validity ${reply.status}${name ? ` ${name}` : ''})`;
+}
+
+/**
+ * Decode one local-read reply with the contract's exact payload length.
+ * `model` is optional; when passed, a reply from a different model is rejected.
+ */
+function decodeReply(
+  frame: ArrayLike<number>,
+  subOp: number,
+  payloadBytes: number,
+  model: number | undefined,
+  what: string,
+): Func1Reply {
+  const reply = parseFunc1Reply(
+    frame,
+    { subOp, payloadLength: payloadBytes, ...(model !== undefined ? { model } : {}) },
+    what,
+  );
+  const declined = isDeclined(reply);
+  if (declined !== null) throw new Error(`${what}: ${declined}`);
+  return reply;
+}
+
+// ── 0x29 — current preset index + name ─────────────────────────────────
+
+/** Decoded `0x29` reply: the current preset slot and its name. */
+export interface Gen3CurrentPreset {
+  readonly model: number;
+  /** The current preset index from the 5-septet value field. */
+  readonly presetIndex: number;
+  /** NUL/space-trimmed 32-byte name. */
+  readonly name: string;
+  /** The raw value word as read (same as `presetIndex`, kept for symmetry). */
+  readonly valueU32: number;
+}
+
+/** Build the current preset index + name read (`0x29`; no request fields). */
+export function buildCurrentPresetRead(model: number): number[] {
+  return buildRead(SUB_CURRENT_PRESET_READ, model, 0, 'buildCurrentPresetRead');
+}
+
+/** Decode a `0x29` reply. Throws on a malformed frame, a non-zero validity word or a short payload. */
+export function parseCurrentPreset(frame: ArrayLike<number>, model?: number): Gen3CurrentPreset {
+  const reply = decodeReply(
+    frame,
+    SUB_CURRENT_PRESET_READ,
+    GEN3_NAME_FIELD_BYTES,
+    model,
+    'parseCurrentPreset',
+  );
+  return {
+    model: reply.model,
+    presetIndex: reply.valueU32,
+    name: decodeGen3NameField(reply.payloadBytes, 0, GEN3_NAME_FIELD_BYTES),
+    valueU32: reply.valueU32,
+  };
+}
+
+// ── 0x2A — stored-slot name read ───────────────────────────────────────
+
+/** Decoded `0x2A` reply: a 32-byte directory name, or the empty-slot literal. */
+export interface Gen3StoredSlotName {
+  readonly model: number;
+  /** True when the device answered with the `<EMPTY>` literal (empty slot). */
+  readonly empty: boolean;
+  /** NUL/space-trimmed name, or `<EMPTY>` for an empty slot. */
+  readonly name: string;
+  /** The reply's value word (the catalogue records it as 0; the slot is NOT echoed). */
+  readonly valueU32: number;
+}
+
+/**
+ * Build the stored-slot name read (`0x2A`). `slot` rides the 5-septet value
+ * field, 0..0x1FF (512 FM3 slots); anything else is refused here rather than
+ * sent and answered with error 5.
+ */
+export function buildStoredSlotNameRead(slot: number, model: number): number[] {
+  if (!Number.isInteger(slot) || slot < 0 || slot >= GEN3_PRESET_SLOT_COUNT) {
+    throw new Error(
+      `buildStoredSlotNameRead: slot ${slot} is outside the serviced range 0..0x${(GEN3_PRESET_SLOT_COUNT - 1).toString(16)}`,
+    );
+  }
+  return buildRead(SUB_STORED_SLOT_NAME_READ, model, slot, 'buildStoredSlotNameRead');
+}
+
+function isEmptySlotPayload(payload: Uint8Array): boolean {
+  if (payload.length < EMPTY_SLOT_BYTES.length) return false;
+  return EMPTY_SLOT_BYTES.every((byte, i) => payload[i] === byte);
+}
+
+/**
+ * Decode a `0x2A` reply. The reply does NOT echo the requested slot (correlate
+ * by request order). An empty slot is success, not an error: the payload starts
+ * with the literal `<EMPTY>`; the bytes after it are buffer residue and are
+ * never treated as part of the name.
+ */
+export function parseStoredSlotName(frame: ArrayLike<number>, model?: number): Gen3StoredSlotName {
+  const reply = decodeReply(
+    frame,
+    SUB_STORED_SLOT_NAME_READ,
+    GEN3_NAME_FIELD_BYTES,
+    model,
+    'parseStoredSlotName',
+  );
+  const empty = isEmptySlotPayload(reply.payloadBytes);
+  return {
+    model: reply.model,
+    empty,
+    name: empty ? GEN3_EMPTY_SLOT_NAME : decodeGen3NameField(reply.payloadBytes, 0, GEN3_NAME_FIELD_BYTES),
+    valueU32: reply.valueU32,
+  };
+}
+
+// ── 0x2C — current scene index + name ──────────────────────────────────
+
+/** Decoded `0x2C` reply: the current scene index and its name. */
+export interface Gen3CurrentScene {
+  readonly model: number;
+  /** Scene index from the value field; the name array has 8 entries. */
+  readonly sceneIndex: number;
+  /** NUL/space-trimmed 32-byte scene name. */
+  readonly name: string;
+  /** The raw value word as read (same as `sceneIndex`, kept for symmetry). */
+  readonly valueU32: number;
+}
+
+/** Build the current scene index + name read (`0x2C`; no request fields). */
+export function buildCurrentSceneRead(model: number): number[] {
+  return buildRead(SUB_CURRENT_SCENE_READ, model, 0, 'buildCurrentSceneRead');
+}
+
+/**
+ * Decode a `0x2C` reply. The value field indexes the same 8 x 0x20 name array
+ * as `0x2E` / `0x2D`; an index outside 0..7 is a contract violation, not a
+ * name, so it is rejected.
+ */
+export function parseCurrentScene(frame: ArrayLike<number>, model?: number): Gen3CurrentScene {
+  const reply = decodeReply(frame, SUB_CURRENT_SCENE_READ, GEN3_NAME_FIELD_BYTES, model, 'parseCurrentScene');
+  if (reply.valueU32 >= GEN3_SCENE_NAME_COUNT) {
+    throw new Error(
+      `parseCurrentScene: scene index ${reply.valueU32} is outside the ${GEN3_SCENE_NAME_COUNT}-entry name array`,
+    );
+  }
+  return {
+    model: reply.model,
+    sceneIndex: reply.valueU32,
+    name: decodeGen3NameField(reply.payloadBytes, 0, GEN3_NAME_FIELD_BYTES),
+    valueU32: reply.valueU32,
+  };
+}
+
+// ── 0x2D — the scene-name array ────────────────────────────────────────
+
+/** Decoded `0x2D` reply: exactly the eight scene names. */
+export interface Gen3SceneNames {
+  readonly model: number;
+  /** Eight NUL/space-trimmed names, in scene order. */
+  readonly names: readonly string[];
+  /** The reply's value word (the catalogue records 0). */
+  readonly valueU32: number;
+}
+
+/** Build the scene-name array read (`0x2D`; no request fields). */
+export function buildSceneNamesRead(model: number): number[] {
+  return buildRead(SUB_SCENE_NAMES_READ, model, 0, 'buildSceneNamesRead');
+}
+
+/**
+ * Decode a `0x2D` reply into the eight scene names. The payload is exactly the
+ * `0x2E` record's `+0x30..+0x130` slice (canonical `redundantAccessPaths`), so
+ * `parseStatusRecord(...).sceneNames` must agree name-for-name.
+ */
+export function parseSceneNames(frame: ArrayLike<number>, model?: number): Gen3SceneNames {
+  const reply = decodeReply(
+    frame,
+    SUB_SCENE_NAMES_READ,
+    GEN3_NAME_FIELD_BYTES * GEN3_SCENE_NAME_COUNT,
+    model,
+    'parseSceneNames',
+  );
+  const names: string[] = [];
+  for (let i = 0; i < GEN3_SCENE_NAME_COUNT; i++) {
+    names.push(decodeGen3NameField(reply.payloadBytes, i * GEN3_NAME_FIELD_BYTES, GEN3_NAME_FIELD_BYTES));
+  }
+  return { model: reply.model, names, valueU32: reply.valueU32 };
+}
+
+// ── 0x31 — selector / UI cursor index ──────────────────────────────────
+
+/** Decoded `0x31` reply: the selector index the `0x30` writer sets. */
+export interface Gen3SelectorIndex {
+  readonly model: number;
+  /** Selector index 0..0x2F. */
+  readonly selectorIndex: number;
+  /** The raw value word as read (same as `selectorIndex`, kept for symmetry). */
+  readonly valueU32: number;
+}
+
+/** Build the selector-index read (`0x31`; no request fields, 23-byte reply). */
+export function buildSelectorIndexRead(model: number): number[] {
+  return buildRead(SUB_SELECTOR_INDEX_READ, model, 0, 'buildSelectorIndexRead');
+}
+
+/**
+ * Decode a `0x31` reply. The contract defines the value as 0..0x2F; a larger
+ * word is outside it and is rejected rather than clamped.
+ */
+export function parseSelectorIndex(frame: ArrayLike<number>, model?: number): Gen3SelectorIndex {
+  const reply = decodeReply(frame, SUB_SELECTOR_INDEX_READ, 0, model, 'parseSelectorIndex');
+  if (reply.valueU32 > GEN3_SELECTOR_INDEX_MAX) {
+    throw new Error(
+      `parseSelectorIndex: selector index ${reply.valueU32} exceeds the contract maximum 0x${GEN3_SELECTOR_INDEX_MAX.toString(16)}`,
+    );
+  }
+  return { model: reply.model, selectorIndex: reply.valueU32, valueU32: reply.valueU32 };
+}

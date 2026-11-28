@@ -167,6 +167,10 @@ import {
   GEN3_FUNC1_CONSOLIDATION_CASE_COUNT,
 } from './gen3/common/func1-consolidation.test.js';
 import {
+  runGen3LocalReadsTests,
+  GEN3_LOCAL_READS_CASE_COUNT,
+} from './gen3/common/local-reads.test.js';
+import {
   runGen3SubOpNamespaceGatingTests,
   GEN3_SUBOP_NAMESPACE_GATING_CASE_COUNT,
 } from './gen3/common/subop-namespace-gating.test.js';
@@ -340,6 +344,7 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `gen3/common telemetry reads (${GEN3_TELEMETRY_READS_CASE_COUNT} HW-validated cases: 0x20/0x21/0x4C/0x4D/0x9B/0x79)`, run: runGen3TelemetryReadsTests },
   { name: `gen3/common status record (${GEN3_STATUS_RECORD_CASE_COUNT} cases: single 0x2E poll, 496/640 length-driven grid, CPU @ +0x0C)`, run: runGen3StatusRecordTests },
   { name: `gen3/common func-1 consolidation (${GEN3_FUNC1_CONSOLIDATION_CASE_COUNT} pre-refactor byte goldens + container equivalence)`, run: runGen3Func1ConsolidationTests },
+  { name: `gen3/common local reads (${GEN3_LOCAL_READS_CASE_COUNT} cases: 0x29/0x2A/0x2C/0x2D/0x31 builders + parsers)`, run: runGen3LocalReadsTests },
   { name: `gen3/common sub-op namespace gating (${GEN3_SUBOP_NAMESPACE_GATING_CASE_COUNT} cases: 0x9F preset-header gated, cab-bank walk exempt)`, run: runGen3SubOpNamespaceGatingTests },
   { name: `axe-fx-iii/status dump (${GEN3_STATUS_DUMP_CASE_COUNT} cases: 0x13 model-byte parse)`, run: runGen3StatusDumpTests },
   { name: `gen3/writer rename (${GEN3_WRITER_RENAME_CASE_COUNT} cases: sub 0x28 opcode)`, run: runGen3WriterRenameTests },

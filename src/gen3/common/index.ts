@@ -10,6 +10,9 @@
 //                0x2C / 0x2D / 0x31 / 0x7C) and their reply geometry.
 // - `presetHeader` the 0x9F preset-header read (U2 round 2 resolved C-01).
 // - `transferSession` the 0x69-0x6D bulk-transfer session peeks (read-only).
+// - `transfer`    the transport-independent transfer STATE MACHINE
+//                (begin/chunk/commit, 0x64 acks, abort/timeout, size guard) and
+//                the restore/upload dry-run planners. It never owns a transport.
 // - `blockReads`  the 0x01 block descriptor, the 0x39 f32 scalar and the
 //                typed-block accessor family (0x02-0x07 / 0x13 / 0x17 / 0x18 /
 //                0x80 / 0x83) with U2's request-dependent routing rule.
@@ -291,6 +294,86 @@ export type {
   Gen3TransferSessionCursor,
   Gen3TransferSessionAux,
 } from './transferSession.js';
+
+// The transport-independent begin/chunk/commit STATE MACHINE and its offline
+// dry-run planners. `executeTransferPlan` needs a caller-injected transport and
+// an explicit `TransferAuthorization` before a destructive commit; dry-run
+// plans for gated families never reach a device.
+export {
+  GEN3_TRANSFER_FUNCS,
+  GEN3_TRANSFER_MAX_CHUNK_ELEMENTS,
+  GEN3_TRANSFER_STAGING_LIMIT_BYTES,
+  GEN3_TRANSFER_DEFAULT_TIMEOUT_MS,
+  GEN3_TRANSFER_PACING_MS,
+  GEN3_TRANSFER_MAX_FRAMES,
+  GEN3_TRANSFER_DESTRUCTIVE_FUNCTIONS,
+  GEN3_TRANSFER_FAMILIES,
+  GEN3_TRANSFER_FIRMWARE_GATE,
+  isDestructiveTransferFunction,
+  gen3TransferFamily,
+  encodeTransferSeptets,
+  decodeTransferSeptets,
+  buildTransferFrame,
+  buildU16ChunkPayload,
+  buildU32ChunkPayload,
+  buildByteChunkPayload,
+  buildXor16FooterPayload,
+  buildXor32FooterPayload,
+  buildPresetRestoreBeginPayload,
+  buildSystemRestoreBeginPayload,
+  buildBlockRestoreBeginPayload,
+  buildUserCabRestoreBeginPayload,
+  buildPackedUploadBeginPayload,
+  buildWordUploadBeginPayload,
+  describeTransferPlan,
+  assertTransferSizeGuard,
+  buildPresetRestorePlan,
+  buildSystemRestorePlan,
+  buildUserCabRestorePlan,
+  buildBlockRestorePlan,
+  buildPackedUploadPlan,
+  buildWordUploadPlan6A,
+  buildWordUploadPlan71,
+  planPresetRestoreFromDump,
+  planSystemRestoreFromDump,
+  planUserCabRestoreFromRecord,
+  buildTransferSessionPreflightReads,
+  assessTransferSessionBeforeBegin,
+  evaluateTransferCompletion,
+  executeTransferPlan,
+} from './transfer.js';
+export type {
+  TransferFamilyId,
+  TransferElementUnit,
+  TransferDeviceExecution,
+  Gen3TransferFuncs,
+  Gen3TransferFamily,
+  TransferStepRole,
+  TransferStep,
+  TransferPlan,
+  TransferPlanPreview,
+  TransferSizeGuardInput,
+  PresetRestorePlanInput,
+  PresetRestoreDumpLike,
+  SystemRestorePlanInput,
+  SystemRestoreDumpLike,
+  UserCabRestorePlanInput,
+  UserCabRestoreRecordLike,
+  BlockRestorePlanInput,
+  PackedUploadPlanInput,
+  WordUploadPlanInput,
+  TransferSessionPreflightRead,
+  TransferSessionSnapshot,
+  TransferSessionAssessment,
+  TransferCompletionCheck,
+  TransferTransport,
+  TransferAuthorization,
+  TransferAbortSignal,
+  TransferRunStatus,
+  TransferRunEvent,
+  TransferRunOptions,
+  TransferRunResult,
+} from './transfer.js';
 
 export {
   GEN3_FM3_UNSUPPORTED_STATUS,

@@ -317,22 +317,59 @@ const EFFECT_ID_TABLES: ReadonlyMap<number, readonly EffectIdRow[]> = new Map<nu
 ]);
 
 /**
+ * Evidence class of a model's `instanceLimits` in {@link effectIdSpansForModel}:
+ *
+ *   - `'fm3-validated'` — the FM3 editor instance table, the reference profile (still editor-derived,
+ *     not a per-unit block inventory, but it is the only table with FM3 hardware behind it);
+ *   - `'iii-addressing-span'` — the III roster reserves these ids for addressing; it is NOT a
+ *     measured physical block count (Amp/Cab/Reverb = 4 is a span, not an inventory);
+ *   - `'unknown'` — no per-device instance evidence. FM9 has no firmware image and no instance
+ *     capture; its table is an FM3-derived placeholder, so returning FM3 counts would be an
+ *     over-claim. Consumers must treat every instance > 1 as unqualified.
+ */
+export type Gen3EffectIdInstanceEvidence = 'fm3-validated' | 'iii-addressing-span' | 'unknown';
+
+/** Per-model evidence for the instance limits `effectIdSpansForModel` would otherwise imply. */
+export function effectIdSpanEvidenceForModel(model: number): Gen3EffectIdInstanceEvidence | undefined {
+  switch (model) {
+    case 0x11:
+      return 'fm3-validated';
+    case 0x10:
+      return 'iii-addressing-span';
+    case 0x12:
+      return 'unknown';
+    default:
+      return undefined;
+  }
+}
+
+/**
  * The codec's own effect-id spans of a gen-3 model (Axe-Fx III 0x10, FM3 0x11, FM9 0x12): every
  * family's first effect id (`null` for a family without one, e.g. PRESET) and, as `instanceLimits`,
  * the instance count its effect-id table reserves where that is above one. `null` for any other or
  * an absent model. `deriveProfile` restricts the live vote and the block map to these spans when the
  * caller's catalog has no `familyFirstEid` of its own (a host's table always wins: it may hide a
  * family, or carry the unit's device-true instance counts).
+ *
+ * FM9 (0x12) returns an EMPTY `instanceLimits`: its effect-id table is an FM3-derived placeholder
+ * and the FM9 instance counts are unknown (no firmware image, no instance capture). Emitting the
+ * FM3 counts would present model-parameterized code as device compatibility. The consequence is
+ * conservative: only each family's first id is owned, so live FM9 blocks at instance ids stay
+ * `block:<eid>` until evidence lands. See {@link effectIdSpanEvidenceForModel}.
  */
 export function effectIdSpansForModel(model: number | undefined): Required<Pick<ProfileCatalog, 'familyFirstEid' | 'instanceLimits'>> | null {
   const table = model === undefined ? undefined : EFFECT_ID_TABLES.get(model);
   if (!table) return null;
   const familyFirstEid: Record<string, number | null> = {};
   const instanceLimits: Record<string, number> = {};
+  const instanceEvidence = model === undefined ? undefined : effectIdSpanEvidenceForModel(model);
   for (const e of table) {
     if (Object.prototype.hasOwnProperty.call(familyFirstEid, e.family)) continue;
     familyFirstEid[e.family] = e.firstId;
-    if (e.firstId !== null && e.instances > 1) instanceLimits[e.family] = e.instances;
+    // FM9 instance counts are UNKNOWN: never surface the placeholder table's spans as limits.
+    if (instanceEvidence !== 'unknown' && e.firstId !== null && e.instances > 1) {
+      instanceLimits[e.family] = e.instances;
+    }
   }
   return { familyFirstEid, instanceLimits };
 }

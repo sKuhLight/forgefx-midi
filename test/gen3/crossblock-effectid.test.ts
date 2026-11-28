@@ -30,6 +30,7 @@ import {
 import {
   FM9_LAYOUTS,
   FM9_EFFECT_IDS,
+  FM9_EFFECT_ID_TABLE_EVIDENCE,
   fm9CrossBlockEffectId,
   crossBlockEffectId as fm9Generic,
   gen3RosterSpan as fm9RosterSpan,
@@ -187,7 +188,15 @@ const cases: Array<[string, () => void]> = [
     if (fm3CrossBlockEffectId(ref, 1) !== 1) fail('instanceCount 1 must resolve GLOBAL');
   }],
   ['each device resolver is bound to its own table', () => {
-    if (FM9_EFFECT_IDS !== FM3_EFFECT_IDS) fail('FM9 is documented to share the FM3 table');
+    // PACKAGE 12: the FM9 table is an FM3-derived PLACEHOLDER, but it must be its own
+    // object (no literal alias) so FM9 evidence can diverge. The old assertion required
+    // identity and thereby encoded the over-claim.
+    if (FM9_EFFECT_IDS === FM3_EFFECT_IDS) fail('FM9 must own a distinct (FM3-derived placeholder) table, not alias it');
+    if (!FM9_EFFECT_ID_TABLE_EVIDENCE.instancesVerified) {
+      // expected today: no FM9 firmware/instance evidence
+    } else {
+      fail('FM9 instance counts must not be marked verified without FM9 evidence');
+    }
     if ((axe3CrossBlockEffectId as unknown) === (fm3CrossBlockEffectId as unknown)) fail('III resolver must not be the FM3 one');
     for (const e of AXE3_EFFECT_ID_TABLE) {
       for (let i = 1; i <= Math.max(e.instances, 1); i++) {

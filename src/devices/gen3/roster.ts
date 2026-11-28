@@ -50,8 +50,14 @@ const INSTANCE_COUNT: Record<string, number> = (() => {
   return out;
 })();
 
-/** Number of addressable instances a block family supports (default 4 if unlisted).
- *  `instance_N_id = base eid + (N-1)`; the device profile's own cap is the final arbiter. */
+/** Number of addressable instances the SHARED gen-3 roster reserves for a family
+ *  (default 4 if unlisted). `instance_N_id = base eid + (N-1)`.
+ *
+ *  This is a roster/addressing span, NOT a per-device measurement: the FM9 instance
+ *  counts are unknown (no FM9 firmware image or instance capture), so do not read
+ *  this as "the FM9 has N of this block". A device profile's own cap is the final
+ *  arbiter; `effectIdSpansForModel` returns empty FM9 instance limits for exactly
+ *  this reason. */
 export const blockInstances = (slug: string): number => INSTANCE_COUNT[slug.toLowerCase()] ?? 4;
 
 /** Full placeable-block roster from the authoritative base table:

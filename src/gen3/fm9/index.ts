@@ -27,6 +27,7 @@ export {
 } from './ranges.generated.js';
 export {
   FM9_EFFECT_ID_TABLE,
+  FM9_EFFECT_ID_TABLE_EVIDENCE,
   FM9_EFFECT_IDS,
   FM9_FAMILY_BY_EFFECT_ID,
   fm9EffectId,

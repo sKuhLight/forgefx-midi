@@ -40,6 +40,7 @@ import {
   deriveProfile,
   effectIdOwners,
   effectIdSpansForModel,
+  effectIdSpanEvidenceForModel,
   HW_SEEDS,
   isSyntheticFamilyKey,
   liveWalkDetailed,
@@ -691,6 +692,25 @@ export async function runBlockMap(): Promise<void> {
       fail(`effectIdSpansForModel ${JSON.stringify(spans.instanceLimits)}`);
     }
     if (effectIdSpansForModel(0x10)!.instanceLimits['INPUT'] !== 5) fail('Axe-Fx III spans');
+    // PACKAGE 12: the FM9 table is an FM3-derived PLACEHOLDER. Family base ids stay
+    // (shared roster), but instance limits must be EMPTY — returning the FM3 counts
+    // would present model-parameterized code as FM9 device compatibility.
+    const fm9 = effectIdSpansForModel(0x12)!;
+    if (fm9.familyFirstEid['DISTORT'] !== 58) fail('FM9 family base ids are the shared roster');
+    if (Object.keys(fm9.instanceLimits).length !== 0) {
+      fail(`FM9 instance limits must be unknown, got ${JSON.stringify(fm9.instanceLimits)}`);
+    }
+    if (effectIdSpanEvidenceForModel(0x11) !== 'fm3-validated' ||
+      effectIdSpanEvidenceForModel(0x10) !== 'iii-addressing-span' ||
+      effectIdSpanEvidenceForModel(0x12) !== 'unknown' ||
+      effectIdSpanEvidenceForModel(0x15) !== undefined) {
+      fail('effectIdSpanEvidenceForModel drifted');
+    }
+    // The consequence is conservative: only each family's first id is owned on FM9.
+    const fm9Owners = effectIdOwners(fm9)!;
+    if (fm9Owners.get(58) !== 'DISTORT' || fm9Owners.get(59) !== undefined) {
+      fail('FM9 owners must stay at instance 1 (no FM3 instance-span claim)');
+    }
     // The host's table wins over the model default (the leave-one-out hook hides a family).
     const hiddenFirst = Object.fromEntries(Object.entries(FM3_EFFECT_IDS).filter(([f]) => f !== HIDDEN));
     for (const unrestrictedLiveVote of [false, true]) {

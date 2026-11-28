@@ -146,9 +146,10 @@ export {
   bridgeLiveUnits,
   blockBindableSection,
   effectIdSpansForModel,
+  effectIdSpanEvidenceForModel,
   BLOCK_MAP_MIN_ROWS,
 } from './blockMap.js';
-export type { MatchBlocksInput, BlockRowsComparison } from './blockMap.js';
+export type { MatchBlocksInput, BlockRowsComparison, Gen3EffectIdInstanceEvidence } from './blockMap.js';
 export { rowTuple, sectionSignatureRows, rowsSignature, isPlaceholderRecord, SECTION_SIGNATURE_VERSION } from './rowTuple.js';
 export type { TupleRecord } from './rowTuple.js';
 export { buildCache, CACHE_SCHEMA } from './buildProfile.js';

@@ -207,12 +207,15 @@ export {
   SUB_SELECTOR_INDEX_READ,
   SUB_SCENE_NAME_READ,
   GEN3_PRESET_SLOT_COUNT,
+  GEN3_PRESET_SLOT_PROFILES,
+  presetSlotProfileForModel,
   GEN3_SELECTOR_INDEX_MAX,
   GEN3_SCENE_NAME_COUNT,
   GEN3_SCENE_INDEX_MAX,
   GEN3_EMPTY_SLOT_NAME,
   GEN3_LOCAL_READ_CONTRACTS,
   gen3LocalReadContract,
+  isGen3LocalReadVerified,
   buildCurrentPresetRead,
   parseCurrentPreset,
   buildStoredSlotNameRead,
@@ -228,6 +231,7 @@ export {
 } from './localReads.js';
 export type {
   Gen3LocalReadContract,
+  Gen3PresetSlotProfile,
   Gen3CurrentPreset,
   Gen3StoredSlotName,
   Gen3CurrentScene,
@@ -498,8 +502,16 @@ export {
   STATUS_RECORD_SCENE_COUNT,
   STATUS_RECORD_SHUNT_BASE,
   STATUS_RECORD_PAYLOAD_BYTES,
+  statusCellFormatFor,
+  isStatusCellLayoutVerified,
   buildStatusRecordPoll,
   parseStatusRecord,
   parseStatusRecordCells,
 } from './statusRecord.js';
-export type { Gen3StatusRecord, Gen3StatusRecordCell } from './statusRecord.js';
+export type {
+  Gen3StatusRecord,
+  Gen3StatusRecordCell,
+  Gen3StatusCellFormatStatus,
+  Gen3StatusCellFormatEvidence,
+  ParseStatusRecordOptions,
+} from './statusRecord.js';

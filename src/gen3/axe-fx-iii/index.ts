@@ -18,8 +18,9 @@ export {
 } from './blockTypes.js';
 export type { AxeFxIIIBlock, ConfidenceTag } from './blockTypes.js';
 
-// Axe-Fx III effectId <-> family table (FORGEFX-45). Entries are `verified` or `roster`
-// (documented id, no device binding yet: served read-only). See `effectIds.ts`.
+// Axe-Fx III effectId <-> family table (FORGEFX-45). Entries are `spec` (static/editor-derived,
+// NOT hardware-verified) or `roster` (documented id, no device binding yet: served read-only).
+// See `effectIds.ts`.
 export {
   AXE3_EFFECT_ID_TABLE,
   AXE3_EFFECT_IDS,
@@ -272,8 +273,14 @@ export {
   STATUS_RECORD_CPU_OFFSET,
   STATUS_RECORD_PAYLOAD_BYTES,
   STATUS_RECORD_SHUNT_BASE,
+  statusCellFormatFor,
+  isStatusCellLayoutVerified,
 } from './gridLayout.js';
-export type { Gen3GridLayoutCell } from './gridLayout.js';
+export type {
+  Gen3GridLayoutCell,
+  Gen3StatusCellFormatEvidence,
+  Gen3StatusCellFormatStatus,
+} from './gridLayout.js';
 
 // Per-amp-model valid-DISTORT-param table (powers findCompatibleTypes for the
 // amp block). See `ampTypeValidParams.generated.ts`.

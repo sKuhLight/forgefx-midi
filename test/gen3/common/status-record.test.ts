@@ -12,6 +12,12 @@
  * Drive→Amp→Cab→Chorus→Delay→Reverb→Output. The decode below must reproduce
  * that grid column-major with low-u16 effect ids.
  *
+ * PACKAGE 12 evidence re-marking: the low-u16 cell layout is hardware-
+ * validated ONLY on the FM3. FM9 is CONTESTED (a round-1 capture decode read a
+ * 14x6 bit-packed region) and the III is ASSUMED (never captured). The
+ * synthetic 640-byte cases below exercise the length-driven parser but must
+ * report `cellsValidated: false` for FM9/III.
+ *
  * Catalogue citations: `gen3-protocol-spec.json` `func:0x01/sub:0x2E`
  * (payload map, 496/640 variants, CPU @ +0x0C, cells @ +0x130) and
  * `func:0x01/sub:0x2F` (48 x u32; low u16 = effectId; shunts `0x400 + index`;
@@ -24,8 +30,10 @@ import {
   STATUS_RECORD_CELLS_OFFSET,
   STATUS_RECORD_CPU_OFFSET,
   buildStatusRecordPoll,
+  isStatusCellLayoutVerified,
   parseStatusRecord,
   parseStatusRecordCells,
+  statusCellFormatFor,
 } from '../../../src/gen3/common/statusRecord.js';
 import { buildCpuPoll, parseCpuPercent, isCpuResponse } from '../../../src/gen3/axe-fx-iii/telemetry.js';
 import { buildRequestGridLayout } from '../../../src/gen3/axe-fx-iii/gridLayout.js';
@@ -120,6 +128,10 @@ cases.push(() => {
       eq(record.presetName, 'yeet', 'preset name @ +0x10');
       eq(record.sceneNames[0], 'Brilliant', 'scene 0 name @ +0x30');
       eq(record.sceneNames[7], 'Dry Cranked', 'scene 7 name @ +0x30 + 7*32');
+      // PACKAGE 12: the low-u16 cell layout is hardware-validated ONLY on the FM3.
+      eq(record.cellsValidated, true, 'FM3 cell layout is physical-validated');
+      eq(record.cellFormat.status, 'validated', 'FM3 cell-format evidence class');
+      eq(record.cellFormat.hardwareValidated, true, 'FM3 cell-format hardware flag');
 
       // Column-major 12x4 chain on row 1, one cell per column.
       eq(
@@ -152,6 +164,15 @@ cases.push(() => {
     const record = parseStatusRecord(statusFrame(model, payload));
     eq(record.payloadBytes, 640, `640-byte payload model 0x${model.toString(16)}`);
     eq(record.cells.length, 2, 'occupied cells');
+    // PACKAGE 12: a synthetic 640-byte payload exercises the parser, but the
+    // low-u16 cell READ is only validated on the FM3. FM9 is contested (a
+    // capture-derived bit-packed decode disagrees); III is an assumption.
+    eq(record.cellsValidated, false, `model 0x${model.toString(16)} cells must NOT be marked validated`);
+    eq(
+      record.cellFormat.status,
+      model === FM9 ? 'contested' : 'assumed',
+      `model 0x${model.toString(16)} cell-format evidence class`,
+    );
     const amp = record.cells.find((c) => c.effectId === 58);
     assert(amp !== undefined, 'Amp cell missing');
     eq([amp.row, amp.col, amp.isShunt], [1, 3, false], 'Amp position (6-row geometry)');
@@ -238,6 +259,45 @@ cases.push(() => {
   }
   assert(threw, 'model mismatch must be rejected');
   eq(parseStatusRecord(good).model, FM9, 'model inferred from the frame');
+});
+
+// 6. PACKAGE 12: the per-model cell-format claim is explicit and stable.
+//    Only the FM3 is hardware-validated; FM9 is contested; the III is assumed.
+cases.push(() => {
+  eq(statusCellFormatFor(FM3).status, 'validated', 'FM3 status');
+  eq(isStatusCellLayoutVerified(FM3), true, 'FM3 verified');
+  eq(statusCellFormatFor(FM9).status, 'contested', 'FM9 status');
+  eq(statusCellFormatFor(FM9).hardwareValidated, false, 'FM9 not hardware-validated');
+  eq(isStatusCellLayoutVerified(FM9), false, 'FM9 not verified');
+  assert(
+    /bit-packed/.test(statusCellFormatFor(FM9).note) && statusCellFormatFor(FM9).closingArtifact !== undefined,
+    'FM9 cell format must name the competing decode and its closing artifact',
+  );
+  eq(statusCellFormatFor(III).status, 'assumed', 'III status');
+  eq(isStatusCellLayoutVerified(III), false, 'III not verified');
+  assert(statusCellFormatFor(III).closingArtifact !== undefined, 'III closing artifact');
+  let threw = false;
+  try {
+    statusCellFormatFor(0x14);
+  } catch {
+    threw = true;
+  }
+  assert(threw, 'an unregistered model must have no cell-format claim');
+
+  // The fail-closed gate: callers that would ACT on the ids can refuse
+  // unvalidated models. The same 640-byte payload parses on FM3 geometry only.
+  const payload = makePayload(84).payload;
+  for (const model of [FM9, III]) {
+    let gated = false;
+    try {
+      parseStatusRecord(statusFrame(model, payload), undefined, 'test', { requireValidatedCells: true });
+    } catch (err) {
+      gated = /not hardware-validated/.test((err as Error).message);
+    }
+    assert(gated, `model 0x${model.toString(16)} must fail closed with requireValidatedCells`);
+  }
+  const fm3 = parseStatusRecord(statusFrame(FM3, makePayload(48).payload), undefined, 'test', { requireValidatedCells: true });
+  eq(fm3.cellsValidated, true, 'FM3 passes the validated-cells gate');
 });
 
 export const GEN3_STATUS_RECORD_CASE_COUNT = cases.length;

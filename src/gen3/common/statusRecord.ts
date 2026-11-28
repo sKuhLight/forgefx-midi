@@ -21,13 +21,33 @@
  *
  * `N` is LENGTH-DERIVED: `(len - 0x130) / 4`. The catalogue's two variants are
  * 496 payload bytes / 48 cells on the FM3 and 640 payload bytes / 84 cells on
- * the Axe-Fx III and FM9. Each cell word's LOW u16 is the effect id; a shunt is
- * `0x400 + shuntIndex` (`func:0x01/sub:0x2F`, whose reply payload is
- * byte-identical to this cell array). Everything above the low u16 is
- * undecoded — this codec therefore reports the raw `cellWord` and does NOT
- * invent a cable bitmask (audit defect D-14: the old parser read raw wire bytes
- * at fixed offsets 361/366 with a per-model bit layout and ignored both the
- * declared length and the cell array).
+ * the Axe-Fx III and FM9.
+ *
+ * ── Cell-word format evidence (READ THIS BEFORE TRUSTING `cells`) ─────────
+ * The decode below reads each cell as a 32-bit LE word whose LOW u16 is the
+ * effect id and whose shunt is `0x400 + shuntIndex`. That layout is
+ * **physical-device-validated ONLY on the FM3** (three frozen 590-byte
+ * `sub 0x2E` replies). It is NOT validated for FM9 or the III:
+ *
+ *   - **FM9 (0x12): CONTESTED.** A 10-response FM9 capture was previously
+ *     decoded as a 14x6 BIT-PACKED region (`bits 0-7 = (eid|shuntIndex)<<1`,
+ *     `8-15 = type 0x08`, `16-23 = cable mask`, region byte 361 / base bit 46).
+ *     The branch's low-u16 reading and that capture-derived reading cannot both
+ *     be right, and no FM9 `0x2E` capture exists in this repository to
+ *     re-decode with both parsers. Applying the FM3 layout to FM9 therefore
+ *     yields a *plausible-looking, unverified* grid.
+ *   - **Axe-Fx III (0x10): ASSUMED.** No III `0x2E` reply was ever captured;
+ *     the low-u16 layout is an analogy from the FM3.
+ *
+ * Every record carries `cellFormat` / `cellsValidated` so a consumer cannot
+ * mistake the raw decode for device truth. `cellsValidated` is `true` only on
+ * the FM3. The closing artifact for FM9/III is one empty-target `0x2E`
+ * capture decoded under both layouts (see `statusCellFormatFor`).
+ *
+ * Everything above the low u16 is undecoded — this codec therefore reports the
+ * raw `cellWord` and does NOT invent a cable bitmask (audit defect D-14: the
+ * old parser read raw wire bytes at fixed offsets 361/366 with a per-model bit
+ * layout and ignored both the declared length and the cell array).
  *
  * The same poll was previously built by two modules
  * (`telemetry.buildCpuPoll` and `gridLayout.buildRequestGridLayout`, D-13);
@@ -63,12 +83,92 @@ export const STATUS_RECORD_PAYLOAD_BYTES = Object.freeze({
   iii: 640,
 });
 
+/** How far a model's `0x2E` cell-word layout is trusted. */
+export type Gen3StatusCellFormatStatus = 'validated' | 'contested' | 'assumed';
+
+/** Per-model evidence for the low-u16 cell decode (see the module header). */
+export interface Gen3StatusCellFormatEvidence {
+  /** The only layout this codec decodes. */
+  readonly format: 'u32-low-u16-eid';
+  readonly status: Gen3StatusCellFormatStatus;
+  /** True only when a physical capture of THIS model validated the layout. */
+  readonly hardwareValidated: boolean;
+  /** One-line evidence statement, suitable for reports/logs. */
+  readonly evidence: string;
+  readonly note: string;
+  /** What would close the gap (absent on the FM3). */
+  readonly closingArtifact?: string;
+}
+
+const STATUS_CELL_FORMAT_BY_MODEL: Readonly<Record<number, Gen3StatusCellFormatEvidence>> = Object.freeze({
+  0x11: Object.freeze({
+    format: 'u32-low-u16-eid',
+    status: 'validated',
+    hardwareValidated: true,
+    evidence: 'physical-device-validated: three frozen 590-byte FM3 sub 0x2E replies',
+    note: '48-cell 4x12 record; low u16 = effectId; shunt = 0x400 + index.',
+  }),
+  0x12: Object.freeze({
+    format: 'u32-low-u16-eid',
+    status: 'contested',
+    hardwareValidated: false,
+    evidence: 'statically-identified analogy from the FM3 golden; conflicts with the round-1 FM9 capture decode',
+    note:
+      'An earlier FM9 capture decoder read a 14x6 bit-packed region (bits 0-7 = (eid|shuntIndex)<<1, ' +
+      '8-15 = type 0x08, 16-23 = cable). Applying the FM3 low-u16 layout is an unverified reading, not FM9 truth.',
+    closingArtifact: 'one FM9 sub 0x2E capture re-decoded with both parsers',
+  }),
+  0x10: Object.freeze({
+    format: 'u32-low-u16-eid',
+    status: 'assumed',
+    hardwareValidated: false,
+    evidence: 'hypothesis: no Axe-Fx III sub 0x2E capture exists',
+    note: 'The 640-byte/84-cell record length is documented; the cell-word layout is an FM3 analogy.',
+    closingArtifact: 'one Axe-Fx III sub 0x2E capture with a known chain + shunt + cross-row cable',
+  }),
+});
+
+/**
+ * The cell-format evidence of a registered gen-3 model. Throws for a model
+ * outside III/FM3/FM9 — this codec has no evidence class for any other byte
+ * and must not silently assume one.
+ */
+export function statusCellFormatFor(model: number, what = 'statusCellFormatFor'): Gen3StatusCellFormatEvidence {
+  const format = STATUS_CELL_FORMAT_BY_MODEL[model];
+  if (format === undefined) {
+    throw new Error(
+      `${what}: no sub 0x2E cell-format evidence for model 0x${model.toString(16)} ` +
+        '(registered: III 0x10, FM3 0x11, FM9 0x12)',
+    );
+  }
+  return format;
+}
+
+/**
+ * True when this model's `0x2E` cell layout was validated on physical hardware.
+ * Only the FM3 (0x11) is `true` today; FM9 is contested and the III assumed.
+ * Throws for an unregistered model (see {@link statusCellFormatFor}).
+ */
+export function isStatusCellLayoutVerified(model: number, what = 'isStatusCellLayoutVerified'): boolean {
+  return statusCellFormatFor(model, what).hardwareValidated;
+}
+
 /** Grid geometry per model byte, in cells of the status record. */
 const STATUS_RECORD_GEOMETRY: Readonly<Record<number, { rows: number; cols: number }>> = Object.freeze({
   0x10: { rows: 6, cols: 14 }, // Axe-Fx III
   0x11: { rows: 4, cols: 12 }, // FM3
   0x12: { rows: 6, cols: 14 }, // FM9
 });
+
+/** Options for {@link parseStatusRecord}. */
+export interface ParseStatusRecordOptions {
+  /**
+   * Fail closed unless THIS model's cell layout is hardware-validated.
+   * FM3 (0x11) passes; FM9 (contested) and III (assumed) throw. Use this when a
+   * caller would otherwise act on effect ids read from an unverified grid.
+   */
+  readonly requireValidatedCells?: boolean;
+}
 
 /** One occupied grid cell of the live status record. */
 export interface Gen3StatusRecordCell {
@@ -109,6 +209,14 @@ export interface Gen3StatusRecord {
   sceneNames: string[];
   /** Occupied grid cells, column-major, derived from the declared length. */
   cells: Gen3StatusRecordCell[];
+  /** Evidence behind the low-u16 cell decode for THIS model. */
+  cellFormat: Gen3StatusCellFormatEvidence;
+  /**
+   * True only when a physical capture of this model validated the cell layout.
+   * FM3 = true; FM9 (contested) and III (assumed) = false. Consumers must
+   * surface `false` rather than presenting the cells as device truth.
+   */
+  cellsValidated: boolean;
 }
 
 /**
@@ -152,6 +260,7 @@ export function parseStatusRecord(
   frame: ArrayLike<number>,
   model?: number,
   what = 'parseStatusRecord',
+  options: ParseStatusRecordOptions = {},
 ): Gen3StatusRecord {
   const reply = parseFunc1Reply(frame, {
     subOp: STATUS_RECORD_SUB_OP,
@@ -178,6 +287,14 @@ export function parseStatusRecord(
   const cellCount = cellBytes / 4;
   if (cellCount === 0) throw new Error(`${what}: the payload carries no grid cells`);
   const geometry = geometryFor(reply.model, cellCount, what);
+  const cellFormat = statusCellFormatFor(reply.model, what);
+  if (options.requireValidatedCells === true && !cellFormat.hardwareValidated) {
+    throw new Error(
+      `${what}: model 0x${reply.model.toString(16)} sub 0x2E cell layout is ${cellFormat.status}, ` +
+        `not hardware-validated (${cellFormat.evidence}). Refusing to return unverified effect ids; ` +
+        `closing artifact: ${cellFormat.closingArtifact ?? 'n/a'}`,
+    );
+  }
 
   const view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
   const cpuPercent = view.getFloat32(STATUS_RECORD_CPU_OFFSET, true);
@@ -215,6 +332,8 @@ export function parseStatusRecord(
     presetName: readName(payload, STATUS_RECORD_PRESET_NAME_OFFSET),
     sceneNames,
     cells,
+    cellFormat,
+    cellsValidated: cellFormat.hardwareValidated,
   };
 }
 

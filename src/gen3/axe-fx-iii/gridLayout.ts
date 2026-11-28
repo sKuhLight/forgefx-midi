@@ -17,12 +17,22 @@
  *     declared `len` (496-byte / 48-cell FM3 record, 640-byte / 84-cell
  *     III+FM9 record).
  *
- * EVIDENCE: the FM3 layout is byte-validated against three real FM3 sub=0x2E
- * replies (`test/gen3/fm3/fixtures/telemetry.expected.json`, `cpu-poll`); the
- * III/FM9 geometry is documented in `crossdevice/DEVICE-PROFILES.md` and
- * decoded length-driven (no FM9/III capture is shipped in this repo's
- * fixtures). Circular import is impossible: the canonical codec has no
- * dependency on this module.
+ * EVIDENCE — the cell-word layout is NOT equally trusted across models:
+ *   - FM3 (0x11): **validated**. Three real 590-byte FM3 sub=0x2E replies
+ *     (`test/gen3/fm3/fixtures/telemetry.expected.json`, `cpu-poll`) decode to
+ *     the known 12-block chain with low-u16 effect ids.
+ *   - FM9 (0x12): **contested**. A 10-response capture was previously decoded
+ *     as a 14x6 bit-packed region; no FM9 0x2E capture in this repository can
+ *     reconcile the two readings. The decode below applies the FM3 layout and
+ *     flags `cellsValidated: false`.
+ *   - Axe-Fx III (0x10): **assumed**. Never captured; the 640-byte/84-cell
+ *     length is documented, the cell layout is an FM3 analogy.
+ *
+ * `parseGen3StatusRecord` / `statusCellFormatFor` expose this evidence so a
+ * caller cannot present an FM9/III grid as physically validated. The FM9/III
+ * geometry itself (6x14) is documented in `crossdevice/DEVICE-PROFILES.md`.
+ * Circular import is impossible: the canonical codec has no dependency on this
+ * module.
  */
 import { AXE_FX_III_MODEL_ID } from './setParam.js';
 import {
@@ -36,8 +46,12 @@ import {
   buildStatusRecordPoll,
   parseStatusRecord,
   parseStatusRecordCells,
+  statusCellFormatFor,
+  isStatusCellLayoutVerified,
   type Gen3StatusRecord,
   type Gen3StatusRecordCell,
+  type Gen3StatusCellFormatEvidence,
+  type Gen3StatusCellFormatStatus,
 } from '../common/statusRecord.js';
 
 /** fn=0x01 sub-action: read the live status/grid record. */
@@ -53,7 +67,10 @@ export {
   STATUS_RECORD_SCENE_COUNT,
   STATUS_RECORD_SCENE_NAMES_OFFSET,
   STATUS_RECORD_SHUNT_BASE,
+  statusCellFormatFor,
+  isStatusCellLayoutVerified,
 };
+export type { Gen3StatusCellFormatEvidence, Gen3StatusCellFormatStatus };
 
 /**
  * One occupied grid cell from a live sub=0x2E decode.

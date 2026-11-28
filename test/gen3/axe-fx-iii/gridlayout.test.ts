@@ -12,6 +12,9 @@
  *    synthetic bit-packed frames are gone: they asserted the bug. The canonical
  *    decode is covered against real FM3 replies in
  *    `test/gen3/common/status-record.test.ts`.
+ * 3. PACKAGE 12: the 48-cell helper is FM3-only (the old `FM9` default was a
+ *    mislabel), and the facade marks FM9/III cells unvalidated (FM9 contested,
+ *    III assumed). Only the FM3 cell-fit is physical evidence.
  */
 import {
   buildRequestGridLayout,
@@ -34,10 +37,18 @@ function parseHex(s: string): number[] {
   return s.trim().split(/\s+/).map((h) => parseInt(h, 16));
 }
 
+const III = 0x10;
+const FM3 = 0x11;
 const FM9 = 0x12;
 
-/** Wrap a 496-byte status payload (48 cells) in a well-formed reply frame. */
-function statusFrame(payload: Uint8Array, model = FM9): number[] {
+/**
+ * Wrap a payload in a well-formed reply frame. PACKAGE 12: the default model is
+ * the FM3 (0x11), the only model whose 48-cell / 496-byte record and low-u16
+ * cell layout are physical-validated. The old default labelled this 48-cell
+ * payload `FM9`, which contradicts the FM9's documented 640-byte / 84-cell
+ * `0x2E` record.
+ */
+function statusFrame(payload: Uint8Array, model = FM3): number[] {
   const body = [
     0xf0, 0x00, 0x01, 0x74, model, 0x01,
     0x2e, 0x00,
@@ -107,7 +118,28 @@ cases.push(() => {
   assert(cells.length === 0, 'an empty grid yields zero cells');
 });
 
-// 5. Too-short / malformed frame throws (no silent partial decode).
+// 5. PACKAGE 12: the facade surfaces the per-model cell-format evidence. A
+//    640-byte / 84-cell payload parses for FM9 and III, but the low-u16 cell
+//    reading is NOT validated on either (FM9 contested, III assumed).
+cases.push(() => {
+  const payload = new Uint8Array(STATUS_RECORD_CELLS_OFFSET + 84 * 4);
+  const view = new DataView(payload.buffer);
+  view.setUint32(STATUS_RECORD_CELLS_OFFSET + 19 * 4, 58, true); // col 3, row 1
+
+  const fm9 = parseGen3StatusRecord(statusFrame(payload, FM9));
+  assert(fm9.cellsValidated === false, 'FM9 cells must not be presented as validated');
+  assert(fm9.cellFormat.status === 'contested', `FM9 cell format is ${fm9.cellFormat.status}`);
+
+  const iii = parseGen3StatusRecord(statusFrame(payload, III));
+  assert(iii.cellsValidated === false, 'III cells must not be presented as validated');
+  assert(iii.cellFormat.status === 'assumed', `III cell format is ${iii.cellFormat.status}`);
+
+  // The FM3-sized record (the fixture geometry) IS the validated case.
+  const fm3 = parseGen3StatusRecord(statusFrame(new Uint8Array(STATUS_RECORD_CELLS_OFFSET + 48 * 4), FM3));
+  assert(fm3.cellsValidated === true, 'FM3 cells are the validated layout');
+});
+
+// 6. Too-short / malformed frame throws (no silent partial decode).
 cases.push(() => {
   let threw = false;
   try {

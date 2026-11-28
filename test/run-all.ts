@@ -148,6 +148,14 @@ import { runPresetSynthTrailingTests, PRESET_SYNTH_TRAILING_CASE_COUNT } from '.
 import { runGen3WalkModel, GEN3_WALK_MODEL_CASE_COUNT } from './cache/gen3-walk-model.test.js';
 import { runSpecialTables, SPECIAL_TABLES_CASE_COUNT } from './cache/special-tables.test.js';
 import { runAm4DefinitionWalk, AM4_DEFINITION_WALK_CASE_COUNT } from './am4/definition-walk.test.js';
+import {
+  runGen3CommonContainerTests,
+  GEN3_COMMON_CONTAINER_CASE_COUNT,
+} from './gen3/common/func1-container.test.js';
+import {
+  runGen3TelemetryReadsTests,
+  GEN3_TELEMETRY_READS_CASE_COUNT,
+} from './gen3/common/telemetry-reads.test.js';
 
 const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   {
@@ -304,6 +312,8 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `cache/gen3-walk-model (${GEN3_WALK_MODEL_CASE_COUNT} cases)`, run: runGen3WalkModel },
   { name: `cache/special-tables (${SPECIAL_TABLES_CASE_COUNT} cases)`, run: runSpecialTables },
   { name: `am4/definition-walk (${AM4_DEFINITION_WALK_CASE_COUNT} read-only cases)`, run: runAm4DefinitionWalk },
+  { name: `gen3/common container (${GEN3_COMMON_CONTAINER_CASE_COUNT} cases: encodeSubOp14, func-1 round-trip, septet stream)`, run: runGen3CommonContainerTests },
+  { name: `gen3/common telemetry reads (${GEN3_TELEMETRY_READS_CASE_COUNT} HW-validated cases: 0x20/0x21/0x4C/0x4D/0x9B/0x79)`, run: runGen3TelemetryReadsTests },
 ];
 
 let failures = 0;

@@ -36,6 +36,10 @@
       "types": "./dist/gen3/axe-fx-iii/index.d.ts",
       "default": "./dist/gen3/axe-fx-iii/index.js"
     },
+    "./gen3/common": {
+      "types": "./dist/gen3/common/index.d.ts",
+      "default": "./dist/gen3/common/index.js"
+    },
     "./gen3/fm3": {
       "types": "./dist/gen3/fm3/index.d.ts",
       "default": "./dist/gen3/fm3/index.js"

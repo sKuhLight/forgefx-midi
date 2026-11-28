@@ -82,7 +82,13 @@ export type {
   LineageLookupHit,
   LineageLookupResult,
 } from './lineageLookup.js';
-export { decodeSeptetStream } from './septetStream.js';
+export { decodeSeptetStream, encodeSeptetStream, septetStreamLength } from './septetStream.js';
+export {
+  pack5Septet32,
+  unpack5Septet32,
+  decode5SeptetFloat32,
+  encode5SeptetFloat32,
+} from './septet32.js';
 export {
   POLL_QUANTUM_MS,
   MIN_FRAME_GAP_MS,

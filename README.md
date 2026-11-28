@@ -27,6 +27,7 @@ npm test        # tsx test/run-all.ts (golden test suites)
 | `forgefx-midi/gen1` | Axe-Fx Standard/Ultra codec |
 | `forgefx-midi/gen2/axe-fx-ii` | Axe-Fx II codec |
 | `forgefx-midi/gen3/axe-fx-iii` | Axe-Fx III codec |
+| `forgefx-midi/gen3/common` | shared gen-3 func-1 container (`encodeSubOp14`, request/reply codec) + HW-validated telemetry reads (0x20/0x21/0x4C/0x4D/0x9B/0x79) |
 | `forgefx-midi/gen3/fm3` | FM3 codec (params, meters, FC, modifiers) |
 | `forgefx-midi/gen3/fm9` | FM9 codec |
 | `forgefx-midi/gen3/vp4` | VP4 codec |

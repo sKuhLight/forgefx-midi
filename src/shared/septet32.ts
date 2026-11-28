@@ -1,0 +1,57 @@
+/**
+ * Canonical 5-septet (35-bit wire / 32-bit value) codecs for the Fractal gen-3
+ * `fn 0x01` value field.
+ *
+ *   v = s0 | s1<<7 | s2<<14 | s3<<21 | s4<<28        (5 LSB-first septets)
+ *
+ * This is the field at request/reply bytes 12..16 of every gen-3 func-1 frame:
+ * the typed SET value, the GET value echo, the `0x4C` connector meter, the
+ * `0x79` instance flag byte, the `0x9B` CPU-mute word, and the `0x23` curve
+ * revision word. Its float32 reading is `IEEE-754 reinterpretation of the same
+ * 32 bits` — engineering units (Hz/dB/ms) OR normalized 0..1, per parameter.
+ *
+ * This module is the single canonical implementation for new code. The
+ * Axe-Fx III codec (`gen3/axe-fx-iii/setParam.ts`) still carries a byte-identical
+ * private copy from before this module existed; consolidating it is a later
+ * package (the wire contract is the same, so only the call sites change).
+ *
+ * Pure code, browser-safe.
+ */
+
+/** Pack a 32-bit unsigned value into 5 LSB-first 7-bit septets. */
+export function pack5Septet32(value: number): [number, number, number, number, number] {
+  if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) {
+    throw new Error(`pack5Septet32 input out of range (0..2^32-1): ${value}`);
+  }
+  return [
+    (value >>> 0) & 0x7f,
+    (value >>> 7) & 0x7f,
+    (value >>> 14) & 0x7f,
+    (value >>> 21) & 0x7f,
+    (value >>> 28) & 0x7f,
+  ];
+}
+
+/** Inverse of `pack5Septet32`: 5 LSB-first septets → unsigned 32-bit. */
+export function unpack5Septet32(s0: number, s1: number, s2: number, s3: number, s4: number): number {
+  return (
+    (s0 & 0x7f) | ((s1 & 0x7f) << 7) | ((s2 & 0x7f) << 14)
+    | ((s3 & 0x7f) << 21) | ((s4 & 0x7f) << 28)
+  ) >>> 0;
+}
+
+const _f32buf = new ArrayBuffer(4);
+const _f32 = new Float32Array(_f32buf);
+const _u32 = new Uint32Array(_f32buf);
+
+/** Reinterpret the 32 bits of 5 LSB-first septets as an IEEE-754 float32. */
+export function decode5SeptetFloat32(s0: number, s1: number, s2: number, s3: number, s4: number): number {
+  _u32[0] = unpack5Septet32(s0, s1, s2, s3, s4);
+  return _f32[0];
+}
+
+/** Encode an IEEE-754 float32 as 5 LSB-first septets (inverse of the above). */
+export function encode5SeptetFloat32(value: number): [number, number, number, number, number] {
+  _f32[0] = value;
+  return pack5Septet32(_u32[0]);
+}

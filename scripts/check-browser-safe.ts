@@ -30,6 +30,7 @@ const ENTRIES = [
   'src/gen3/fm3/index.ts',
   'src/gen3/fm9/index.ts',
   'src/gen3/axe-fx-iii/index.ts',
+  'src/gen3/common/index.ts',
   'src/gen3/vp4/index.ts',
   'src/devices/gen1/index.ts',
   'src/devices/gen3/index.ts',

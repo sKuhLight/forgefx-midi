@@ -90,6 +90,25 @@ export {
   encode5SeptetFloat32,
 } from './septet32.js';
 export {
+  LARGE_RECORD_FUNCS,
+  LARGE_RECORD_HEADER_PAYLOAD_LEN,
+  LARGE_RECORD_CHUNK_WORDS,
+  LARGE_RECORD_CHUNK_PAYLOAD_LEN,
+  LARGE_RECORD_FOOTER_PAYLOAD_LEN,
+  LARGE_RECORD_USER_CAB_DEST,
+  LARGE_RECORD_SCRATCHPAD,
+  LARGE_RECORD_GROUP_MODELS,
+  isLargeRecordGroupSupported,
+  assertLargeRecordGroupSupported,
+  encodeLargeRecordHeaderPayload,
+  decodeLargeRecordHeaderPayload,
+  encodeLargeRecordFooterPayload,
+  decodeLargeRecordFooterPayload,
+  xor32Words,
+  largeRecordFrameCount,
+} from './largeRecord.js';
+export type { LargeRecordHeader } from './largeRecord.js';
+export {
   POLL_QUANTUM_MS,
   MIN_FRAME_GAP_MS,
   MAX_REQUESTS_IN_FLIGHT,

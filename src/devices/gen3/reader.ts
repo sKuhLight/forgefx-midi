@@ -326,9 +326,10 @@ async function collectGridLayout(
 /**
  * Convert a live sub=0x2E grid reply into the same `Gen3GridCellView[]` shape as
  * the stored-dump grid (`whole_preset.grid`), labeling blocks with the SAME
- * `effectName` convention. The cable bitmask is carried raw in `route_flag`;
- * `from_rows` (edge direction) is intentionally NOT emitted — its decode is
- * community-beta and unvalidated, and a wrong edge is worse than none.
+ * `effectName` convention. The live record carries NO cable bitmask (the
+ * catalogued cell word is effectId + shunt marker only), so `route_flag` is 0
+ * on this path; `from_rows` (edge direction) is therefore not emitted either —
+ * a wrong edge is worse than none.
  */
 export function liveGridView(frame: number[], modelByte: number): Gen3GridCellView[] {
   return parseGen3GridLayout(frame, modelByte).map((c) =>
@@ -341,7 +342,7 @@ export function liveGridView(frame: number[], modelByte: number): Gen3GridCellVi
           effect_id: 1023 + (c.shuntIndex ?? 0),
           row: c.row,
           col: c.col,
-          route_flag: c.cableInputMask,
+          route_flag: c.cableInputMask ?? 0,
           name: `Shunt ${c.shuntIndex ?? 0}`,
           is_shunt: true,
         }
@@ -349,7 +350,7 @@ export function liveGridView(frame: number[], modelByte: number): Gen3GridCellVi
           effect_id: c.effectId ?? 0,
           row: c.row,
           col: c.col,
-          route_flag: c.cableInputMask,
+          route_flag: c.cableInputMask ?? 0,
           name: effectName(c.effectId ?? -1) ?? `eid_${c.effectId}`,
         },
   );

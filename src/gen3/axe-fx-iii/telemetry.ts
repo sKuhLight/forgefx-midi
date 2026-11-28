@@ -30,6 +30,7 @@
 import { fractalChecksum } from '../../shared/checksum.js';
 import { decodeSeptetStream } from '../../shared/septetStream.js';
 import { decode5SeptetFloat32, encode5SeptetFloat32 } from './setParam.js';
+import { buildStatusRecordPoll } from '../common/statusRecord.js';
 
 const SYSEX_START = 0xf0;
 const SYSEX_END = 0xf7;
@@ -316,9 +317,13 @@ const CPU_PACKED_BYTES = Math.ceil(CPU_PAYLOAD_BYTES * 8 / 7);
 /** FM3 model byte — the only model with observed sub 0x2E replies. */
 const MODEL_BYTE_FM3 = 0x11;
 
-/** Poll preset status and the routing grid (poll sparingly). */
+/**
+ * Poll the status/grid record (preset status, CPU, names, routing grid).
+ * Poll sparingly. The poll has exactly ONE author — `gen3/common/statusRecord`
+ * — so it cannot drift from `buildRequestGridLayout` (audit defect D-13).
+ */
 export function buildCpuPoll(modelByte: number): number[] {
-  return envelope(FN_PARAMETER, [SUB_SYSTEM_STATUS, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], modelByte);
+  return buildStatusRecordPoll(modelByte);
 }
 /** True for a preset-status reply with a complete declared payload.
  *  Reply layout: `F0 00 01 74 <model> 01 2E` + 14-bit sub/field words, the

@@ -1094,7 +1094,10 @@ export function makeWriter(opts: {
       }
       let bytes: number[];
       try {
-        bytes = codec.buildSetPresetName(name);
+        // fn=0x01 sub=0x28 preset-name write: the gen-3 name path. Top-level
+        // fn=0x09 is a table default on this family (the device answers error 5),
+        // so the II-ported `buildSetPresetName` must not be used here (D-12).
+        bytes = codec.buildRenamePreset(name);
       } catch (err) {
         throw new DispatchError(
           'value_out_of_range',
@@ -1109,7 +1112,7 @@ export function makeWriter(opts: {
           target: 'preset',
           acked: false,
           warning:
-            `${deviceLabel} rejected rename (0x09 SET_PRESET_NAME envelope) via 0x64 ` +
+            `${deviceLabel} rejected rename (fn=0x01 sub=0x28 preset-name write) via 0x64 ` +
             `MULTIPURPOSE_RESPONSE: ${formatErrorCode(errorReport)}. ` + BETA_WARNING,
         };
       }
@@ -1119,9 +1122,9 @@ export function makeWriter(opts: {
         acked: true,
         display_value: name,
         warning:
-          `🟡 ${shape.id} rename: sent the 0x09 SET_PRESET_NAME envelope. Device emitted no ` +
-          `rejection but may have ignored the write; confirm via the front-panel preset title. ` +
-          `Working-buffer scope only; persist with save_preset. ` + BETA_WARNING,
+          `🟡 ${shape.id} rename: sent the fn=0x01 sub=0x28 preset-name write (32-byte name ` +
+          `tail). Device emitted no rejection but may have ignored the write; confirm via the ` +
+          `front-panel preset title. Working-buffer scope only; persist with save_preset. ` + BETA_WARNING,
       };
     },
 

@@ -177,6 +177,11 @@ export {
   ROUTING_OP_DISCONNECT,
   SUB_ACTION_CLEAR_BLOCK,
   SUB_ACTION_CLEAR_BLOCK_COMPANION,
+  SUB_ACTION_SET_GRID_SELECTOR,
+  SUB_ACTION_GRID_CLEAR,
+  GRID_SELECTOR_MAX_INDEX,
+  buildSetGridSelector,
+  buildGridClearCell,
   buildClearBlock,
   buildClearBlockCompanion,
   SUB_ACTION_SET_PRESET_NAME,
@@ -186,6 +191,8 @@ export {
   buildClearAllSceneNames,
   FN_SCENE_BLOB_HEADER,
   FN_SCENE_BLOB_CHECKSUM,
+  FN_LARGE_RECORD_HEADER,
+  FN_LARGE_RECORD_FOOTER,
   buildSceneBlobHeader,
   buildSceneBlobChecksum,
   xorChecksum32Words,
@@ -258,6 +265,11 @@ export {
   GRID_COLS,
   buildRequestGridLayout,
   parseGen3GridLayout,
+  parseGen3StatusRecord,
+  STATUS_RECORD_CELLS_OFFSET,
+  STATUS_RECORD_CPU_OFFSET,
+  STATUS_RECORD_PAYLOAD_BYTES,
+  STATUS_RECORD_SHUNT_BASE,
 } from './gridLayout.js';
 export type { Gen3GridLayoutCell } from './gridLayout.js';
 

@@ -4,6 +4,8 @@
 //                `encodeSubOp14` (the 7-bit trap fix: 0x9B -> 1B 01).
 // - `telemetry`  the six HW-validated read codecs (0x20/0x21/0x4C/0x4D/0x9B/0x79)
 //                plus the evidence/gating tables.
+// - `statusRecord` the ONE `0x2E` status/grid codec (poll + length-driven
+//                payload: CPU @ +0x0C, names, cells @ +0x130).
 //
 // Pure, browser-safe, transport-independent. Existing per-device codecs keep
 // their own envelopes until the package-2 consolidation (audit defect D-08).
@@ -84,3 +86,22 @@ export type {
   Gen3CpuMute,
   Gen3BlockInstanceFlag,
 } from './telemetry.js';
+
+export {
+  STATUS_RECORD_SUB_OP,
+  STATUS_RECORD_PRESET_NUMBER_OFFSET,
+  STATUS_RECORD_EDITED_FLAG_OFFSET,
+  STATUS_RECORD_SCENE_NUMBER_OFFSET,
+  STATUS_RECORD_CPU_OFFSET,
+  STATUS_RECORD_PRESET_NAME_OFFSET,
+  STATUS_RECORD_SCENE_NAMES_OFFSET,
+  STATUS_RECORD_CELLS_OFFSET,
+  STATUS_RECORD_NAME_BYTES,
+  STATUS_RECORD_SCENE_COUNT,
+  STATUS_RECORD_SHUNT_BASE,
+  STATUS_RECORD_PAYLOAD_BYTES,
+  buildStatusRecordPoll,
+  parseStatusRecord,
+  parseStatusRecordCells,
+} from './statusRecord.js';
+export type { Gen3StatusRecord, Gen3StatusRecordCell } from './statusRecord.js';

@@ -35,6 +35,13 @@
 import { fractalChecksum } from '../../shared/checksum.js';
 import { packValueChunked, unpackValueChunked } from '../../shared/packValue.js';
 import { encode14, decode14, packValue16, unpackValue16 } from '../../shared/septet16.js';
+import {
+  LARGE_RECORD_FUNCS,
+  assertLargeRecordGroupSupported,
+  encodeLargeRecordFooterPayload,
+  encodeLargeRecordHeaderPayload,
+  xor32Words,
+} from '../../shared/largeRecord.js';
 
 /** Axe-Fx III model byte. From Fractal's published spec. */
 export const AXE_FX_III_MODEL_ID = 0x10;
@@ -1048,60 +1055,79 @@ export function buildSetGridRouting(opts: {
   ], modelByte);
 }
 
-// ── CLEAR / RESET GRID CELL (fn=0x01 sub=0x30, companion sub=0x33) ─
+// ── GRID SELECTOR WRITE (fn=0x01 sub=0x30) + GRID CLEAR (sub=0x33) ──
 //
-// Editor-derived decode (2026-06-09). The gen-3 editor's "Clearing
-// preset..." routine loops gridPos 0..0x53 (84 = the III/FM9 6x14 grid cell
-// count), and per cell emits a fn=0x01 sub=0x30 frame with the cell index in
-// the value32 field, then a sub=0x33 companion carrying the same index. The
-// editor's field map is:
-// blockId14=0, paramId14=0, value32=gridPos (raw uint32, NOT a float32),
-// tailCount=0. After the loop, one final sub=0x30 with gridPos=0 is sent.
+// CORRECTED reading (catalogue `func:0x01/sub:0x30` + `sub:0x33`; audit
+// defect D-15/D-16). The earlier "clear block" naming was a misreading of the
+// editor's clear loop:
 //
-// Wire (23 bytes, same skeleton as every fn=0x01 frame):
+//   sub=0x30  SET SELECTOR / UI CURSOR INDEX. The handler writes the shared
+//             selected-cell word (`0x200857F8`) and returns the new value.
+//             The value field is the SELECTOR INDEX, legal range 0..0x2F;
+//             anything above returns validity status 5 (sub-op declined).
+//             It is the same word the front panel cursor drives.
+//   sub=0x33  Grid clear companion of 0x32 (block insert). It shares the 0x32
+//             handler (FW13S dispatch table: 0x32 and 0x33 resolve to the same
+//             routine) and its field assignment is UNVERIFIED — the catalogue
+//             warns "do not construct this frame by analogy". It is therefore
+//             only buildable through its own builder, bounded by the model's
+//             grid geometry, and never emitted by the block-delete path
+//             (`buildSetGridCell({blockId: 0})`, sub=0x32, is the wire-confirmed
+//             clear).
 //
-//   `F0 00 01 74 <model> 01 30 00 00 00 00 00 <gp_lo> <gp_hi> 00 00 00
+// Wire (23 bytes, the shared fn=0x01 skeleton):
+//
+//   `F0 00 01 74 <model> 01 <sub> 00 00 00 00 00 <idx_lo> <idx_hi> 00 00 00
 //    00 00 00 00 <cks> F7`
 //
-// Cross-evidence: the byte-identical sub=0x30 frame was captured live as
-// the block-insert "cell SELECT companion" (editor emulation over a
-// virtual MIDI port), with gridPos in the same 12-13 position. The editor's
-// "Clearing preset..." string anchors sub=0x30 as the cell reset/clear (the
-// insert transaction clears the target cell before inserting into it).
-//
-// Open points (decoded, hardware-unverified):
-//   - Whether sub=0x30 alone deletes the block or the sub=0x33 companion
-//     commits the clear is not disambiguated; the editor's clear loop
-//     always sends the pair, the insert transaction sends 0x30 alone.
-//   - The clear loop bound is 0x54 for ALL model bytes including FM3
-//     (whose grid is 4x12 = 48 cells), so the index space may be a
-//     model-agnostic 84-entry slot table rather than the literal grid.
-//     For III/FM9 (6x14 = 84) the two readings coincide.
+// The wire bytes of the old `buildClearBlock` are unchanged for indices inside
+// the handler's range; only the name, the documentation and the range check
+// changed. Calls that used sub=0x30 as a per-cell clear above index 0x2F now
+// throw instead of emitting a frame the device declines (D-15).
 //
 // Scope: the editor only emits these sub-actions for model bytes
 // 0x10/0x11/0x12 (the editor's model gate). VP4 (0x14) has its own fn=0x01
 // shape with no sub-action; do not use these builders for it.
 
-export const SUB_ACTION_CLEAR_BLOCK = 0x30;
-export const SUB_ACTION_CLEAR_BLOCK_COMPANION = 0x33;
+export const SUB_ACTION_SET_GRID_SELECTOR = 0x30;
+export const SUB_ACTION_GRID_CLEAR = 0x33;
+/** @deprecated 0x30 is the SELECTOR write, not a clear. Use {@link SUB_ACTION_SET_GRID_SELECTOR}. */
+export const SUB_ACTION_CLEAR_BLOCK = SUB_ACTION_SET_GRID_SELECTOR;
+/** @deprecated 0x33 is the unverified grid-clear companion. Use {@link SUB_ACTION_GRID_CLEAR}. */
+export const SUB_ACTION_CLEAR_BLOCK_COMPANION = SUB_ACTION_GRID_CLEAR;
 
-function buildGridClearFrame(
-  subAction: number,
-  opts: { row: number; col: number; rows?: number },
-  modelByte: number,
-): number[] {
+/** The 0x30 handler's own value range: 0..0x2F, else validity status 5. */
+export const GRID_SELECTOR_MAX_INDEX = 0x2f;
+
+interface GridCellRef {
+  row: number;
+  col: number;
+  rows?: number;
+}
+
+/** Resolve a raw selector index or a (row, col) cell into the grid position. */
+function resolveGridPosition(opts: GridCellRef | { index: number }, what: string): { gridPos: number; cells: number } {
+  if ('index' in opts) {
+    if (!Number.isInteger(opts.index) || opts.index < 0) {
+      throw new Error(`${what}: index must be a non-negative integer: ${opts.index}`);
+    }
+    return { gridPos: opts.index, cells: 0 };
+  }
   const { row, col, rows = 6 } = opts;
   if (!Number.isInteger(rows) || rows < 1) {
-    throw new Error(`buildClearBlock: rows must be a positive integer: ${rows}`);
-  }
-  if (!Number.isInteger(row) || row < 1 || row > rows) {
-    throw new Error(`buildClearBlock: row out of range (1..${rows}): ${row}`);
+    throw new Error(`${what}: rows must be a positive integer: ${rows}`);
   }
   if (!Number.isInteger(col) || col < 1 || col > 14) {
-    throw new Error(`buildClearBlock: col out of range (1..14): ${col}`);
+    throw new Error(`${what}: col out of range (1..14): ${col}`);
   }
-  const gridPos = (col - 1) * rows + (row - 1);
-  // Payload: [sub, pad, blockId14=0, paramId14=0, value32=gridPos
+  if (!Number.isInteger(row) || row < 1 || row > rows) {
+    throw new Error(`${what}: row out of range (1..${rows}): ${row}`);
+  }
+  return { gridPos: (col - 1) * rows + (row - 1), cells: rows * 14 };
+}
+
+function buildGridIndexFrame(subAction: number, gridPos: number, modelByte: number): number[] {
+  // Payload: [sub, pad, blockId14=0, paramId14=0, value32=index
   // (raw uint32 5-septet, not float32), modifier14=0, tailCount14=0].
   return buildEnvelope(FN_PARAMETER_SETGET, [
     subAction,
@@ -1115,37 +1141,75 @@ function buildGridClearFrame(
 }
 
 /**
- * CLEAR / RESET GRID CELL (fn=0x01 sub=0x30): reset the block occupying
- * grid cell `(row, col)`. This is the editor's own per-cell clear op
- * (issued over every cell under "Clearing preset...") and the cell
- * companion it sends before a block insert. `rows` is the grid row
- * count: 6 for III/FM9 (default), 4 for FM3.
+ * SET GRID SELECTOR (fn=0x01 sub=0x30): move the shared selector / UI cursor to
+ * a grid position. `opts.index` takes the raw selector index (as reported by
+ * sub=0x31); `{row, col, rows}` converts a 1-indexed cell.
  *
- * Decoded from the Axe-Edit III editor plus a live capture of the
- * same frame; not yet
- * hardware-confirmed as a standalone delete. The editor's clear loop
- * follows each sub=0x30 with the `buildClearBlockCompanion` frame.
+ * The handler accepts 0..0x2F only; a larger value is answered with validity
+ * status 5, so it is refused here instead of being put on the wire. On a 6-row
+ * grid (III/FM9) that covers cells 1..48 of 84 — the remaining cells are not
+ * selectable through 0x30 (catalogue `func:0x01/sub:0x30`).
+ *
+ * This is a WRITE that RETURNS a value; the reply's value field carries the new
+ * selector index.
  */
-export function buildClearBlock(
-  opts: { row: number; col: number; rows?: number },
+export function buildSetGridSelector(
+  opts: GridCellRef | { index: number },
   modelByte: number = AXE_FX_III_MODEL_ID,
 ): number[] {
-  return buildGridClearFrame(SUB_ACTION_CLEAR_BLOCK, opts, modelByte);
+  const { gridPos } = resolveGridPosition(opts, 'buildSetGridSelector');
+  if (gridPos > GRID_SELECTOR_MAX_INDEX) {
+    throw new Error(
+      `buildSetGridSelector: grid position ${gridPos} is outside the sub=0x30 handler's ` +
+        `range 0..${GRID_SELECTOR_MAX_INDEX} (the device answers validity status 5). ` +
+        'Selecting a cell is a cursor move; use buildSetGridCell / buildGridClearCell to ' +
+        'change grid state.',
+    );
+  }
+  return buildGridIndexFrame(SUB_ACTION_SET_GRID_SELECTOR, gridPos, modelByte);
 }
 
 /**
- * CLEAR-CELL COMPANION (fn=0x01 sub=0x33): the frame the editor's
- * "Clearing preset..." loop sends immediately after each sub=0x30, with
- * the same gridPos in the value32 field (the editor reuses its action
- * struct, so the index rides through). Semantics not
- * separately anchored ("clear-preset companion step"); send it after
- * `buildClearBlock` to replicate the editor's exact clear sequence.
+ * GRID CLEAR (fn=0x01 sub=0x33): the companion of sub=0x32 that the editor's
+ * "Clearing preset..." loop emits. The field assignment is UNVERIFIED in the
+ * catalogue (same handler routine as 0x32), so this builder is bounded by the
+ * model's grid geometry only and its meaning is deliberately not claimed. For a
+ * wire-confirmed clear, send `buildSetGridCell({row, col, blockId: 0})` (0x32).
  */
-export function buildClearBlockCompanion(
-  opts: { row: number; col: number; rows?: number },
+export function buildGridClearCell(
+  opts: GridCellRef,
   modelByte: number = AXE_FX_III_MODEL_ID,
 ): number[] {
-  return buildGridClearFrame(SUB_ACTION_CLEAR_BLOCK_COMPANION, opts, modelByte);
+  const { gridPos, cells } = resolveGridPosition(opts, 'buildGridClearCell');
+  if (cells > 0 && gridPos >= cells) {
+    throw new Error(`buildGridClearCell: grid position ${gridPos} is outside the ${cells}-cell grid`);
+  }
+  return buildGridIndexFrame(SUB_ACTION_GRID_CLEAR, gridPos, modelByte);
+}
+
+/**
+ * @deprecated WRONG NAME kept for source compatibility: fn=0x01 sub=0x30 is the
+ * SELECTOR write, not a block clear. Delegates to {@link buildSetGridSelector}
+ * and therefore now refuses indices above 0x2F (migration: call sites that
+ * "cleared" cells 49..84 were emitting frames the device declines with status
+ * 5; use `buildSetGridCell({blockId: 0})` for the wire-confirmed clear).
+ */
+export function buildClearBlock(
+  opts: GridCellRef,
+  modelByte: number = AXE_FX_III_MODEL_ID,
+): number[] {
+  return buildSetGridSelector(opts, modelByte);
+}
+
+/**
+ * @deprecated Use {@link buildGridClearCell}. Delegates with the corrected
+ * semantics (0x33 is the clear companion, not a "clear-block companion").
+ */
+export function buildClearBlockCompanion(
+  opts: GridCellRef,
+  modelByte: number = AXE_FX_III_MODEL_ID,
+): number[] {
+  return buildGridClearCell(opts, modelByte);
 }
 
 // ── 0x09 SET_PRESET_NAME ───────────────────────────────────────────
@@ -1159,14 +1223,15 @@ export function buildClearBlockCompanion(
 const FN_SET_PRESET_NAME = 0x09;
 
 /**
- * SET_PRESET_NAME (function 0x09) — set the working-buffer preset name.
- * Name is padded to 32 ASCII-printable chars (space-padded). The II
- * uses this for the working buffer only; pairing with the store op
- * (fn=0x01 sub=0x26) is what persists the rename to flash.
+ * SET_PRESET_NAME (function 0x09) — the Axe-Fx **II** working-buffer preset
+ * rename. Kept for gen-2 parity / capture replay ONLY.
  *
- * 🟡 III-untested. The gen-3 editor's own name-write path is
- * `fn=0x01 sub=0x28` (`buildRenamePreset`, below), decoded from the
- * Axe-Edit III binary; prefer that one for gen-3 writes.
+ * NOT a gen-3 op: the catalogue's FM3/III/FM9 function tables have no `0x09`
+ * entry, so the device answers error 5 (audit defect D-12). The gen-3 name
+ * write is `buildRenamePreset` (fn=0x01 sub=0x28), which every gen-3 device
+ * driver uses.
+ *
+ * @deprecated for gen-3 targets — use `buildRenamePreset`.
  */
 export function buildSetPresetName(
   name: string,
@@ -1363,93 +1428,79 @@ export function buildStorePreset(
   ], modelByte);
 }
 
-// ── SCENE-BLOB TRANSFER (standalone fn=0x5a header + fn=0x5c trailer) ─
+// ── LARGE-RECORD GROUP (fn=0x5a header + fn=0x5b chunk + fn=0x5c footer) ─
 //
-// Editor-derived decode (2026-06-09). The editor's emitter builds a
-// scene-targeted DATA TRANSFER, not a bare scene switch:
+// CORRECTED reading (catalogue `func:0x5A`/`0x5B`/`0x5C`; audit defect D-18).
+// This family is the generic large-record/cab-record WRITE group, NOT a
+// "scene blob":
 //
-//   1. fn=0x5a header, 6-byte payload:
-//        byte 0    scene & 0x7f             (FACT: scene number)
-//        bytes 1-2 septet14(arg)            (caller-supplied 14-bit arg;
-//                                            semantics uncited)
-//        bytes 3-5 septet21(dataWordCount)  (uint32-word count of the
-//                                            data that follows)
-//   2. the data, streamed in chunks of up to 0x100 uint32 words
-//      (chunk-frame shape not decoded).
-//   3. fn=0x5c trailer, 5-byte payload = 5-septet XOR-32 checksum over
-//      all data words; byte 4 carries only
-//      the top 4 bits: `(xor32 >>> 28) & 0x0f`).
+//   - fn=0x5a header, 6-byte payload: destination (1x7; `0x0800>>10 = 2` is the
+//     user-cab bank, `0x7F` the scratchpad sentinel), record index (2x7 LE),
+//     u32 word count (3x7 LE, 21-bit). It opens a write session.
+//   - fn=0x5b chunk: 2-byte word count (256) + 256 u32 words as 5 septets each.
+//     Byte-identical in layout to the `0x68` read chunk.
+//   - fn=0x5c footer: XOR32 of every record word as 5 LSB-first septets. It
+//     COMMITS (irreversible overwrite). Byte-identical to the `0x69` read footer.
 //
-// The real fn bytes are 0x5a/0x5c (not a "Change Scene" function). The
-// editor NEVER emits a bare fn=0x5a with no data (a null data pointer
-// aborts before any send), so a zero-filled "switch scene" form of this frame would be a
-// guessed wire shape and is deliberately NOT provided. For a plain scene
-// switch use the spec-documented fn=0x0c (`buildSetScene`).
+// The family is ABSENT from the FM3 (`0x11`) function table, so an FM3 answers
+// error 5 to every frame (`unsupportedRequests`). The builders below gate the
+// model byte, as does the canonical module (`devices/gen3/cabGroup.ts`), which
+// is the API to use for new code.
 //
-// What the blob payload IS (per-scene state? scene-manager copy?) is
-// undecoded; these builders exist so the header/trailer framing is
-// available to capture-replay and future decode work. Decoded,
-// hardware-unverified.
+// The `buildSceneBlob*` names are retired aliases over the ONE shared payload
+// codec (`shared/largeRecord.ts`): the previous implementation encoded the same
+// contract a second time under a wrong name. The wire bytes are unchanged for
+// the supported models.
+//
+// What the record payload IS (per-scene state? cab? FullRes profile?) is not
+// this module's concern: the codec is framing only.
 
-export const FN_SCENE_BLOB_HEADER = 0x5a;
-export const FN_SCENE_BLOB_CHECKSUM = 0x5c;
+export const FN_SCENE_BLOB_HEADER = LARGE_RECORD_FUNCS.header;
+export const FN_SCENE_BLOB_CHECKSUM = LARGE_RECORD_FUNCS.footer;
+/** Canonical names for the same two functions. */
+export const FN_LARGE_RECORD_HEADER = LARGE_RECORD_FUNCS.header;
+export const FN_LARGE_RECORD_FOOTER = LARGE_RECORD_FUNCS.footer;
 
 /**
- * Scene-blob transfer HEADER (fn=0x5a). `scene` rides in payload byte 0
- * (FACT); `arg14` is the caller-supplied 14-bit field at bytes 1-2
- * (semantics uncited; the editor passes a runtime value); `dataWordCount`
- * is the uint32-word count of the data that will follow (21-bit septet
- * at bytes 3-5). This is NOT a scene switch; see the section comment.
+ * @deprecated WRONG NAME: fn=0x5a is the large-record group header (destination,
+ * not "scene"), and the family is FM3-unsupported. Use
+ * `buildCabGroupHeader({destination, index, wordCount}, modelId)` from
+ * `devices/gen3/cabGroup`.
+ *
+ * `scene` is the 7-bit destination field (kept under its old name for source
+ * compatibility), `arg14` the record index and `dataWordCount` the u32 word
+ * count of the data that follows.
  */
 export function buildSceneBlobHeader(
   opts: { scene: number; arg14: number; dataWordCount: number },
   modelByte: number = AXE_FX_III_MODEL_ID,
 ): number[] {
-  const { scene, arg14, dataWordCount } = opts;
-  if (!Number.isInteger(scene) || scene < 0 || scene > 7) {
-    throw new Error(`buildSceneBlobHeader: scene ${scene} out of range (0..7)`);
-  }
-  if (!Number.isInteger(arg14) || arg14 < 0 || arg14 > 0x3fff) {
-    throw new Error(`buildSceneBlobHeader: arg14 ${arg14} out of range (0..16383)`);
-  }
-  if (!Number.isInteger(dataWordCount) || dataWordCount < 0 || dataWordCount > 0x1fffff) {
-    throw new Error(`buildSceneBlobHeader: dataWordCount ${dataWordCount} out of range (0..2097151)`);
-  }
-  return buildEnvelope(FN_SCENE_BLOB_HEADER, [
-    scene & 0x7f,
-    ...encode14(arg14),
-    dataWordCount & 0x7f,
-    (dataWordCount >> 7) & 0x7f,
-    (dataWordCount >> 14) & 0x7f,
-  ], modelByte);
+  assertLargeRecordGroupSupported(modelByte, 'buildSceneBlobHeader');
+  return buildEnvelope(FN_SCENE_BLOB_HEADER, encodeLargeRecordHeaderPayload({
+    destination: opts.scene,
+    index: opts.arg14,
+    wordCount: opts.dataWordCount,
+  }), modelByte);
 }
 
 /**
- * Scene-blob transfer CHECKSUM trailer (fn=0x5c). `xor32` is the XOR of
- * all uint32 data words (compute with `xorChecksum32Words`); it rides as
- * a 5-septet LSB-first field whose top byte carries only bits 28-31.
+ * @deprecated WRONG NAME: fn=0x5c is the large-record group's COMMIT footer.
+ * Use `buildCabGroupFooter(xor32, modelId)` from `devices/gen3/cabGroup`.
  */
 export function buildSceneBlobChecksum(
   xor32: number,
   modelByte: number = AXE_FX_III_MODEL_ID,
 ): number[] {
+  assertLargeRecordGroupSupported(modelByte, 'buildSceneBlobChecksum');
   if (!Number.isInteger(xor32) || xor32 < 0 || xor32 > 0xffffffff) {
     throw new Error(`buildSceneBlobChecksum: xor32 out of range (0..2^32-1): ${xor32}`);
   }
-  return buildEnvelope(FN_SCENE_BLOB_CHECKSUM, [
-    xor32 & 0x7f,
-    (xor32 >>> 7) & 0x7f,
-    (xor32 >>> 14) & 0x7f,
-    (xor32 >>> 21) & 0x7f,
-    (xor32 >>> 28) & 0x0f,
-  ], modelByte);
+  return buildEnvelope(FN_SCENE_BLOB_CHECKSUM, encodeLargeRecordFooterPayload(xor32), modelByte);
 }
 
-/** XOR-32 checksum over uint32 data words, as the fn=0x5c trailer expects. */
+/** XOR-32 checksum over uint32 data words, as the fn=0x5c footer expects. */
 export function xorChecksum32Words(words: readonly number[]): number {
-  let acc = 0;
-  for (const w of words) acc = (acc ^ w) >>> 0;
-  return acc >>> 0;
+  return xor32Words(words);
 }
 
 // ── MIDI Program Change (preset switch via standard MIDI) ──────────
@@ -2156,11 +2207,21 @@ export interface StatusDumpEntry {
 /**
  * Parse a 0x13 STATUS_DUMP response into a list of per-block entries.
  *
+ * `modelByte` is the model whose function table produced the reply — passed
+ * through to `isStatusDumpResponse`. It has no default beyond the III byte on
+ * the FREE function; a device driver must pass its own model (the bound
+ * `ModernFractalCodec.parseStatusDumpResponse` already does). Before this
+ * parameter existed the predicate was pinned to `0x10`, so every FM3 (`0x11`)
+ * and FM9 (`0x12`) status dump threw (audit defect D-02).
+ *
  * Wire shape per v1.4 PDF:
- *   `F0 00 01 74 10 13 [id id dd]* [cs] F7`
+ *   `F0 00 01 74 <model> 13 [id id dd]* [cs] F7`
  */
-export function parseStatusDumpResponse(bytes: readonly number[]): StatusDumpEntry[] {
-  if (!isStatusDumpResponse(bytes)) {
+export function parseStatusDumpResponse(
+  bytes: readonly number[],
+  modelByte: number = AXE_FX_III_MODEL_ID,
+): StatusDumpEntry[] {
+  if (!isStatusDumpResponse(bytes, modelByte)) {
     throw new Error(
       `parseStatusDumpResponse: not a valid 0x13 frame (len=${bytes.length})`,
     );
@@ -2352,12 +2413,19 @@ export interface ModernFractalCodec {
   buildSetTuner(on: boolean): number[];
   buildStatusDump(): number[];
   isStatusDumpResponse(bytes: readonly number[]): boolean;
+  parseStatusDumpResponse(bytes: readonly number[]): StatusDumpEntry[];
   buildQuerySceneName(sceneIndex: number | 'current'): number[];
   isQuerySceneNameResponse(bytes: readonly number[]): boolean;
   parseQuerySceneNameResponse(bytes: readonly number[]): ReturnType<typeof parseQuerySceneNameResponse>;
   buildSetSceneName(sceneIndex: number, name: string): number[];
   buildRenamePreset(name: string): number[];
+  /** SET GRID SELECTOR (fn=0x01 sub=0x30): the shared selector/UI cursor, index 0..0x2F. */
+  buildSetGridSelector(opts: { index: number } | { row: number; col: number; rows?: number }): number[];
+  /** GRID CLEAR (fn=0x01 sub=0x33): the clear companion, semantics UNVERIFIED. */
+  buildGridClearCell(opts: { row: number; col: number; rows?: number }): number[];
+  /** @deprecated 0x30 is the selector write — use buildSetGridSelector. */
   buildClearBlock(opts: { row: number; col: number; rows?: number }): number[];
+  /** @deprecated use buildGridClearCell. */
   buildClearBlockCompanion(opts: { row: number; col: number; rows?: number }): number[];
   buildSetLooper(action: LooperAction): number[];
   buildGetLooperState(): number[];
@@ -2421,11 +2489,14 @@ export function createModernFractalCodec(
     buildSetTuner: (on) => buildSetTuner(on, modelByte),
     buildStatusDump: () => buildStatusDump(modelByte),
     isStatusDumpResponse: (b) => isStatusDumpResponse(b, modelByte),
+    parseStatusDumpResponse: (b) => parseStatusDumpResponse(b, modelByte),
     buildQuerySceneName: (s) => buildQuerySceneName(s, modelByte),
     isQuerySceneNameResponse: (b) => isQuerySceneNameResponse(b, modelByte),
     parseQuerySceneNameResponse: (b) => parseQuerySceneNameResponse(b, modelByte),
     buildSetSceneName: (s, n) => buildSetSceneName(s, n, modelByte),
     buildRenamePreset: (n) => buildRenamePreset(n, modelByte),
+    buildSetGridSelector: (opts) => buildSetGridSelector(opts, modelByte),
+    buildGridClearCell: (opts) => buildGridClearCell(opts, modelByte),
     buildClearBlock: (opts) => buildClearBlock(opts, modelByte),
     buildClearBlockCompanion: (opts) => buildClearBlockCompanion(opts, modelByte),
     buildSetLooper: (a) => buildSetLooper(a, modelByte),

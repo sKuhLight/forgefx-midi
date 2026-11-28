@@ -27,7 +27,9 @@
  *     ordinals 1..bound-1 (III 0x3D, FM9/FM3 0x3B). Ordinals are NOT effect ids; the ordinal →
  *     block-id pair map is not part of this codec.
  *   - `cabBankSub` — the func 0x01 sub-op of the cab/IR bank record read (III 0x68, FM3 0x9F,
- *     FM9 0xA4).
+ *     FM9 0xA4). The FM3 number `0x9F` is ALSO the catalogue's gated unqualified "preset header"
+ *     read (C-01); the gate is namespace-aware, so this cab-bank walk stays legal — see
+ *     `buildCabBankQuery`.
  *
  * Parameter counts are NOT in this table. A block's parameter count is device-supplied by the
  * func 0x01 sub 0x01 block descriptor (a 56-byte payload carries it at `+0x04`; an 80-byte
@@ -43,6 +45,7 @@
  * Pure and browser-safe — no `node:*`, no `Buffer`.
  */
 import { buildFunc1Request } from '../gen3/common/container.js';
+import { GEN3_NAMESPACE_CAB_BANK_WALK, isGen3SubOpGated } from '../gen3/common/telemetry.js';
 import { AXE3_EFFECT_ID_TABLE } from '../gen3/axe-fx-iii/effectIds.js';
 import { FM3_EFFECT_ID_TABLE } from '../gen3/fm3/effectIds.js';
 import { FM9_EFFECT_ID_TABLE } from '../gen3/fm9/effectIds.js';
@@ -201,9 +204,21 @@ export function buildPresetNameQuery(model: number, slotWord: number): Uint8Arra
  * models; the reply layout is NOT decoded, so callers treat the payload as raw bytes (see
  * `decodeCabBankRecordReply`). The bank itself is not on the wire: tag the reply with the bank
  * that was asked for.
+ *
+ * NAMESPACE CARVE-OUT (C-01): the FM3's `cabBankSub` is `0x9F`, which the canonical catalogue
+ * also records as an OPEN "preset header" reading. That gate applies to the UNQUALIFIED
+ * preset-header read, not to this walk — the cab/IR record read is a different namespace. The
+ * check below makes the split executable: if a future edit ever gates the cab-bank context, the
+ * FM3 walk fails loudly here instead of silently emitting a gated op.
  */
 export function buildCabBankQuery(model: number, index: number): Uint8Array {
   const profile = gen3WalkProfile(model);
   if (!profile) throw new Error(`gen3 self-describe: model 0x${model.toString(16)} has no cab/IR bank read`);
+  if (isGen3SubOpGated(profile.cabBankSub, GEN3_NAMESPACE_CAB_BANK_WALK)) {
+    throw new Error(
+      `gen3 self-describe: cab/IR bank sub 0x${profile.cabBankSub.toString(16)} is gated in the ` +
+        `cab-bank walk namespace (model 0x${model.toString(16)})`,
+    );
+  }
   return buildSubQuery(model, profile.cabBankSub, 0, 0, index);
 }

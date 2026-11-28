@@ -6,47 +6,49 @@
  * shunts and names them `Shunt <effect_id - 1023>` (ForgeFX docs/preset-grid-codec.md).
  * `liveGridView` emitted the raw sequential `shuntIndex` in `effect_id`, so a
  * consumer keying shunts by `effect_id` mismatched across the two views.
+ *
+ * UPDATED for audit defect D-14: the live frame used to be built as the old
+ * hardcoded bit-packed "grid region" (wire byte 361 / bit 46), which is exactly
+ * the decode the catalogue rejects. The cells come from the status-record
+ * payload at `+0x130` as column-major u32 words (low u16 = effectId, shunt =
+ * `0x400 + index`) — the frame below is now built that way. The assertion
+ * intent (shunt effect_id = 1023 + index) is unchanged.
  */
 import { liveGridView } from '../../src/devices/gen3/reader.js';
+import { fractalChecksum } from '../../src/shared/checksum.js';
+import { encodeSeptetStream } from '../../src/shared/septetStream.js';
 
 function assert(cond: boolean, msg: string): void {
   if (!cond) throw new Error(`live-grid-shunt: ${msg}`);
 }
 
-// FM9/III bit-field grid layout (GRID_* in src/gen3/axe-fx-iii/gridLayout.ts).
 const FM9 = 0x12;
-const GRID_REGION_OFFSET = 361;
-const GRID_BASE_BIT = 46;
-const GRID_COL_STRIDE = 192;
-const GRID_ROW_STRIDE = 32;
+/** 640-byte status payload → 84 cells (14 x 6) on the III/FM9. */
+const PAYLOAD_BYTES = 640;
+const CELLS_OFFSET = 0x130;
 
-function writeBitsMsb(region: number[], bit: number, value: number, n: number): void {
-  for (let i = 0; i < n; i++) {
-    const b = bit + i;
-    const idx = Math.floor(b / 7);
-    const pos = 6 - (b % 7);
-    const v = (value >> (n - 1 - i)) & 1;
-    region[idx] = (region[idx] ?? 0) | (v << pos);
-  }
-}
-
-function buildFrame(cells: { col: number; row: number; id: number; type: number; cable: number }[]): number[] {
-  const region = new Array(391).fill(0);
-  for (const c of cells) {
-    const base = GRID_BASE_BIT + c.col * GRID_COL_STRIDE + c.row * GRID_ROW_STRIDE;
-    writeBitsMsb(region, base + 0, c.id << 1, 8);
-    writeBitsMsb(region, base + 8, c.type, 8);
-    writeBitsMsb(region, base + 16, c.cable, 8);
-  }
-  return [0xf0, ...new Array(GRID_REGION_OFFSET).fill(0), ...region, 0xf7];
+/** Build a sub=0x2E status reply whose cell array holds `cells`. */
+function buildFrame(cells: { index: number; word: number }[]): number[] {
+  const payload = new Uint8Array(PAYLOAD_BYTES);
+  const view = new DataView(payload.buffer);
+  view.setFloat32(0x0c, 10, true); // CPU, a valid record field
+  for (const cell of cells) view.setUint32(CELLS_OFFSET + cell.index * 4, cell.word, true);
+  const body = [
+    0xf0, 0x00, 0x01, 0x74, FM9, 0x01,
+    0x2e, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    PAYLOAD_BYTES & 0x7f, PAYLOAD_BYTES >> 7,
+    ...encodeSeptetStream(payload),
+  ];
+  return [...body, fractalChecksum(body), 0xf7];
 }
 
 export const LIVE_GRID_SHUNT_CASE_COUNT = 3;
 
 export function runLiveGridShuntTests(): void {
   const frame = buildFrame([
-    { col: 0, row: 0, id: 58, type: 0x00, cable: 0 }, // Amp
-    { col: 1, row: 0, id: 3, type: 0x08, cable: 0b00000010 }, // shunt #3
+    { index: 0, word: 58 }, // col 0, row 0 — Amp
+    { index: 1, word: 0x400 + 3 }, // col 0, row 1 — shunt #3
   ]);
   const cells = liveGridView(frame, FM9);
 

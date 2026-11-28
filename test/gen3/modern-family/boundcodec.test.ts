@@ -50,6 +50,8 @@ export function runBoundCodecTests(): void {
       buildQuerySceneName: codec.buildQuerySceneName(0),
       buildSetSceneName: codec.buildSetSceneName(0, 'Scene'),
       buildRenamePreset: codec.buildRenamePreset('Name'),
+      buildSetGridSelector: codec.buildSetGridSelector({ row: 1, col: 1, rows: 4 }),
+      buildGridClearCell: codec.buildGridClearCell({ row: 1, col: 1, rows: 4 }),
       buildClearBlock: codec.buildClearBlock({ row: 1, col: 1, rows: 4 }),
       buildClearBlockCompanion: codec.buildClearBlockCompanion({ row: 1, col: 1, rows: 4 }),
       buildSetLooper: codec.buildSetLooper('play'),

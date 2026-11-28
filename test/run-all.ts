@@ -156,6 +156,18 @@ import {
   runGen3TelemetryReadsTests,
   GEN3_TELEMETRY_READS_CASE_COUNT,
 } from './gen3/common/telemetry-reads.test.js';
+import {
+  runGen3StatusRecordTests,
+  GEN3_STATUS_RECORD_CASE_COUNT,
+} from './gen3/common/status-record.test.js';
+import {
+  runGen3StatusDumpTests,
+  GEN3_STATUS_DUMP_CASE_COUNT,
+} from './gen3/axe-fx-iii/status-dump.test.js';
+import {
+  runGen3WriterRenameTests,
+  GEN3_WRITER_RENAME_CASE_COUNT,
+} from './devices/gen3/writer-rename.test.js';
 
 const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   {
@@ -314,6 +326,9 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `am4/definition-walk (${AM4_DEFINITION_WALK_CASE_COUNT} read-only cases)`, run: runAm4DefinitionWalk },
   { name: `gen3/common container (${GEN3_COMMON_CONTAINER_CASE_COUNT} cases: encodeSubOp14, func-1 round-trip, septet stream)`, run: runGen3CommonContainerTests },
   { name: `gen3/common telemetry reads (${GEN3_TELEMETRY_READS_CASE_COUNT} HW-validated cases: 0x20/0x21/0x4C/0x4D/0x9B/0x79)`, run: runGen3TelemetryReadsTests },
+  { name: `gen3/common status record (${GEN3_STATUS_RECORD_CASE_COUNT} cases: single 0x2E poll, 496/640 length-driven grid, CPU @ +0x0C)`, run: runGen3StatusRecordTests },
+  { name: `axe-fx-iii/status dump (${GEN3_STATUS_DUMP_CASE_COUNT} cases: 0x13 model-byte parse)`, run: runGen3StatusDumpTests },
+  { name: `gen3/writer rename (${GEN3_WRITER_RENAME_CASE_COUNT} cases: sub 0x28 opcode)`, run: runGen3WriterRenameTests },
 ];
 
 let failures = 0;

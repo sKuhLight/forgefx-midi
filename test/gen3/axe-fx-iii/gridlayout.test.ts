@@ -1,26 +1,33 @@
 /**
- * Gen-3 live grid-layout codec goldens (fn=0x01 sub=0x2E).
+ * Gen-3 live grid-layout facade (fn=0x01 sub=0x2E).
  *
- * 1. buildRequestGridLayout is byte-exact to the FM9-Edit request captured
- *    on hardware (`fm9-receive-preset-from-device-harp-2026-06-04`):
- *      f0 00 01 74 12 01 2e 00 00 00 00 00 00 00 00 00 00 00 00 00 00 38 f7
- * 2. parseGen3GridLayout round-trips a hand-packed synthetic grid (the
- *    MSB-first 7-bit packing must invert exactly).
+ * The 0x2E contract lives in `src/gen3/common/statusRecord.ts`; this suite
+ * pins the legacy facade to it:
  *
- * The real-capture cross-validation (10 responses → coherent grid whose
- * effect IDs match blockTypes.ts) runs in `scripts/verify-gen3-grid-layout.ts`
- * against the gitignored sample when present.
+ * 1. `buildRequestGridLayout` is byte-exact to the FM9-Edit request captured on
+ *    hardware (`fm9-receive-preset-from-device-harp-2026-06-04`) and is the
+ *    SAME frame as `telemetry.buildCpuPoll` (defect D-13: one poll, one author).
+ * 2. `parseGen3GridLayout` is length-driven over the `+0x130` u32 cell array
+ *    (defect D-14). The old fixed-wire-offset 361/366 bit-field decode and its
+ *    synthetic bit-packed frames are gone: they asserted the bug. The canonical
+ *    decode is covered against real FM3 replies in
+ *    `test/gen3/common/status-record.test.ts`.
  */
 import {
   buildRequestGridLayout,
   parseGen3GridLayout,
+  parseGen3StatusRecord,
   AXE_FX_III_MODEL_ID,
+  STATUS_RECORD_CELLS_OFFSET,
 } from '../../../src/gen3/axe-fx-iii/index.js';
+import { buildCpuPoll } from '../../../src/gen3/axe-fx-iii/telemetry.js';
+import { fractalChecksum } from '../../../src/shared/checksum.js';
+import { encodeSeptetStream } from '../../../src/shared/septetStream.js';
 
 function assert(cond: boolean, msg: string): void {
   if (!cond) throw new Error(msg);
 }
-function hexStr(bytes: number[]): string {
+function hexStr(bytes: readonly number[]): string {
   return bytes.map((b) => b.toString(16).padStart(2, '0')).join(' ');
 }
 function parseHex(s: string): number[] {
@@ -28,40 +35,25 @@ function parseHex(s: string): number[] {
 }
 
 const FM9 = 0x12;
-const GRID_REGION_OFFSET = 361;
-const GRID_BASE_BIT = 46;
-const GRID_COL_STRIDE = 192;
-const GRID_ROW_STRIDE = 32;
 
-/** MSB-first bit writer into a 7-bit-packed byte stream (inverse of the reader). */
-function writeBitsMsb(region: number[], bit: number, value: number, n: number): void {
-  for (let i = 0; i < n; i++) {
-    const b = bit + i;
-    const idx = Math.floor(b / 7);
-    const pos = 6 - (b % 7);
-    const v = (value >> (n - 1 - i)) & 1;
-    region[idx] = (region[idx] ?? 0) | (v << pos);
-  }
-}
-
-/** Pack a list of {col,row,id,type,cable} cells into a full grid frame. */
-function buildSyntheticFrame(
-  cells: { col: number; row: number; id: number; type: number; cable: number }[],
-): number[] {
-  const region = new Array(391).fill(0);
-  for (const c of cells) {
-    const base = GRID_BASE_BIT + c.col * GRID_COL_STRIDE + c.row * GRID_ROW_STRIDE;
-    writeBitsMsb(region, base + 0, c.id << 1, 8); // bits 0-7: id<<1
-    writeBitsMsb(region, base + 8, c.type, 8); // bits 8-15: block type
-    writeBitsMsb(region, base + 16, c.cable, 8); // bits 16-23: cable mask
-  }
-  const filler = new Array(GRID_REGION_OFFSET).fill(0);
-  return [0xf0, ...filler, ...region, 0xf7];
+/** Wrap a 496-byte status payload (48 cells) in a well-formed reply frame. */
+function statusFrame(payload: Uint8Array, model = FM9): number[] {
+  const body = [
+    0xf0, 0x00, 0x01, 0x74, model, 0x01,
+    0x2e, 0x00,
+    0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00,
+    payload.length & 0x7f, (payload.length >> 7) & 0x7f,
+    ...encodeSeptetStream(payload),
+  ];
+  return [...body, fractalChecksum(body), 0xf7];
 }
 
 const cases: Array<() => void> = [];
 
-// 1. Request byte-exact (FM9), captured on hardware.
+// 1. Request byte-exact (FM9), captured on hardware, and identical to the
+//    CPU poll built by the telemetry module.
 cases.push(() => {
   const expected = 'f0 00 01 74 12 01 2e 00 00 00 00 00 00 00 00 00 00 00 00 00 00 38 f7';
   const got = buildRequestGridLayout(FM9);
@@ -69,6 +61,10 @@ cases.push(() => {
   assert(
     hexStr(got) === hexStr(parseHex(expected)),
     `grid request mismatch:\n  exp ${expected}\n  got ${hexStr(got)}`,
+  );
+  assert(
+    hexStr(buildCpuPoll(FM9)) === hexStr(got),
+    'telemetry.buildCpuPoll must emit the same 0x2E poll (D-13)',
   );
 });
 
@@ -80,34 +76,38 @@ cases.push(() => {
   assert(got[5] === 0x01 && got[6] === 0x2e, 'III grid request fn/sub');
 });
 
-// 3. Parse round-trips a hand-packed grid (real block, shunt, cable mask).
+// 3. Cells come from payload +0x130 (low u16 = effectId), not a bit region, and
+//    the model byte is taken from the frame when the caller omits it.
 cases.push(() => {
-  const frame = buildSyntheticFrame([
-    { col: 0, row: 0, id: 58, type: 0x00, cable: 0 }, // Amp
-    { col: 1, row: 0, id: 3, type: 0x08, cable: 0b00000010 }, // shunt #3
-    { col: 2, row: 1, id: 46, type: 0x00, cable: 0b00000100 }, // Comp
-  ]);
-  const cells = parseGen3GridLayout(frame, FM9);
+  const payload = new Uint8Array(STATUS_RECORD_CELLS_OFFSET + 48 * 4); // 496 bytes / 48 cells
+  const view = new DataView(payload.buffer);
+  view.setFloat32(0x0c, 12.5, true);
+  view.setUint32(STATUS_RECORD_CELLS_OFFSET + 1 * 4, 37, true); // col 0, row 1 (4 rows)
+  view.setUint32(STATUS_RECORD_CELLS_OFFSET + 5 * 4, 46, true); // col 1, row 1
+  view.setUint32(STATUS_RECORD_CELLS_OFFSET + 9 * 4, 0x400 + 2, true); // col 2, row 1 -> shunt 2
+  const frame = statusFrame(payload, 0x11);
+
+  const cells = parseGen3GridLayout(frame); // model inferred from byte 4
   assert(cells.length === 3, `expected 3 placed cells, got ${cells.length}`);
-
-  const amp = cells.find((c) => c.col === 0 && c.row === 0)!;
-  assert(amp.effectId === 58 && !amp.isShunt, 'col0row0 should be Amp (id 58), not a shunt');
-
-  const shunt = cells.find((c) => c.col === 1 && c.row === 0)!;
-  assert(shunt.isShunt && shunt.shuntIndex === 3 && shunt.effectId === undefined, 'col1row0 should be shunt #3');
-  assert(shunt.cableInputMask === 0b00000010, 'shunt cable mask round-trip');
-
-  const comp = cells.find((c) => c.col === 2 && c.row === 1)!;
-  assert(comp.effectId === 46 && comp.cableInputMask === 0b00000100, 'col2row1 should be Comp with cable mask 4');
+  const input = cells.find((c) => c.effectId === 37)!;
+  assert(input !== undefined && !input.isShunt, 'col0row1 should be Input (37)');
+  assert(input.row === 1 && input.col === 0, 'Input at row 1, col 0');
+  const comp = cells.find((c) => c.effectId === 46)!;
+  assert(comp.row === 1 && comp.col === 1, 'Comp at row 1, col 1');
+  const shunt = cells.find((c) => c.isShunt)!;
+  assert(shunt.shuntIndex === 2 && shunt.effectId === undefined, 'col2row1 should be shunt #2');
+  assert(shunt.cableInputMask === undefined, 'no cable mask is invented by this decode');
+  assert(parseGen3StatusRecord(frame).cpuPercent === 12.5, 'CPU f32 @ +0x0C');
 });
 
-// 4. Empty cells are omitted.
+// 4. Empty cells are omitted (a zero cell word is not a block).
 cases.push(() => {
-  const cells = parseGen3GridLayout(buildSyntheticFrame([]), FM9);
+  const payload = new Uint8Array(STATUS_RECORD_CELLS_OFFSET + 48 * 4);
+  const cells = parseGen3GridLayout(statusFrame(payload, 0x11));
   assert(cells.length === 0, 'an empty grid yields zero cells');
 });
 
-// 5. Too-short frame throws (no silent partial decode).
+// 5. Too-short / malformed frame throws (no silent partial decode).
 cases.push(() => {
   let threw = false;
   try {

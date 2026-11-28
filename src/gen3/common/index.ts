@@ -17,6 +17,12 @@
 //                FM3 fw13 result-code table.
 // - `nameField`  the ONE 32-byte name-field decoder shared by the above.
 // - `funcCapabilities` the FM3-absent top-level groups (0x5A-0x5C, 0x67-0x69).
+// - `writeOps`   the qualified func-1 WRITE verbs (typed SET groups 0x00 /
+//                0x0A-0x0F / 0x12 / 0x52 / 0x70 / 0x81) + reply/ack parsers;
+//                every builder is `direction: 'write'`,
+//                `deviceExecution: 'requires-operator-authorization'`.
+// - `funcWrites` the top-level WRITE primitives (0x04 re-emit, 0x14 tempo SET)
+//                with the same write metadata gate; 0x14 refuses the FM3.
 //
 // Pure, browser-safe, transport-independent. Existing per-device codecs keep
 // their own envelopes until the package-2 consolidation (audit defect D-08).
@@ -307,6 +313,94 @@ export type {
   Gen3FuncAbsence,
 } from './funcCapabilities.js';
 
+
+export {
+  GEN3_WRITE_DIRECTION,
+  GEN3_WRITE_DEVICE_EXECUTION,
+  SUB_TYPED_SET_00,
+  SUB_TYPED_SET_0A,
+  SUB_TYPED_SET_0B,
+  SUB_TYPED_SET_0C,
+  SUB_TYPED_SET_0D,
+  SUB_TYPED_SET_0E,
+  SUB_TYPED_SET_0F,
+  SUB_SET_BYPASS,
+  SUB_TYPED_SET_CONTINUOUS,
+  SUB_SHARED_SCRATCH_WRITE,
+  SUB_CONTROL_EVENT_ACTION,
+  GEN3_TYPED_SET_VALUE_SUBOPS,
+  GEN3_TYPED_WRITE_SUBOPS,
+  GEN3_EFFECT_ID_GLOBAL,
+  GEN3_EFFECT_ID_MIN,
+  GEN3_EFFECT_ID_MAX,
+  GEN3_EFFECT_ID_ALIAS_MIN,
+  GEN3_EFFECT_ID_ALIAS_MAX,
+  GEN3_PARAM_ID_MAX,
+  GEN3_PARAM_ID_RESERVED_MIN,
+  GEN3_PARAM_ID_RESERVED_MAX,
+  GEN3_TYPED_WRITE_CONTRACTS,
+  GEN3_UNQUALIFIED_WRITES,
+  gen3TypedWriteContract,
+  assertGen3TypedEffectId,
+  assertGen3TypedParamId,
+  buildTypedSetRequest,
+  buildTypedSetGroup00,
+  buildTypedSetGroup0A,
+  buildTypedSetGroup0B,
+  buildTypedSetGroup0C,
+  buildTypedSetGroup0D,
+  buildTypedSetGroup0E,
+  buildTypedSetGroup0F,
+  buildTypedSetContinuous,
+  buildSetBypass,
+  buildScratchWordWrite,
+  buildControlEventAction,
+  parseTypedWriteReply,
+  parseTypedWriteAck,
+  parseTypedWriteAcknowledgement,
+} from './writeOps.js';
+export type {
+  Gen3WriteDirection,
+  Gen3WriteDeviceExecution,
+  Gen3WriteEvidence,
+  Gen3TypedSetValueKind,
+  Gen3WriteStatusRule,
+  Gen3TypedWriteContract,
+  Gen3UnqualifiedWrite,
+  Gen3TypedSetValue,
+  Gen3TypedWriteReply,
+  Gen3TypedWriteMatch,
+  Gen3WriteAckOptions,
+  Gen3TypedWriteAcknowledgement,
+} from './writeOps.js';
+
+export {
+  FUNC_SYSEX_REEMIT,
+  FUNC_TEMPO,
+  TEMPO_GET_SENTINEL,
+  TEMPO_SET_MAX_BPM,
+  GEN3_REEMIT_MIN_PAYLOAD_BYTES,
+  GEN3_REEMIT_MAX_PAYLOAD_BYTES,
+  GEN3_REEMIT_MIN_FRAME_BYTES,
+  GEN3_REEMIT_MAX_FRAME_BYTES,
+  GEN3_TEMPO_SET_REFUSED_MODELS,
+  GEN3_TEMPO_SET_ALLOWED_MODELS,
+  GEN3_FUNC_WRITE_CONTRACTS,
+  gen3FuncWriteContract,
+  buildSysexReemitRequest,
+  previewSysexReemitFrame,
+  parseSysexReemitAck,
+  buildSetTempoRequest,
+  parseTempoReply,
+  parseTempoAck,
+  parseTempoAcknowledgement,
+} from './funcWrites.js';
+export type {
+  Gen3FuncWriteContract,
+  Gen3TempoReply,
+  Gen3TempoMatch,
+  Gen3TempoAcknowledgement,
+} from './funcWrites.js';
 
 export {
   STATUS_RECORD_SUB_OP,

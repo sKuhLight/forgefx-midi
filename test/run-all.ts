@@ -202,6 +202,14 @@ import {
   runUserCabDumpTests,
   USER_CAB_DUMP_CASE_COUNT,
 } from './gen3/user-cab-dump.test.js';
+import {
+  runGen3TypedWritesTests,
+  GEN3_TYPED_WRITES_CASE_COUNT,
+} from './gen3/common/typed-writes.test.js';
+import {
+  runGen3FuncWritesTests,
+  GEN3_FUNC_WRITES_CASE_COUNT,
+} from './gen3/common/func-writes.test.js';
 
 const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   {
@@ -376,6 +384,8 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `axe-fx-iii/status dump (${GEN3_STATUS_DUMP_CASE_COUNT} cases: 0x13 model-byte parse)`, run: runGen3StatusDumpTests },
   { name: `gen3/writer rename (${GEN3_WRITER_RENAME_CASE_COUNT} cases: sub 0x28 opcode)`, run: runGen3WriterRenameTests },
   { name: `gen3/userCabDump (${USER_CAB_DUMP_CASE_COUNT} cases: 0x19 trigger + 0x7A/0x7B/0x7C parse/build, fixture lossless round-trip)`, run: runUserCabDumpTests },
+  { name: `gen3/common typed writes (${GEN3_TYPED_WRITES_CASE_COUNT} cases: 0x00/0x0A-0x0F/0x12/0x52/0x70/0x81 builders + func-1/0x64 ack parsers)`, run: runGen3TypedWritesTests },
+  { name: `gen3/common func writes (${GEN3_FUNC_WRITES_CASE_COUNT} cases: 0x04 re-emit + 0x14 tempo SET, FM3 refusal, LSB-first BPM)`, run: runGen3FuncWritesTests },
 ];
 
 let failures = 0;

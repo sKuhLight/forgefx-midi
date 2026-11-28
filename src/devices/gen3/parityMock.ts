@@ -111,6 +111,13 @@ function buildGridLayoutResponse(modelByte: number, placedEffectIds: readonly nu
  * Build the 0x74/0x75/0x76 burst the device emits in answer to an fn=0x1F poll
  * for `effectId`. One 0x75 body section carries `MOCK_ITEM_COUNT` mid-scale
  * values, one `packValue16` triple each, in positional paramId order.
+ *
+ * HEAD SHAPE (D-09, reconciled): the 0x74 broadcast head is 12 bytes —
+ * `F0 00 01 74 <model> 74 <blockId:2x7> <itemCount:2x7> <cs> F7`. There is NO
+ * flag byte; the captured FM9 frame is
+ * `F0 00 01 74 12 74 42 00 24 02 07 F7` (byte 10 is the XOR-7 checksum).
+ * This mock previously emitted a 13-byte head with a spurious flag byte while
+ * `simResponders.buildBroadcastBurst` emitted the correct form.
  */
 function buildBroadcastBurst(
   modelByte: number,
@@ -120,7 +127,6 @@ function buildBroadcastBurst(
   const head = envelope(modelByte, FN_BROADCAST_HEAD, [
     encode14Lo(effectId), encode14Hi(effectId),
     encode14Lo(MOCK_ITEM_COUNT), encode14Hi(MOCK_ITEM_COUNT),
-    0x00, // flag
   ]);
 
   const bodyValues: number[] = [];

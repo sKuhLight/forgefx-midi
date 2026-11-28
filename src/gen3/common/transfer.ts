@@ -40,8 +40,9 @@
  * - The user-cab device restore keeps the package-7 `USER_CAB_DEVICE_RESTORE_GATE`
  *   (`0x7C` commits; `0xA0` bodies are ciphertext; `cursor != total` is a
  *   silent non-commit). Dry-run only.
- * - The block-page family has the D-09 head ambiguity and no fixture; the
- *   upload families have unresolved begin/commit fields. Dry-run only.
+ * - The block-page family's broadcast head shape is reconciled (12 bytes, D-09),
+ *   but its restore BEGIN (`page`/`count`) has unpinned field semantics and no
+ *   fixture; the upload families have unresolved begin/commit fields. Dry-run only.
  * - Firmware is never built: `GEN3_TRANSFER_FIRMWARE_GATE` is a denylist marker.
  *
  * SESSION DISCIPLINE (what the runner enforces)
@@ -240,7 +241,7 @@ export const GEN3_TRANSFER_FAMILIES: readonly Gen3TransferFamily[] = Object.free
     destructiveCommit: true,
     deviceExecution: 'requires-operator-authorization',
     unknowns: Object.freeze([
-      'D-09: the 0x74 head has a 13-byte flag-byte form and a 12-byte simulator form',
+      'D-09 broadcast head shape is reconciled (12-byte capture form, no flag byte); the restore begin below is a different 0x74 use',
       'the restore 0x74 `page` field is not pinned to the dump head fields',
       'no .syx block-dump fixture exists',
     ]),
@@ -747,7 +748,7 @@ function planGate(family: Gen3TransferFamily, modelId: number): PlanGate {
         deviceExecution: 'requires-operator-authorization',
         deviceQualified: false,
         gatedReasons: [
-          'D-09: the 0x74 restore head is not reconciled with the dump head (13-byte flag form vs 12-byte simulator form).',
+          'The 0x74 restore BEGIN (`page`/`count`) is a different operation from the device→host 0x74 broadcast head; the broadcast head shape is now reconciled at 12 bytes (D-09).',
           'The restore `page` field is not pinned; writing values against a mismatched firmware model can corrupt the page.',
           'No block-dump fixture or write receipt exists.',
         ],

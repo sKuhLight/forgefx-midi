@@ -133,13 +133,16 @@ async function collectBlockBulkRead(
     );
   }
   const bulk = codec.assembleGen3BlockBulkRead(frames);
-  if (bulk.values.length < bulk.itemCount) {
+  if (!bulk.complete) {
+    const detail = bulk.values.length < bulk.itemCount
+      ? `only ${bulk.values.length} arrived (a 0x75 body frame was lost)`
+      : `${bulk.values.length} arrived (extra/duplicated 0x75 pages)`;
     throw new DispatchError(
       'no_ack',
       deviceLabel,
-      `get_param: truncated state-broadcast burst from ${deviceLabel} for effect ID ${effectId}: ` +
-        `the 0x74 head advertised ${bulk.itemCount} params but only ${bulk.values.length} arrived ` +
-        `(a 0x75 body frame was lost). Refusing to report a partial dump as a complete read; retry.`,
+      `get_param: incomplete state-broadcast burst from ${deviceLabel} for effect ID ${effectId}: ` +
+        `the 0x74 head advertised ${bulk.itemCount} params but ${detail}. ` +
+        `Refusing to report a partial/over-long dump as a complete read; retry.`,
     );
   }
   return bulk;

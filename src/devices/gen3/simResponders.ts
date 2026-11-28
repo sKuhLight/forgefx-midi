@@ -21,8 +21,9 @@
  *  - The fn=0x1F block bulk-read answer is a 0x74 head + N×0x75 body + 0x76
  *    end burst. The head is 12 bytes: `F0 00 01 74 <model> 74 [blockId:14b]
  *    [itemCount:14b] [cks] F7` — there is NO flag byte (the byte preceding
- *    F7 IS the checksum; this corrects `parityMock.ts`'s 13-byte head, whose
- *    extra flag byte the real editor would not expect). The body pages every
+ *    F7 IS the checksum). D-09 is reconciled: `parityMock.ts` now emits this
+ *    same 12-byte form, so both simulators agree with the captured FM9 frame
+ *    `F0 00 01 74 12 74 42 00 24 02 07 F7`. The body pages every
  *    256 values; itemCount = 4 × (block param count) because the body is
  *    channel-blocked (4 contiguous copies, channels A–D).
  *

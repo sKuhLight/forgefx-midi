@@ -667,10 +667,15 @@ export function parseStateBroadcast(bytes: readonly number[]): {
 // observed to emit). The device emits this burst both on a front-panel edit and as the
 // response to an fn=0x1F bulk-read poll. The burst is four frames:
 //
-//   0x74 head  F0 00 01 74 [model] 74 [blockId:14b] [itemCount:14b] [flag] [cs] F7
+//   0x74 head  F0 00 01 74 [model] 74 [blockId:14b] [itemCount:14b] [cs] F7   (12 B)
 //   0x75 body  F0 00 01 74 [model] 75 [sectionId] [flag] [N × packValue16] [cs] F7
 //   0x75 tail  (a continuation section; sectionId differs)
 //   0x76 end   F0 00 01 74 [model] 76 [cs] F7
+//
+// The 0x74 head is 12 bytes with NO flag byte (D-09 reconciled). The captured
+// FM9 frame is `F0 00 01 74 12 74 42 00 24 02 07 F7`: blockId 66, itemCount
+// 292, byte 10 = the XOR-7 checksum. An earlier comment and `parityMock.ts`
+// documented/emitted a 13-byte flag-byte form; that frame is not the capture.
 //
 // The body carries one 3-septet packValue16 per parameter in device-true
 // paramId order (body index i == that block family's paramId i — validated
@@ -870,6 +875,13 @@ export interface Gen3BlockBulkRead {
   itemCount: number;
   /** Positional wire values; index i == device-true paramId i (paged 0x75 bodies concatenated in arrival order). */
   values: number[];
+  /**
+   * `values.length === itemCount` (D-09). The head's advertised count is
+   * cross-checked here so a caller cannot treat a truncated or over-long
+   * burst as a complete dump. Both directions are false: a lost 0x75 body
+   * (short) and duplicated/extra pages (long) are refusals.
+   */
+  complete: boolean;
 }
 
 /**
@@ -899,7 +911,12 @@ export function assembleGen3BlockBulkRead(
   if (head === undefined) {
     throw new Error('assembleGen3BlockBulkRead: no 0x74 head frame in the burst');
   }
-  return { blockId: head.blockId, itemCount: head.itemCount, values };
+  return {
+    blockId: head.blockId,
+    itemCount: head.itemCount,
+    values,
+    complete: values.length === head.itemCount,
+  };
 }
 
 // ── SET_GRID_CELL / block INSERT (fn=0x01 sub=0x32) ────────────────

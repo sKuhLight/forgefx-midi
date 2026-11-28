@@ -34,6 +34,13 @@
  *     reply     23 B: value = selector index 0..0x2F — the word sub 0x30 writes
  *               and the front panel uses
  *
+ *   func:0x01/sub:0x7C  scene name at an arbitrary index
+ *     request   23 B: the SCENE INDEX rides the 2-septet `paramId` field (not
+ *               the value field); eid 0, value 0, len 0. Index 0..7; >= 8 -> 5
+ *     reply     60 B: value = 0, payload = 32-byte name at 0xC1820038 + idx*0x20
+ *               (the single-item accessor of the same array 0x2B writes and
+ *               0x2D / 0x2E return — C-16)
+ *
  * The 14-bit sub-op field is encoded by the container, so none of these can
  * emit a non-7-bit byte. Device discipline: every builder requires an explicit
  * registered gen-3 model byte and has NO default (never guess a device).
@@ -42,8 +49,9 @@
  *   - `sub 0x2F` (grid cell block-ids): its payload is byte-identical to the
  *     `0x2E` record's `+0x130` cell array, already decoded by
  *     `parseStatusRecord` / `parseStatusRecordCells` (C-16) — no redundant op.
- *   - `sub 0x9F`: the unqualified preset-header read stays gated (C-01); the
- *     legitimate FM3 cab/IR bank walk lives in `cache/gen3WalkModel.ts`.
+ *   - `sub 0x9F`: the preset-header read now lives in `./presetHeader.ts`
+ *     (U2 round 2 resolved the C-01 gate); the FM3 cab/IR bank walk keeps its
+ *     own emission in `cache/gen3WalkModel.ts`.
  *
  * Pure code, browser-safe, transport-independent: builds and parses bytes only.
  */
@@ -62,6 +70,8 @@ export const SUB_CURRENT_SCENE_READ = 0x2c;
 export const SUB_SCENE_NAMES_READ = 0x2d;
 /** func-1 sub-op: GET selector / UI cursor index. */
 export const SUB_SELECTOR_INDEX_READ = 0x31;
+/** func-1 sub-op: scene name at an arbitrary index. */
+export const SUB_SCENE_NAME_READ = 0x7c;
 
 /** Preset slots serviced by `0x2A` on the FM3 (0..0x1FF). The III has 1024 (X-01). */
 export const GEN3_PRESET_SLOT_COUNT = 0x200;
@@ -69,6 +79,8 @@ export const GEN3_PRESET_SLOT_COUNT = 0x200;
 export const GEN3_SELECTOR_INDEX_MAX = 0x2f;
 /** Scene names in the `0x2C` / `0x2D` / `0x2E` name array. */
 export const GEN3_SCENE_NAME_COUNT = 8;
+/** Largest scene index the `0x7C` contract services (0..7). */
+export const GEN3_SCENE_INDEX_MAX = GEN3_SCENE_NAME_COUNT - 1;
 /** The literal `0x2A` returns for an empty preset slot. */
 export const GEN3_EMPTY_SLOT_NAME = '<EMPTY>';
 
@@ -83,7 +95,7 @@ export interface Gen3LocalReadContract {
   readonly payloadBytes: number;
 }
 
-/** The five ops this module implements, with the catalogue's reply geometry. */
+/** The six ops this module implements, with the catalogue's reply geometry. */
 export const GEN3_LOCAL_READ_CONTRACTS: readonly Gen3LocalReadContract[] = Object.freeze([
   Object.freeze({
     subOp: SUB_CURRENT_PRESET_READ,
@@ -119,6 +131,13 @@ export const GEN3_LOCAL_READ_CONTRACTS: readonly Gen3LocalReadContract[] = Objec
     title: 'GET selector / UI cursor index',
     replyBytes: 23,
     payloadBytes: 0,
+  }),
+  Object.freeze({
+    subOp: SUB_SCENE_NAME_READ,
+    id: 'func:0x01/sub:0x7C',
+    title: 'Scene name at an arbitrary index (0..7)',
+    replyBytes: 60,
+    payloadBytes: GEN3_NAME_FIELD_BYTES,
   }),
 ]);
 
@@ -362,4 +381,68 @@ export function parseSelectorIndex(frame: ArrayLike<number>, model?: number): Ge
     );
   }
   return { model: reply.model, selectorIndex: reply.valueU32, valueU32: reply.valueU32 };
+}
+
+// ── 0x7C — scene name at an arbitrary index ────────────────────────────
+
+/** Decoded `0x7C` reply: one scene name and the echoed index. */
+export interface Gen3SceneName {
+  readonly model: number;
+  /** Scene index 0..7, as echoed in the reply's `paramId` field. */
+  readonly echoedIndex: number;
+  /** NUL/space-trimmed 32-byte scene name. */
+  readonly name: string;
+  /** The reply's value word (the catalogue records 0). */
+  readonly valueU32: number;
+}
+
+/**
+ * Build the scene-name read for one index (`0x7C`). The scene index rides the
+ * 2-septet `paramId` field — NOT the value field. Index 0..7; anything else is
+ * refused here rather than sent and answered with status 5.
+ */
+export function buildSceneNameRead(sceneIndex: number, model: number): number[] {
+  assertGen3Model(model, 'buildSceneNameRead');
+  if (!Number.isInteger(sceneIndex) || sceneIndex < 0 || sceneIndex > GEN3_SCENE_INDEX_MAX) {
+    throw new Error(
+      `buildSceneNameRead: scene index ${sceneIndex} is outside the serviced range 0..${GEN3_SCENE_INDEX_MAX}`,
+    );
+  }
+  return buildFunc1Request({ model, subOp: SUB_SCENE_NAME_READ, paramId: sceneIndex });
+}
+
+/**
+ * Decode a `0x7C` reply. The reply echoes the requested index in its `paramId`
+ * field; pass `expectedIndex` to require that echo to agree with the request.
+ * The payload is the same 32-byte slice as the `0x2D` / `0x2E` array at
+ * `index * 0x20`, so `parseStatusRecord(...).sceneNames[index]` must agree.
+ */
+export function parseSceneName(
+  frame: ArrayLike<number>,
+  model?: number,
+  expectedIndex?: number,
+): Gen3SceneName {
+  if (expectedIndex !== undefined) {
+    if (!Number.isInteger(expectedIndex) || expectedIndex < 0 || expectedIndex > GEN3_SCENE_INDEX_MAX) {
+      throw new Error(
+        `parseSceneName: expected scene index ${expectedIndex} is outside 0..${GEN3_SCENE_INDEX_MAX}`,
+      );
+    }
+  }
+  const reply = decodeReply(
+    frame,
+    SUB_SCENE_NAME_READ,
+    GEN3_NAME_FIELD_BYTES,
+    model,
+    'parseSceneName',
+  );
+  if (expectedIndex !== undefined && reply.paramId !== expectedIndex) {
+    throw new Error(`parseSceneName: echoed scene index ${reply.paramId} != requested index ${expectedIndex}`);
+  }
+  return {
+    model: reply.model,
+    echoedIndex: reply.paramId,
+    name: decodeGen3NameField(reply.payloadBytes, 0, GEN3_NAME_FIELD_BYTES),
+    valueU32: reply.valueU32,
+  };
 }

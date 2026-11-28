@@ -28,6 +28,7 @@
 import { decodeSeptetStream } from './liveWalk.js';
 import type { LiveTransport } from './liveWalk.js';
 import { buildBlockDescriptorQuery, buildCabBankQuery, buildPresetNameQuery, GEN3_BLOCK_DESCRIPTOR_SUB, GEN3_PRESET_NAME_SUB, gen3WalkProfile } from './gen3WalkModel.js';
+import type { Gen3CabBankReadMeaning } from './gen3WalkModel.js';
 
 /** Extra attempts for a read that got no reply at all (default 1, the descriptor retry of the definition path). */
 const DEFAULT_READ_RETRIES = 1;
@@ -149,19 +150,31 @@ export interface Gen3CabBankRecordReply {
   bytes: Uint8Array;
   /** The profile's cab-array stride (`cabRecordSize`); NOT a claim about `bytes.length`. */
   expectedRecordSize: number;
+  /**
+   * What this emission actually returns on the model. `'preset-header-on-fm3'` means the bytes are
+   * NOT a cab record (U2 round 2: FM3 `0x9F` is the preset-header handler).
+   */
+  meaning: Gen3CabBankReadMeaning;
 }
 
 /**
  * Decode a cab/IR bank record reply into its RAW payload bytes. The record layout is undecoded
  * on every model, so nothing here is interpreted. The `sub` expected is the model's own
  * `cabBankSub`; an unknown model or a foreign `sub` returns `null`.
+ *
+ * On the FM3 the decoded bytes are a preset header, not a cab record — `meaning` says so.
  */
 export function decodeCabBankRecordReply(frame: Uint8Array, model: number): Gen3CabBankRecordReply | null {
   const profile = gen3WalkProfile(model);
   if (!profile) return null;
   const body = decodeGen3Reply(frame, profile.cabBankSub);
   if (!body) return null;
-  return { echoIndex: body.c, bytes: body.raw, expectedRecordSize: profile.cabRecordSize };
+  return {
+    echoIndex: body.c,
+    bytes: body.raw,
+    expectedRecordSize: profile.cabRecordSize,
+    meaning: profile.cabBankReadMeaning,
+  };
 }
 
 /** Pacing / abort options shared by the gen-3 read helpers. */
@@ -300,6 +313,11 @@ export interface Gen3CabBankRead extends Gen3ReadStats {
   records: Gen3CabBankRecordRead[];
   /** The profile's array stride, for a caller that wants to compare payload lengths. */
   expectedRecordSize: number;
+  /**
+   * What the answers actually are on this model. `'preset-header-on-fm3'` means the bytes are
+   * preset headers, NOT cab records (U2 round 2).
+   */
+  cabBankReadMeaning: Gen3CabBankReadMeaning;
 }
 
 /**
@@ -328,5 +346,5 @@ export async function readCabBankRecords(
     }
     records.push({ index, bytes: reply.bytes });
   }
-  return { records, expectedRecordSize: profile.cabRecordSize, ...stats };
+  return { records, expectedRecordSize: profile.cabRecordSize, cabBankReadMeaning: profile.cabBankReadMeaning, ...stats };
 }

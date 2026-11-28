@@ -28,6 +28,7 @@ import {
   connectorMeterBar,
   connectorMeterDb,
   gen3TelemetryOp,
+  isGen3SubOpGated,
   gen3TelemetryProfile,
   isBlockInstanceFlagResponse,
   isConnectorMeterResponse,
@@ -253,8 +254,11 @@ export function runGen3TelemetryReadsTests(): void {
     if (gated.reason.length === 0) fail(`${gated.id} has no gate reason`);
   }
   const gatedIds = GEN3_GATED_SUBOPS.map((g) => g.id);
-  if (!gatedIds.includes('func:0x01/sub:0x9F')) fail('0x9F (C-01 OPEN) is not on the gated list');
+  // U2 round 2 resolved C-01: 0x9F is the preset header (one handler, 0x130 payload) and now
+  // has its own codec in `gen3/common/presetHeader.ts`, so it must NOT be gated any more.
+  if (gatedIds.includes('func:0x01/sub:0x9F')) fail('0x9F is still on the gated list after U2 resolved C-01');
   if (!gatedIds.includes('func:0x01/sub:0xA0')) fail('0xA0 (U-14) is not on the gated list');
+  if (isGen3SubOpGated(0x9f)) fail('0x9F is still reported gated');
   if (gen3TelemetryOp(0x9f) !== undefined || gen3TelemetryOp(0xa0) !== undefined) {
     fail('a gated sub-op leaked into GEN3_TELEMETRY_OPS');
   }

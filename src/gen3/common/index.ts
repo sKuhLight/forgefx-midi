@@ -7,7 +7,9 @@
 // - `statusRecord` the ONE `0x2E` status/grid codec (poll + length-driven
 //                payload: CPU @ +0x0C, names, cells @ +0x130).
 // - `localReads`  the ARM-local read-only name/index codecs (0x29 / 0x2A /
-//                0x2C / 0x2D / 0x31) and their reply geometry.
+//                0x2C / 0x2D / 0x31 / 0x7C) and their reply geometry.
+// - `presetHeader` the 0x9F preset-header read (U2 round 2 resolved C-01).
+// - `transferSession` the 0x69-0x6D bulk-transfer session peeks (read-only).
 // - `blockReads`  the 0x01 block descriptor, the 0x39 f32 scalar and the
 //                typed-block accessor family (0x02-0x07 / 0x13 / 0x17 / 0x18 /
 //                0x80 / 0x83) with U2's request-dependent routing rule.
@@ -193,9 +195,11 @@ export {
   SUB_CURRENT_SCENE_READ,
   SUB_SCENE_NAMES_READ,
   SUB_SELECTOR_INDEX_READ,
+  SUB_SCENE_NAME_READ,
   GEN3_PRESET_SLOT_COUNT,
   GEN3_SELECTOR_INDEX_MAX,
   GEN3_SCENE_NAME_COUNT,
+  GEN3_SCENE_INDEX_MAX,
   GEN3_EMPTY_SLOT_NAME,
   GEN3_LOCAL_READ_CONTRACTS,
   gen3LocalReadContract,
@@ -209,6 +213,8 @@ export {
   parseSceneNames,
   buildSelectorIndexRead,
   parseSelectorIndex,
+  buildSceneNameRead,
+  parseSceneName,
 } from './localReads.js';
 export type {
   Gen3LocalReadContract,
@@ -217,7 +223,68 @@ export type {
   Gen3CurrentScene,
   Gen3SceneNames,
   Gen3SelectorIndex,
+  Gen3SceneName,
 } from './localReads.js';
+
+export {
+  SUB_PRESET_HEADER_READ,
+  GEN3_PRESET_HEADER_SLOT_COUNT,
+  GEN3_PRESET_HEADER_PAYLOAD_BYTES,
+  GEN3_PRESET_HEADER_REPLY_BYTES,
+  GEN3_PRESET_HEADER_U2_QUOTED_REPLY_BYTES,
+  GEN3_PRESET_HEADER_SLOT_OFFSET,
+  GEN3_PRESET_HEADER_RESERVED0_OFFSET,
+  GEN3_PRESET_HEADER_DECODED_WORD_OFFSET,
+  GEN3_PRESET_HEADER_RESERVED1_OFFSET,
+  GEN3_PRESET_HEADER_NAME_OFFSET,
+  GEN3_PRESET_HEADER_NAME_BYTES,
+  GEN3_PRESET_HEADER_DECODED_OFFSET,
+  GEN3_PRESET_HEADER_DECODED_BYTES,
+  GEN3_PRESET_HEADER_ERRORS,
+  GEN3_PRESET_HEADER_WIRE_SEPTETS,
+  GEN3_PRESET_HEADER_CONTRACT,
+  gen3PresetHeaderErrorName,
+  describePresetHeaderStatus,
+  buildPresetHeaderRead,
+  parsePresetHeader,
+} from './presetHeader.js';
+export type { Gen3PresetHeaderContract, Gen3PresetHeader } from './presetHeader.js';
+
+export {
+  SUB_TRANSFER_SESSION_STATE_READ,
+  SUB_TRANSFER_SESSION_MODE_READ,
+  SUB_TRANSFER_SESSION_TOTAL_READ,
+  SUB_TRANSFER_SESSION_CURSOR_READ,
+  SUB_TRANSFER_SESSION_AUX_READ,
+  GEN3_TRANSFER_SESSION_STATES,
+  GEN3_TRANSFER_SESSION_STATUS_CODES,
+  GEN3_TRANSFER_SESSION_STATUS_NOTE,
+  GEN3_TRANSFER_SESSION_CONTRACTS,
+  GEN3_TRANSFER_SESSION_READ_ONLY,
+  gen3TransferSessionContract,
+  buildTransferSessionPeek,
+  buildTransferSessionStateRead,
+  buildTransferSessionModeRead,
+  buildTransferSessionTotalRead,
+  buildTransferSessionCursorRead,
+  buildTransferSessionAuxRead,
+  parseTransferSessionState,
+  parseTransferSessionMode,
+  parseTransferSessionTotal,
+  parseTransferSessionCursor,
+  parseTransferSessionAux,
+} from './transferSession.js';
+export type {
+  Gen3TransferSessionValueKind,
+  Gen3TransferSessionContract,
+  Gen3TransferSessionPeek,
+  Gen3TransferSessionState,
+  Gen3TransferSessionMode,
+  Gen3TransferSessionTotal,
+  Gen3TransferSessionCursor,
+  Gen3TransferSessionAux,
+} from './transferSession.js';
+
 
 export {
   STATUS_RECORD_SUB_OP,

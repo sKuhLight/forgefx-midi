@@ -429,11 +429,12 @@ cases.push(() => {
   assert(gen3BlockReadContract(SUB_BLOCK_SCALAR_READ)?.routing === 'forwarded-dsp-mailbox', '0x39 routing');
   // 0x05 has no local path at all and is deliberately absent.
   assert(gen3BlockReadContract(0x05) === undefined, '0x05 must not get a local builder');
-  // Every previously-gated typed-block accessor is now ungated; 0x9F still is.
+  // Every previously-gated typed-block accessor is now ungated — and so is 0x9F after U2
+  // resolved C-01 (the preset-header codec lives in `gen3/common/presetHeader.ts`).
   for (const sub of [0x02, 0x03, 0x04, 0x06, 0x07, 0x18, 0x83, 0x80, 0x13, 0x17]) {
     assert(!isGen3SubOpGated(sub), `0x${sub.toString(16)} is still gated after the U2 decode`);
   }
-  assert(isGen3SubOpGated(0x9f), '0x9F lost its unqualified gate');
+  assert(!isGen3SubOpGated(0x9f), '0x9F is still gated after U2 proved the single handler');
   // Descriptor offsets are the captured layout.
   assert(GEN3_BLOCK_DESCRIPTOR_REPLY_BYTES === 87 && GEN3_BLOCK_DESCRIPTOR_PAYLOAD_BYTES === 56, 'descriptor geometry');
 });

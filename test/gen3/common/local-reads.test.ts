@@ -17,8 +17,8 @@
  *
  * `0x2F` is deliberately NOT implemented: its payload is byte-identical to the
  * `0x2E` record's `+0x130` cell array, already decoded by
- * `parseStatusRecordCells` (C-16). `0x9F` stays gated in the unqualified
- * namespace (C-01) — see `subop-namespace-gating.test.ts`.
+ * `parseStatusRecordCells` (C-16). `0x9F` now has its own codec in
+ * `presetHeader.ts` (U2 resolved C-01) — see `preset-header.test.ts`.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -32,21 +32,25 @@ import {
   GEN3_EMPTY_SLOT_NAME,
   GEN3_LOCAL_READ_CONTRACTS,
   GEN3_PRESET_SLOT_COUNT,
+  GEN3_SCENE_INDEX_MAX,
   GEN3_SCENE_NAME_COUNT,
   GEN3_SELECTOR_INDEX_MAX,
   SUB_CURRENT_PRESET_READ,
   SUB_CURRENT_SCENE_READ,
+  SUB_SCENE_NAME_READ,
   SUB_SCENE_NAMES_READ,
   SUB_SELECTOR_INDEX_READ,
   SUB_STORED_SLOT_NAME_READ,
   buildCurrentPresetRead,
   buildCurrentSceneRead,
+  buildSceneNameRead,
   buildSceneNamesRead,
   buildSelectorIndexRead,
   buildStoredSlotNameRead,
   gen3LocalReadContract,
   parseCurrentPreset,
   parseCurrentScene,
+  parseSceneName,
   parseSceneNames,
   parseSelectorIndex,
   parseStoredSlotName,
@@ -83,13 +87,14 @@ function replyFrame(
   value: number,
   payload: Uint8Array | readonly number[],
   status = 0,
+  paramId = 0,
 ): number[] {
   const raw = Uint8Array.from(payload);
   const body = [
     0xf0, 0x00, 0x01, 0x74, model, 0x01,
     ...encode14(subOp),
     0x00, 0x00, // effect id echo
-    0x00, 0x00, // param id echo
+    ...encode14(paramId), // param id echo
     ...pack5Septet32(value),
     ...encode14(status),
     ...encode14(raw.length),
@@ -129,6 +134,7 @@ cases.push(() => {
     ['0x2C', buildCurrentSceneRead(FM3), 'f000017411012c000000000000000000000000000039f7'],
     ['0x2D', buildSceneNamesRead(FM3), 'f000017411012d000000000000000000000000000038f7'],
     ['0x31', buildSelectorIndexRead(FM3), 'f0000174110131000000000000000000000000000024f7'],
+    ['0x7C index 5', buildSceneNameRead(5, FM3), 'f000017411017c00000005000000000000000000006cf7'],
   ];
   for (const [label, frame, want] of golden) {
     assert(frame.length === 23, `${label} request is ${frame.length} bytes, not 23`);
@@ -273,6 +279,7 @@ cases.push(() => {
     [SUB_CURRENT_SCENE_READ, 'func:0x01/sub:0x2C', 60, 32],
     [SUB_SCENE_NAMES_READ, 'func:0x01/sub:0x2D', 316, 256],
     [SUB_SELECTOR_INDEX_READ, 'func:0x01/sub:0x31', 23, 0],
+    [SUB_SCENE_NAME_READ, 'func:0x01/sub:0x7C', 60, 32],
   ];
   assert(GEN3_LOCAL_READ_CONTRACTS.length === expected.length, `contract table has ${GEN3_LOCAL_READ_CONTRACTS.length} rows`);
   for (const [subOp, id, replyBytes, payloadBytes] of expected) {
@@ -286,8 +293,68 @@ cases.push(() => {
   }
   // 0x2F is not implemented on purpose: it is the 0x2E cell-array sub-range (C-16).
   assert(gen3LocalReadContract(0x2f) === undefined, '0x2F must not be re-implemented as a redundant op');
-  // and the unqualified 0x9F preset-header read stays gated.
-  assert(isGen3SubOpGated(0x9f), '0x9F lost its unqualified gate');
+  // 0x9F is no longer gated: U2 resolved C-01 and the preset-header codec owns it.
+  assert(!isGen3SubOpGated(0x9f), '0x9F is still gated after U2 proved the single handler');
+  assert(gen3LocalReadContract(0x9f) === undefined, '0x9F must live in presetHeader.ts, not this table');
+});
+
+// 10. 0x7C builds a 23-byte request with the SCENE INDEX in the paramId field
+//     (the value field stays 0), and refuses an out-of-array index.
+cases.push(() => {
+  for (let scene = 0; scene < GEN3_SCENE_NAME_COUNT; scene++) {
+    const frame = buildSceneNameRead(scene, FM3);
+    assert(frame.length === 23, `0x7C index ${scene} request is ${frame.length} bytes`);
+    assert(frame[6] === 0x7c && frame[7] === 0x00, `0x7C sub wire bytes are ${frame[6]},${frame[7]}`);
+    assert(frame[10] === scene && frame[11] === 0x00, `0x7C index ${scene} is not in the paramId field`);
+    assert(frame[12] === 0 && frame[13] === 0 && frame[14] === 0 && frame[15] === 0 && frame[16] === 0,
+      `0x7C index ${scene} put something in the value field`);
+    // index 0 must stay distinguishable from "unset": the paramId field is written explicitly.
+    assert(frame[8] === 0 && frame[9] === 0, `0x7C effectId is not 0`);
+  }
+  expectThrow('0x7C index 8', () => buildSceneNameRead(GEN3_SCENE_NAME_COUNT, FM3));
+  expectThrow('0x7C index -1', () => buildSceneNameRead(-1, FM3));
+  expectThrow('0x7C index 1.5', () => buildSceneNameRead(1.5, FM3));
+  for (const build of [
+    () => buildSceneNameRead(0, 0x15),
+    () => buildSceneNameRead(0, 0x00),
+    () => buildSceneNameRead(0, 0x7f),
+  ]) {
+    expectThrow('a non-gen-3 model byte', build);
+  }
+});
+
+// 11. 0x7C reads the same 8-name array as 0x2C/0x2D/0x2E, name-for-name, and
+//     correlates on the echoed paramId.
+cases.push(() => {
+  const { payload, record } = liveStatusFixture();
+  for (let scene = 0; scene < GEN3_SCENE_NAME_COUNT; scene++) {
+    const slice = payload.slice(0x30 + scene * 0x20, 0x30 + (scene + 1) * 0x20);
+    const frame = replyFrame(FM3, SUB_SCENE_NAME_READ, 0, slice, 0, scene);
+    assert(frame.length === 60, `0x7C reply is ${frame.length} bytes, not the contract's 60`);
+    const read = parseSceneName(frame, FM3, scene);
+    assert(read.echoedIndex === scene, `0x7C echoed index ${read.echoedIndex} != ${scene}`);
+    assert(read.name === record.sceneNames[scene], `0x7C scene ${scene} "${read.name}" != 0x2E "${record.sceneNames[scene]}"`);
+    assert(read.valueU32 === 0, `0x7C value ${read.valueU32} != 0`);
+    // A mismatched expected index is caught rather than trusted.
+    expectThrow(`0x7C expected index mismatch at ${scene}`, () =>
+      parseSceneName(frame, FM3, (scene + 1) % GEN3_SCENE_NAME_COUNT),
+    );
+  }
+  expectThrow('0x7C expected index 8', () =>
+    parseSceneName(replyFrame(FM3, SUB_SCENE_NAME_READ, 0, payload.slice(0x30, 0x50), 0, 0), FM3, 8),
+  );
+  // Strictness: wrong sub, declined status, wrong payload length, truncated frame.
+  expectThrow('0x7C parsed as 0x2C', () =>
+    parseSceneName(replyFrame(FM3, SUB_CURRENT_SCENE_READ, 0, payload.slice(0x30, 0x50), 0, 0)),
+  );
+  expectThrow('0x7C validity 5', () =>
+    parseSceneName(replyFrame(FM3, SUB_SCENE_NAME_READ, 0, payload.slice(0x30, 0x50), 5, 0)),
+  );
+  expectThrow('0x7C with an 8-byte payload', () =>
+    parseSceneName(replyFrame(FM3, SUB_SCENE_NAME_READ, 0, payload.slice(0x30, 0x38), 0, 0)),
+  );
+  const truncated = replyFrame(FM3, SUB_SCENE_NAME_READ, 0, payload.slice(0x30, 0x50), 0, 0).slice(0, -2);
+  expectThrow('a truncated 0x7C frame', () => parseSceneName(truncated));
 });
 
 export const GEN3_LOCAL_READS_CASE_COUNT = cases.length;

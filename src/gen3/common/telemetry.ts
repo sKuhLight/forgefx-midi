@@ -29,12 +29,17 @@
  *     read on FM9 or III), so a client that polls an FM9/III through these
  *     builders is knowingly outside the evidence and must check the gate.
  *
- * GATED — deliberately NOT exposed: the UNQUALIFIED func-1 `0x9F` "preset
- * header" read (C-01 OPEN: preset header vs cab/IR record, two competing
- * payload layouts), `0xA0` (U-14: an unexplained constant probe), the
- * whole forwarded-generic namespace, and the rejected `0x16` SET_CHANNEL stub
- * (C-03: use func 0x0B SET). See `GEN3_GATED_SUBOPS`; none of them has a
- * production builder here.
+ * GATED — deliberately NOT exposed: `0xA0` (U-14: an unexplained constant
+ * probe), the whole forwarded-generic namespace, and the rejected `0x16`
+ * SET_CHANNEL stub (C-03: use func 0x0B SET). See `GEN3_GATED_SUBOPS`; none of
+ * them has a production builder here.
+ *
+ * `0x9F` IS NO LONGER GATED. U2 round 2 proved the sub-op has exactly one
+ * handler on FM3 fw13.00-beta-3 — the preset-header read (`0x130` payload); the
+ * "0x220 cab record" alternative cannot be served by the build. The preset
+ * header therefore lives in `./presetHeader.ts`. The namespace machinery below
+ * is kept (a wire number alone is still not an operation identity), but no gate
+ * entry uses the preset-header namespace any more.
  *
  * The request-dependent typed-block accessors (`0x02`-`0x07`, `0x18`, `0x83`,
  * and `0x80`) were gated here until U2 round 2 decoded their ARM-local paths;
@@ -42,11 +47,10 @@
  * their forwarded fallback (an unoccupied block) remains unresolved.
  *
  * NAMESPACE SPLIT — the gate is keyed by (sub-op, namespace), not by the number
- * alone. `0x9F` carries two competing readings (C-01): the unqualified
- * preset-header read (proven handler, no capture — GATED) and the FM3-Edit
- * cab/IR bank record walk (`cache/gen3WalkModel.ts`, stride 0x220 — legitimate
- * and still emitted). The gate entry therefore names the preset-header
- * namespace and exempts `GEN3_NAMESPACE_CAB_BANK_WALK`; use
+ * alone. The FM3 cache walk still emits `0x9F` as its cab-bank sub
+ * (`cache/gen3WalkModel.ts`, stride 0x220); per U2 that emission is answered as
+ * a preset-header read on fw13.00-beta-3, so the walk profile now carries an
+ * explicit semantic status instead of a gate exemption. Use
  * {@link isGen3SubOpGated} before refusing a request.
  *
  * Pure code, browser-safe, transport-independent: no I/O, no scheduling.
@@ -248,14 +252,14 @@ export function isGen3TelemetryVerified(model: number, subOp: number): boolean {
 export type Gen3SubOpNamespace =
   /** Unqualified func-1 read/write: the catalogue's generic interpretation. */
   | 'func1-generic'
-  /** `0x9F` read as a preset header (slot -> 0x130-byte record; C-01). */
+  /** `0x9F` read as a preset header (slot -> 0x130-byte record; U2-resolved). */
   | 'func1-preset-header'
   /** `0x9F`/`0x68`/`0xA4` read as a cab/IR bank record by the cache walk. */
   | 'cab-bank-record-walk';
 
 /** The unqualified func-1 namespace (the default for every gate lookup). */
 export const GEN3_NAMESPACE_GENERIC: Gen3SubOpNamespace = 'func1-generic';
-/** The `0x9F` preset-header reading (C-01 OPEN, gated). */
+/** The `0x9F` preset-header reading (U2 resolved C-01; implemented, not gated). */
 export const GEN3_NAMESPACE_PRESET_HEADER: Gen3SubOpNamespace = 'func1-preset-header';
 /** The cab/IR bank record walk context (FM3 `0x9F`, III `0x68`, FM9 `0xA4`). */
 export const GEN3_NAMESPACE_CAB_BANK_WALK: Gen3SubOpNamespace = 'cab-bank-record-walk';
@@ -269,25 +273,14 @@ export interface Gen3GatedSubOp {
   readonly namespace: Gen3SubOpNamespace;
   /**
    * Contexts explicitly carved OUT of the gate because they denote a different,
-   * legitimate operation. `0x9F` is exempt in the cab-bank walk: that reading
-   * has a captured code path (stride 0x220) and is not the gated preset-header
-   * read.
+   * legitimate operation. Kept as a general mechanism: a future gate may exempt
+   * a context instead of banning a number outright.
    */
   readonly exemptContexts?: readonly Gen3SubOpNamespace[];
 }
 
 /** The gated list: known ops with no builder in this module, and why. */
 export const GEN3_GATED_SUBOPS: readonly Gen3GatedSubOp[] = Object.freeze([
-  Object.freeze({
-    subOp: 0x9f,
-    id: 'func:0x01/sub:0x9F',
-    reason:
-      'C-01 OPEN — the UNQUALIFIED preset-header read (slot -> 0x130-byte header incl. a 0x100-byte ' +
-      'decompressed tail whose field names are unknown) has two competing payload layouts and no ' +
-      'captured reply; the FM3 cab/IR bank walk is a different reading and stays exempt',
-    namespace: GEN3_NAMESPACE_PRESET_HEADER,
-    exemptContexts: Object.freeze([GEN3_NAMESPACE_CAB_BANK_WALK]),
-  }),
   Object.freeze({
     subOp: 0xa0,
     id: 'func:0x01/sub:0xA0',

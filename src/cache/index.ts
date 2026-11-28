@@ -242,6 +242,7 @@ export type {
 export {
   GEN3_WALK_PROFILES,
   gen3WalkProfile,
+  gen3CabBankReadMeaning,
   GEN3_LABEL_TYPECODE_CLASSES,
   gen3TypecodeClass,
   GEN3_BLOCK_DESCRIPTOR_SUB,
@@ -251,7 +252,7 @@ export {
   buildPresetNameQuery,
   buildCabBankQuery,
 } from './gen3WalkModel.js';
-export type { Gen3WalkProfile, Gen3EffectIdRow } from './gen3WalkModel.js';
+export type { Gen3WalkProfile, Gen3EffectIdRow, Gen3CabBankReadMeaning } from './gen3WalkModel.js';
 
 // Reply decoding for the block descriptor (device-supplied parameter counts), the preset-name
 // read and the raw cab/IR bank record read.

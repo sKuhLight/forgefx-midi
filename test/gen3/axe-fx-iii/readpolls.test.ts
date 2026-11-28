@@ -4,8 +4,9 @@
  * never another model's frame, never another 0x01 sub-action or a SET.
  *
  * Also covers the two point reads that are NOT in the poll predicate's set:
- * `buildBlockDescriptorRead` (sub `01 00`) and `buildParamInfoRead` (sub `1A 00`),
- * plus the source-branch aliases, against their catalogue reply lengths.
+ * `buildBlockDescriptorRead` (sub `01 00`, 87-byte / 56-byte reply per U2) and
+ * `buildParamInfoRead` (sub `1A 00`, 60-byte / 32-byte reply), plus the
+ * source-branch aliases, against their reply contracts.
  */
 import {
   buildGetRawParamValue,
@@ -28,6 +29,7 @@ import {
 } from '../../../src/gen3/axe-fx-iii/telemetry.js';
 import { buildGetTempo, buildGetScene, createModernFractalCodec } from '../../../src/gen3/axe-fx-iii/setParam.js';
 import { buildFunc1Request, func1SubOpOf, parseFunc1Reply } from '../../../src/gen3/common/container.js';
+import { parseBlockDescriptor } from '../../../src/gen3/common/blockReads.js';
 import { encodeSeptetStream } from '../../../src/shared/septetStream.js';
 import { fractalChecksum } from '../../../src/shared/checksum.js';
 
@@ -140,8 +142,9 @@ export function runGen3ReadPollsTests(): void {
     if (m !== M && toHex(f) === toHex(desc)) fail(`block descriptor frame @${hx(m)} equals the @${hx(M)} frame`);
   }
 
-  // 8 ── value + label READ (sub 1A 00) and BOTH catalogue reply lengths through the container:
-  //        sub 0x01 -> 115 bytes / 80-byte payload; sub 0x1A -> 60 bytes / 32-byte payload.
+  // 8 ── value + label READ (sub 1A 00) and the two reply contracts through the container:
+  //        sub 0x01 -> 87 bytes / 56-byte payload (U2; the 115/80 reading is superseded);
+  //        sub 0x1A -> 60 bytes / 32-byte payload.
   if (SUB_ACTION_PARAM_INFO !== 0x1a || SUB_ACTION_GET_RANGE !== 0x1a) fail('sub 0x1A constant moved');
   const label = buildParamInfoRead(58, 10, M);
   if (toHex(label) !== 'f000017411011a003a000a000000000000000000003ff7') fail(`param info ${toHex(label)}`);
@@ -152,14 +155,36 @@ export function runGen3ReadPollsTests(): void {
     fail('0x01 and 0x1A requests differ outside the sub-op field (and the checksum it feeds)');
   }
 
-  const descriptorPayload = Uint8Array.from({ length: 80 }, (_, i) => (i * 29 + 7) & 0xff);
+  // U2's captured descriptor: blockId, modelId, name[32], shortName[8], class, attrs[7].
+  const descriptorPayload = new Uint8Array(56);
+  const view = new DataView(descriptorPayload.buffer);
+  view.setUint32(0x00, 37, true); // blockId = eid
+  view.setUint32(0x04, 0x000a, true); // Input 1
+  const long = 'Input 1';
+  for (let i = 0; i < long.length; i++) descriptorPayload[0x08 + i] = long.charCodeAt(i);
+  const short = 'IN 1';
+  for (let i = 0; i < short.length; i++) descriptorPayload[0x28 + i] = short.charCodeAt(i);
+  descriptorPayload[0x30] = 0x29; // class ordinal
+  descriptorPayload[0x31] = 0x00;
+  descriptorPayload[0x32] = 0x00;
+  descriptorPayload[0x33] = 0x00;
+  descriptorPayload[0x34] = 0x00;
+  descriptorPayload[0x35] = 0x04;
+  descriptorPayload[0x36] = 0xff;
+  descriptorPayload[0x37] = 0x00;
+
   const descriptorReply = func1Reply(M, 0x01, 58, 10, descriptorPayload);
-  if (descriptorReply.length !== 115) fail(`descriptor reply ${descriptorReply.length} bytes != 115`);
-  const d = parseFunc1Reply(descriptorReply, { model: M, subOp: 0x01, effectId: 58, paramId: 10, payloadLength: 80 });
-  if (d.length !== 115 || d.payloadBytes.length !== 80 || toHex(Array.from(d.payloadBytes)) !== toHex(Array.from(descriptorPayload))) {
-    fail('descriptor reply does not parse as 80 payload bytes');
+  if (descriptorReply.length !== 87) fail(`descriptor reply ${descriptorReply.length} bytes != 87`);
+  const d = parseFunc1Reply(descriptorReply, { model: M, subOp: 0x01, effectId: 58, paramId: 10, payloadLength: 56 });
+  if (d.length !== 87 || d.payloadBytes.length !== 56 || toHex(Array.from(d.payloadBytes)) !== toHex(Array.from(descriptorPayload))) {
+    fail('descriptor reply does not parse as 56 payload bytes');
   }
   if (d.status !== 0) fail(`descriptor reply validity ${d.status} != 0`);
+  const decoded = parseBlockDescriptor(descriptorReply, M);
+  if (decoded.blockId !== 37 || decoded.modelId !== 0x000a) fail('descriptor block/model id');
+  if (decoded.name !== 'Input 1' || decoded.shortName !== 'IN 1') fail('descriptor names');
+  if (decoded.classOrdinal !== 0x29) fail('descriptor class ordinal');
+  if (toHex(decoded.attributes) !== '0000000004ff00') fail(`descriptor attrs ${toHex(decoded.attributes)}`);
 
   const labelPayload = Uint8Array.from(
     Array.from({ length: 32 }, (_, i) => (i < 13 ? 'DELAY TIME   '.charCodeAt(i) : 0x00)),
@@ -178,7 +203,7 @@ export function runGen3ReadPollsTests(): void {
   } catch {
     wrongLengthRejected = true;
   }
-  if (!wrongLengthRejected) fail('an 80-byte descriptor reply parsed as a 32-byte payload');
+  if (!wrongLengthRejected) fail('a 56-byte descriptor reply parsed as a 32-byte payload');
 
   // 9 ── out-of-range input throws; neither read is a poll frame (their replies must be correlated)
   for (const [name, build] of [

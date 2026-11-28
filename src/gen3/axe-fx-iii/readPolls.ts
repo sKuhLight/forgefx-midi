@@ -25,12 +25,15 @@
  * Both go through the shared func-1 container (`src/gen3/common/container.ts`),
  * so the sub-op field is the canonical 14-bit two-septet encoding (`01 00` /
  * `1A 00`) and the frame is byte-identical to the hand-built form the source
- * branch shipped.
+ * branch shipped. The `0x01` reply geometry is U2's 87-byte / 56-byte
+ * descriptor (`src/gen3/common/blockReads.ts`), not the superseded
+ * 115-byte / 80-byte reading.
  *
  * Every other frame — including any other 0x01 sub-action or a variant of the
  * above with different padding — is not a read/poll frame.
  */
 import { buildFunc1Request } from '../common/container.js';
+import { buildBlockDescriptorRead as buildCommonBlockDescriptorRead } from '../common/blockReads.js';
 import { buildTunerPoll, buildCpuPoll, buildOutputMeterPoll, GEN3_OUTPUT_METERS } from './telemetry.js';
 import { buildGetTempo, buildGetScene } from './setParam.js';
 
@@ -92,17 +95,19 @@ function buildParamRead(subOp: number, effectId: number, paramId: number, modelB
 /**
  * Block-descriptor READ: `F0 00 01 74 <model> 01 01 00 <eid:2×7 LE> <pid:2×7 LE> 00×9 cs F7`
  * (23 bytes). `effectId` selects the block (`paramId` is sent verbatim; the cache
- * walk's descriptor query sends 0).
+ * walk's descriptor query sends 0). Delegates to the canonical builder in
+ * `gen3/common/blockReads.ts` (same bytes; the model byte must be a registered
+ * gen-3 model).
  *
- * The reply is the catalogue's 115-byte frame — 80 descriptor payload bytes under the
- * func-1 length law `21 + ceil(80*8/7) + 2` — produced off-core via the DSP mailbox.
- * Parse it with the shared container: `parseFunc1Reply(frame, { payloadLength: 80 })`.
- * The descriptor's field layout is not decoded (catalogue: payload semantics
- * blocked/unresolved); `cache/gen3WalkReplies.decodeBlockDescriptor` extracts only the
- * parameter count from the 56- and 80-byte forms.
+ * The reply is **87 bytes / 56 payload bytes** — Worker U2 round 2 decoded it
+ * from 41,299 real FM3 replies: `blockId`, `modelId`, `name[32]`,
+ * `shortName[8]`, a class ordinal and seven attribute bytes. The older
+ * "115-byte / 80-byte payload" reading was a frame-length gate (`f.length >= 80`)
+ * mis-derived into a phantom payload size and is **superseded**. Decode with
+ * `parseBlockDescriptor` in `gen3/common/blockReads.ts`.
  */
 export function buildBlockDescriptorRead(effectId: number, paramId: number, modelByte: number): number[] {
-  return buildParamRead(SUB_ACTION_BLOCK_DESCRIPTOR, effectId, paramId, modelByte, 'buildBlockDescriptorRead');
+  return buildCommonBlockDescriptorRead(effectId, modelByte, paramId);
 }
 
 /**

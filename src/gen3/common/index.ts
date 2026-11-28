@@ -8,6 +8,11 @@
 //                payload: CPU @ +0x0C, names, cells @ +0x130).
 // - `localReads`  the ARM-local read-only name/index codecs (0x29 / 0x2A /
 //                0x2C / 0x2D / 0x31) and their reply geometry.
+// - `blockReads`  the 0x01 block descriptor, the 0x39 f32 scalar and the
+//                typed-block accessor family (0x02-0x07 / 0x13 / 0x17 / 0x18 /
+//                0x80 / 0x83) with U2's request-dependent routing rule.
+// - `ack`         the func 0x64 error/acknowledgement response parser and the
+//                FM3 fw13 result-code table.
 // - `nameField`  the ONE 32-byte name-field decoder shared by the above.
 //
 // Pure, browser-safe, transport-independent. Existing per-device codecs keep
@@ -98,6 +103,89 @@ export type {
 } from './telemetry.js';
 
 export { GEN3_NAME_FIELD_BYTES, decodeGen3NameField } from './nameField.js';
+
+export {
+  GEN3_BLOCK_EID_MIN,
+  GEN3_BLOCK_EID_MAX,
+  GEN3_BLOCK_EID_ALIAS_MIN,
+  GEN3_BLOCK_EID_ALIAS_MAX,
+  normalizeGen3BlockEid,
+  gen3BlockReadRoute,
+  SUB_BLOCK_DESCRIPTOR_READ,
+  SUB_SELECTOR_U16_READ,
+  SUB_SELECTED_BLOCK_TYPE_READ,
+  SUB_BLOCK_TYPE_READ,
+  SUB_BLOCK_NAME_READ,
+  SUB_BLOCK_FLAG_38_READ,
+  SUB_BLOCK_BYPASS_READ,
+  SUB_BLOCK_CHANNEL_READ,
+  SUB_BLOCK_FLAG_3A_READ,
+  SUB_BLOCK_SCALAR_READ,
+  SUB_BLOCK_FLAG_3E_READ,
+  SUB_BLOCK_CLASS_WORD_READ,
+  GEN3_BLOCK_DESCRIPTOR_PAYLOAD_BYTES,
+  GEN3_BLOCK_DESCRIPTOR_REPLY_BYTES,
+  GEN3_BLOCK_DESCRIPTOR_BLOCK_ID_OFFSET,
+  GEN3_BLOCK_DESCRIPTOR_MODEL_ID_OFFSET,
+  GEN3_BLOCK_DESCRIPTOR_NAME_OFFSET,
+  GEN3_BLOCK_DESCRIPTOR_NAME_BYTES,
+  GEN3_BLOCK_DESCRIPTOR_SHORT_NAME_OFFSET,
+  GEN3_BLOCK_DESCRIPTOR_SHORT_NAME_BYTES,
+  GEN3_BLOCK_DESCRIPTOR_CLASS_ORDINAL_OFFSET,
+  GEN3_BLOCK_DESCRIPTOR_ATTRS_OFFSET,
+  GEN3_BLOCK_DESCRIPTOR_ATTR_COUNT,
+  GEN3_BLOCK_READ_CONTRACTS,
+  gen3BlockReadContract,
+  buildBlockDescriptorRead,
+  buildSelectorU16Read,
+  buildSelectedBlockTypeRead,
+  buildBlockTypeRead,
+  buildBlockNameRead,
+  buildBlockFlag38Read,
+  buildBlockBypassRead,
+  buildBlockChannelRead,
+  buildBlockFlag3ARead,
+  buildBlockScalarRead,
+  buildBlockFlag3ERead,
+  buildBlockClassWordRead,
+  parseBlockDescriptor,
+  parseSelectorU16,
+  parseSelectedBlockType,
+  parseBlockType,
+  parseBlockName,
+  parseBlockFlag38,
+  parseBlockBypass,
+  parseBlockChannel,
+  parseBlockFlag3A,
+  parseBlockScalar,
+  parseBlockFlag3E,
+  parseBlockClassWord,
+} from './blockReads.js';
+export type {
+  Gen3BlockReadRoute,
+  Gen3BlockReadEvidence,
+  Gen3BlockReadRouting,
+  Gen3BlockReadValueKind,
+  Gen3BlockReadContract,
+  Gen3BlockDescriptor,
+  Gen3BlockByteRead,
+  Gen3BlockWordRead,
+  Gen3BlockScalarRead,
+  Gen3BlockNameRead,
+  Gen3SelectorU16Read,
+} from './blockReads.js';
+
+export {
+  FUNC_ERROR_ACK,
+  GEN3_ACK_MODEL,
+  GEN3_ACK_FRAME_BYTES,
+  GEN3_ACK_ECHOED_FUNC_INDEX,
+  GEN3_ACK_CODE_INDEX,
+  classifyGen3AckCode,
+  parseGen3Ack,
+  isGen3AckFrame,
+} from './ack.js';
+export type { Gen3AckOutcome, Gen3AckChannel, Gen3AckCodeInfo, Gen3Ack } from './ack.js';
 
 export {
   SUB_CURRENT_PRESET_READ,

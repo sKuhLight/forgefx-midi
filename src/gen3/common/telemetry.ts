@@ -32,10 +32,14 @@
  * GATED — deliberately NOT exposed: the UNQUALIFIED func-1 `0x9F` "preset
  * header" read (C-01 OPEN: preset header vs cab/IR record, two competing
  * payload layouts), `0xA0` (U-14: an unexplained constant probe), the
- * request-dependent typed-block accessors (`0x02`-`0x07`, `0x18`, `0x83`), the
  * whole forwarded-generic namespace, and the rejected `0x16` SET_CHANNEL stub
  * (C-03: use func 0x0B SET). See `GEN3_GATED_SUBOPS`; none of them has a
  * production builder here.
+ *
+ * The request-dependent typed-block accessors (`0x02`-`0x07`, `0x18`, `0x83`,
+ * and `0x80`) were gated here until U2 round 2 decoded their ARM-local paths;
+ * they now live in `./blockReads.ts` and are no longer on the gated list. Only
+ * their forwarded fallback (an unoccupied block) remains unresolved.
  *
  * NAMESPACE SPLIT — the gate is keyed by (sub-op, namespace), not by the number
  * alone. `0x9F` carries two competing readings (C-01): the unqualified
@@ -298,14 +302,11 @@ export const GEN3_GATED_SUBOPS: readonly Gen3GatedSubOp[] = Object.freeze([
       'channel change on any build, M-17); the supported channel write is func 0x0B SET (`buildSetChannel`)',
     namespace: GEN3_NAMESPACE_GENERIC,
   }),
-  ...([0x02, 0x03, 0x04, 0x06, 0x07, 0x18, 0x83] as const).map((subOp) =>
-    Object.freeze({
-      subOp,
-      id: `func:0x01/sub:0x${subOp.toString(16).toUpperCase()}`,
-      reason: 'request-dependent routed typed-block accessor — payload semantics blocked',
-      namespace: GEN3_NAMESPACE_GENERIC,
-    }),
-  ),
+  // The request-dependent typed-block accessors (0x02-0x07, 0x18, 0x83) are
+  // NOT gated any more: U2 round 2 decoded their ARM-local paths exactly, and
+  // `./blockReads.ts` now builds and parses them. Only the forwarded fallback
+  // (unoccupied block) stays unresolved; it is refused by the local reply
+  // geometry, not by a gate.
   Object.freeze({
     subOp: 0xff,
     id: 'func:0x01/sub:forwarded-generic',

@@ -8,6 +8,7 @@
  */
 import {
   decodeGen3Body,
+  getProfile,
   MODEL_FM3,
   MODEL_FM9,
 } from '../../src/devices/gen3/presetBody.js';
@@ -16,7 +17,7 @@ function assert(cond: boolean, msg: string): void {
   if (!cond) throw new Error(`grid-guard: ${msg}`);
 }
 
-export const GRID_GUARD_CASE_COUNT = 3;
+export const GRID_GUARD_CASE_COUNT = 4;
 
 export function runGridGuardTests(): void {
   // Below the FM3 4×12 table end (452) → no grid.
@@ -33,4 +34,14 @@ export function runGridGuardTests(): void {
     fm9Short.grid === undefined,
     'a 500-byte FM9 body is below the 6x14 grid table end (596); must NOT decode a truncated grid',
   );
+
+  // PACKAGE 12: no silent FM3 fallback for an uncalibrated model. The old
+  // `?? DEVICE_PROFILES[MODEL_FM3]` decoded an unknown body as an FM3 body.
+  let threw = false;
+  try {
+    getProfile(0x14); // VP4: no body calibration
+  } catch {
+    threw = true;
+  }
+  assert(threw, 'getProfile must refuse an uncalibrated model (no FM3 fallback)');
 }

@@ -64,6 +64,7 @@ export type Gen3Evidence =
   | 'physical-device-validated'
   | 'offline-validated'
   | 'statically-identified'
+  | 'documented'
   | 'hypothesis'
   | 'blocked';
 

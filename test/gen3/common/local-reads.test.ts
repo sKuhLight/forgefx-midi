@@ -48,6 +48,8 @@ import {
   buildSelectorIndexRead,
   buildStoredSlotNameRead,
   gen3LocalReadContract,
+  isGen3LocalReadVerified,
+  presetSlotProfileForModel,
   parseCurrentPreset,
   parseCurrentScene,
   parseSceneName,
@@ -152,11 +154,45 @@ cases.push(() => {
   }
 });
 
-// 2. 0x2A slot bounds and the model gate (no default device).
+// 2. 0x2A slot bounds are PROFILE-DRIVEN and the model gate has no default.
+//    PACKAGE 12: the old single 0x200 bound wrongly rejected III slots 512-1023.
 cases.push(() => {
-  expectThrow('0x2A slot 0x200', () => buildStoredSlotNameRead(GEN3_PRESET_SLOT_COUNT, FM3));
+  expectThrow('0x2A slot 0x200 on FM3', () => buildStoredSlotNameRead(GEN3_PRESET_SLOT_COUNT, FM3));
   expectThrow('0x2A slot -1', () => buildStoredSlotNameRead(-1, FM3));
   expectThrow('0x2A slot 1.5', () => buildStoredSlotNameRead(1.5, FM3));
+
+  // Axe-Fx III: 1,024 documented slots — 0x1FF and 0x3FF are BOTH accepted.
+  assert(buildStoredSlotNameRead(0x1ff, III).length === 23, 'III slot 0x1FF must be accepted');
+  assert(buildStoredSlotNameRead(0x3ff, III).length === 23, 'III slot 0x3FF must be accepted');
+  expectThrow('III slot 0x400', () => buildStoredSlotNameRead(0x400, III));
+  // FM9: documented 512 (not hardware-validated) — 0x1FF accepted, 0x200 refused.
+  assert(buildStoredSlotNameRead(0x1ff, FM9).length === 23, 'FM9 slot 0x1FF must be accepted');
+  expectThrow('FM9 slot 0x200', () => buildStoredSlotNameRead(0x200, FM9));
+
+  // The slot-count evidence is explicit; only the FM3 count is physical.
+  const fm3Slots = presetSlotProfileForModel(FM3);
+  const iiiSlots = presetSlotProfileForModel(III);
+  const fm9Slots = presetSlotProfileForModel(FM9);
+  assert(
+    fm3Slots.slots === 512 && fm3Slots.hardwareValidated &&
+      iiiSlots.slots === 1024 && !iiiSlots.hardwareValidated &&
+      fm9Slots.slots === 512 && !fm9Slots.hardwareValidated,
+    'slot profiles/evidence drifted',
+  );
+  expectThrow('slot profile for VP4', () => presetSlotProfileForModel(VP4));
+
+  // Local-read shape evidence: only 0x2C/0x31 are physically validated (FM3).
+  assert(isGen3LocalReadVerified(FM3, SUB_CURRENT_SCENE_READ), '0x2C is FM3-physical');
+  assert(isGen3LocalReadVerified(FM3, SUB_SELECTOR_INDEX_READ), '0x31 is FM3-physical');
+  assert(!isGen3LocalReadVerified(FM3, SUB_STORED_SLOT_NAME_READ), '0x2A is static-only');
+  for (const subOp of [SUB_CURRENT_PRESET_READ, SUB_STORED_SLOT_NAME_READ, SUB_SCENE_NAMES_READ, SUB_SCENE_NAME_READ]) {
+    const contract = gen3LocalReadContract(subOp);
+    assert(contract !== undefined && contract.validatedModels.length === 0, `0x${subOp.toString(16)} must claim no hardware model`);
+  }
+  for (const model of [III, FM9, VP4]) {
+    assert(!isGen3LocalReadVerified(model, SUB_CURRENT_SCENE_READ), 'non-FM3 local reads are unvalidated');
+  }
+
   for (const build of [
     () => buildCurrentPresetRead(0x15),
     () => buildStoredSlotNameRead(0, 0x00),

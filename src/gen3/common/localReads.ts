@@ -58,7 +58,7 @@
 import { buildFunc1Request, func1StatusName, parseFunc1Reply } from './container.js';
 import type { Func1Reply } from './container.js';
 import { GEN3_NAME_FIELD_BYTES, decodeGen3NameField } from './nameField.js';
-import { assertGen3Model } from './telemetry.js';
+import { assertGen3Model, MODEL_FM3, type Gen3Evidence } from './telemetry.js';
 
 /** func-1 sub-op: GET current preset index + name. */
 export const SUB_CURRENT_PRESET_READ = 0x29;
@@ -73,8 +73,60 @@ export const SUB_SELECTOR_INDEX_READ = 0x31;
 /** func-1 sub-op: scene name at an arbitrary index. */
 export const SUB_SCENE_NAME_READ = 0x7c;
 
-/** Preset slots serviced by `0x2A` on the FM3 (0..0x1FF). The III has 1024 (X-01). */
+/**
+ * FM3/FM9 preset-slot count (`0..0x1FF`). Kept for callers that mean the
+ * FM3-sized family; the WIRE BOUND IS PER MODEL — use
+ * {@link presetSlotProfileForModel} (the Axe-Fx III has 1,024 slots).
+ */
 export const GEN3_PRESET_SLOT_COUNT = 0x200;
+
+/** Per-model preset-slot bound and its evidence (see `storage.preset_slots` in `profiles.json`). */
+export interface Gen3PresetSlotProfile {
+  /** Number of slots serviced (0 .. slots-1). */
+  readonly slots: number;
+  readonly evidence: Gen3Evidence;
+  /** True only when the slot COUNT was observed on this model's hardware. */
+  readonly hardwareValidated: boolean;
+  readonly note: string;
+}
+
+export const GEN3_PRESET_SLOT_PROFILES: Readonly<Record<number, Gen3PresetSlotProfile>> = Object.freeze({
+  // Axe-Fx III: 1,024 slots documented (X-01), never live-probed for the max.
+  0x10: Object.freeze({
+    slots: 1024,
+    evidence: 'statically-identified',
+    hardwareValidated: false,
+    note: 'Documented 1,024 slots (X-01); code calls it an assumption and no slot-1023 read exists.',
+  }),
+  // FM3: the reference profile.
+  0x11: Object.freeze({
+    slots: 512,
+    evidence: 'physical-device-validated',
+    hardwareValidated: true,
+    note: '512 slots validated on FM3 hardware (ST-01 / X-01).',
+  }),
+  // FM9: 512 is a DOCUMENTED assumption, not a capture.
+  0x12: Object.freeze({
+    slots: 512,
+    evidence: 'documented',
+    hardwareValidated: false,
+    note: 'Documented/beta 512 (code calls it an assumption); no slot-511 dump or out-of-range probe.',
+  }),
+});
+
+/**
+ * The preset-slot profile of a registered gen-3 model. Throws for anything
+ * else: a model with no slot evidence must never inherit the FM3 bound.
+ */
+export function presetSlotProfileForModel(model: number, what = 'presetSlotProfileForModel'): Gen3PresetSlotProfile {
+  assertGen3Model(model, what);
+  const profile = GEN3_PRESET_SLOT_PROFILES[model];
+  if (profile === undefined) {
+    throw new Error(`${what}: no preset-slot evidence for model 0x${model.toString(16)}`);
+  }
+  return profile;
+}
+
 /** Largest selector index the `0x31` contract defines (0..0x2F). */
 export const GEN3_SELECTOR_INDEX_MAX = 0x2f;
 /** Scene names in the `0x2C` / `0x2D` / `0x2E` name array. */
@@ -93,6 +145,16 @@ export interface Gen3LocalReadContract {
   readonly replyBytes: number;
   /** Declared payload byte count of a well-formed reply. */
   readonly payloadBytes: number;
+  /** Evidence behind the request/reply shape (see `gen3-protocol-spec.json`). */
+  readonly evidence: Gen3Evidence;
+  /**
+   * Models on which this op's SHAPE was hardware-validated. Empty when the
+   * catalogue's `hardware_validation` facet is not Physical for this op. The
+   * catalogue lists every one of these ops for the FM3 only and marks
+   * `cross_device` Blocked; the builders still accept a registered model byte,
+   * so a consumer must surface `[]` rather than implying FM9/III support.
+   */
+  readonly validatedModels: readonly number[];
 }
 
 /** The six ops this module implements, with the catalogue's reply geometry. */
@@ -103,6 +165,8 @@ export const GEN3_LOCAL_READ_CONTRACTS: readonly Gen3LocalReadContract[] = Objec
     title: 'GET current preset index + name',
     replyBytes: 60,
     payloadBytes: GEN3_NAME_FIELD_BYTES,
+    evidence: 'statically-identified',
+    validatedModels: Object.freeze([]),
   }),
   Object.freeze({
     subOp: SUB_STORED_SLOT_NAME_READ,
@@ -110,6 +174,8 @@ export const GEN3_LOCAL_READ_CONTRACTS: readonly Gen3LocalReadContract[] = Objec
     title: 'Stored-slot name read (preset directory entry)',
     replyBytes: 60,
     payloadBytes: GEN3_NAME_FIELD_BYTES,
+    evidence: 'statically-identified',
+    validatedModels: Object.freeze([]),
   }),
   Object.freeze({
     subOp: SUB_CURRENT_SCENE_READ,
@@ -117,6 +183,8 @@ export const GEN3_LOCAL_READ_CONTRACTS: readonly Gen3LocalReadContract[] = Objec
     title: 'GET current scene index + scene name',
     replyBytes: 60,
     payloadBytes: GEN3_NAME_FIELD_BYTES,
+    evidence: 'physical-device-validated',
+    validatedModels: Object.freeze([MODEL_FM3]),
   }),
   Object.freeze({
     subOp: SUB_SCENE_NAMES_READ,
@@ -124,6 +192,8 @@ export const GEN3_LOCAL_READ_CONTRACTS: readonly Gen3LocalReadContract[] = Objec
     title: 'The 8 x 32-byte scene-name array',
     replyBytes: 316,
     payloadBytes: GEN3_NAME_FIELD_BYTES * GEN3_SCENE_NAME_COUNT,
+    evidence: 'statically-identified',
+    validatedModels: Object.freeze([]),
   }),
   Object.freeze({
     subOp: SUB_SELECTOR_INDEX_READ,
@@ -131,6 +201,8 @@ export const GEN3_LOCAL_READ_CONTRACTS: readonly Gen3LocalReadContract[] = Objec
     title: 'GET selector / UI cursor index',
     replyBytes: 23,
     payloadBytes: 0,
+    evidence: 'physical-device-validated',
+    validatedModels: Object.freeze([MODEL_FM3]),
   }),
   Object.freeze({
     subOp: SUB_SCENE_NAME_READ,
@@ -138,12 +210,24 @@ export const GEN3_LOCAL_READ_CONTRACTS: readonly Gen3LocalReadContract[] = Objec
     title: 'Scene name at an arbitrary index (0..7)',
     replyBytes: 60,
     payloadBytes: GEN3_NAME_FIELD_BYTES,
+    evidence: 'statically-identified',
+    validatedModels: Object.freeze([]),
   }),
 ]);
 
 /** The catalogued local-read contract for a logical sub-op, if it is one of the five. */
 export function gen3LocalReadContract(subOp: number): Gen3LocalReadContract | undefined {
   return GEN3_LOCAL_READ_CONTRACTS.find((contract) => contract.subOp === subOp);
+}
+
+/**
+ * True when this local read's shape was hardware-validated on `model`
+ * itself. Empty `validatedModels` (static framing) and every non-FM3 model
+ * return `false`; the builder still emits a model-parameterized frame, which
+ * is not evidence that the device answers it.
+ */
+export function isGen3LocalReadVerified(model: number, subOp: number): boolean {
+  return gen3LocalReadContract(subOp)?.validatedModels.includes(model) ?? false;
 }
 
 function requireContract(subOp: number, what: string): Gen3LocalReadContract {
@@ -239,13 +323,19 @@ export interface Gen3StoredSlotName {
 
 /**
  * Build the stored-slot name read (`0x2A`). `slot` rides the 5-septet value
- * field, 0..0x1FF (512 FM3 slots); anything else is refused here rather than
- * sent and answered with error 5.
+ * field; the BOUND IS PROFILE-DRIVEN — III 0..0x3FF (1,024 slots), FM3/FM9
+ * 0..0x1FF (512 slots). Anything outside the model's own bound is refused here
+ * rather than sent and answered with error 5. The FM3 bound is physical; the
+ * III/FM9 bounds carry their documented evidence (see
+ * {@link presetSlotProfileForModel}).
  */
 export function buildStoredSlotNameRead(slot: number, model: number): number[] {
-  if (!Number.isInteger(slot) || slot < 0 || slot >= GEN3_PRESET_SLOT_COUNT) {
+  const profile = presetSlotProfileForModel(model, 'buildStoredSlotNameRead');
+  if (!Number.isInteger(slot) || slot < 0 || slot >= profile.slots) {
     throw new Error(
-      `buildStoredSlotNameRead: slot ${slot} is outside the serviced range 0..0x${(GEN3_PRESET_SLOT_COUNT - 1).toString(16)}`,
+      `buildStoredSlotNameRead: slot ${slot} is outside the serviced range ` +
+        `0..0x${(profile.slots - 1).toString(16)} for model 0x${model.toString(16)} ` +
+        `(${profile.evidence})`,
     );
   }
   return buildRead(SUB_STORED_SLOT_NAME_READ, model, slot, 'buildStoredSlotNameRead');

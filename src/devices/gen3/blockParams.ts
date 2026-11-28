@@ -45,11 +45,13 @@ import {
   FM9_PARAMS_BY_FAMILY,
   FM9_RANGES,
   FM9_ENUM_OVERRIDES,
+  FM9_FAMILY_BY_EFFECT_ID,
 } from '../../gen3/fm9/index.js';
 import {
   PARAMS_BY_FAMILY as AXE3_PARAMS_BY_FAMILY,
   AXE3_RANGES,
   AXE3_ENUM_OVERRIDES,
+  AXE3_FAMILY_BY_EFFECT_ID,
 } from '../../gen3/axe-fx-iii/index.js';
 
 // ── table + layout contracts (device-parameterized) ───────────────────
@@ -153,8 +155,9 @@ export const FM9_BLOCK_PARAM_TABLES: Gen3BlockParamTables = {
   ranges: FM9_RANGES as unknown as Gen3BlockParamTables['ranges'],
   enumOverrides: FM9_ENUM_OVERRIDES as unknown as Gen3BlockParamTables['enumOverrides'],
   rosters: {},
-  // the gen-3 grid family shares one effectId space (verified identical FM3 vs FM9)
-  familyByEffectId: FM3_FAMILY_BY_EFFECT_ID as Record<string, string>,
+  // FM9's OWN map (an FM3-derived placeholder for now; see fm9/effectIds.ts). Do not
+  // wire the FM3 map into an FM9 table: that hides the device boundary.
+  familyByEffectId: FM9_FAMILY_BY_EFFECT_ID as Record<string, string>,
   familyToSlug: GEN3_FAMILY_TO_SLUG,
 };
 
@@ -172,7 +175,8 @@ export const AXE3_BLOCK_PARAM_TABLES: Gen3BlockParamTables = {
   ranges: AXE3_RANGES as unknown as Gen3BlockParamTables['ranges'],
   enumOverrides: AXE3_ENUM_OVERRIDES as unknown as Gen3BlockParamTables['enumOverrides'],
   rosters: {},
-  familyByEffectId: FM3_FAMILY_BY_EFFECT_ID as Record<string, string>,
+  // the III's OWN effect-id table, not the FM3's.
+  familyByEffectId: AXE3_FAMILY_BY_EFFECT_ID as Record<string, string>,
   familyToSlug: GEN3_FAMILY_TO_SLUG,
 };
 

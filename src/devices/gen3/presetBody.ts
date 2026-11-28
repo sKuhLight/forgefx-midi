@@ -180,8 +180,24 @@ const DEVICE_PROFILES: Record<number, DeviceProfile> = {
   },
 };
 
+/**
+ * The body profile of a gen-3 model byte.
+ *
+ * DELIBERATELY NO FALLBACK: the previous `?? DEVICE_PROFILES[MODEL_FM3]`
+ * silently decoded an unknown model's body with the FM3 geometry, producing
+ * plausible-but-wrong values. Model-parameterized code is not device
+ * compatibility; a body layout without calibration must refuse.
+ */
 export function getProfile(modelId: number): DeviceProfile {
-  return DEVICE_PROFILES[modelId] ?? DEVICE_PROFILES[MODEL_FM3];
+  const profile = DEVICE_PROFILES[modelId];
+  if (profile === undefined) {
+    throw new Error(
+      `getProfile: no preset-body calibration for model 0x${modelId.toString(16)} ` +
+        `(calibrated: ${Object.keys(DEVICE_PROFILES).map((k) => '0x' + Number(k).toString(16)).join(', ')}). ` +
+        'Body layouts are device-specific — refusing beats the FM3 fallback.',
+    );
+  }
+  return profile;
 }
 
 export type { DeviceProfile, TypeLoc };

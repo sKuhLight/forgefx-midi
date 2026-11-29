@@ -6,9 +6,23 @@
 
 | | |
 |---|---|
-| source sha256 | `635e028451ebe68c32792dcacc1c0719e6be31883750c5076ae89c1c6793f94b` |
-| checked-in sha256 | `635e028451ebe68c32792dcacc1c0719e6be31883750c5076ae89c1c6793f94b` |
-| checked in by | package 19 (C15/C16 governance gates); updated by package 21 (AM4 crediting), package 22 (FM3 reconciliation), package 23 (FM9/III/AM4/VP4 reconciliation) and package 27 (VP4 preset-dump READ crediting) |
+| source sha256 | `b991f10581a87e638019e968556c1d19e1f3dbcd3d532e42b66f95153e3b660e` |
+| checked-in sha256 | `b991f10581a87e638019e968556c1d19e1f3dbcd3d532e42b66f95153e3b660e` |
+| checked in by | package 19 (C15/C16 governance gates); updated by package 21 (AM4 crediting), package 22 (FM3 reconciliation), package 23 (FM9/III/AM4/VP4 reconciliation), package 27 (VP4 preset-dump READ crediting) and package 28 (line-ending canonicalisation only) |
+
+## Package 28 — cross-platform line-ending contract (hash re-pin, no value change)
+
+The two checksums above were previously the sha256 of a **CRLF** working-tree
+copy, which is why the Linux CI run failed on the provenance case and the vendored
+schema. The repository now ships a root `.gitattributes`
+(`* text=auto eol=lf`, `*.json text eol=lf`, `*.ts text eol=lf`, `*.syx binary`),
+and the files were renormalised with `git add --renormalize`. **The ledger values
+did not change by one byte** — only `\r` was removed, so the hashes are now the
+LF-canonical ones and match on Windows and Linux alike. The regression suite also
+asserts the fixture contains no CR, so a stale CRLF checkout is reported as a
+checkout problem rather than a ledger change. Full evidence (root cause, the
+`.gitattributes` contract, the LF hashes and the gate output):
+`docs/multidevice/core/PACKAGE28-REPORT.md`.
 
 ## Package 27 — VP4 preset-dump READ rows credited
 
@@ -241,7 +255,9 @@ reads it and:
 ## Updating the fixture
 
 Copy the new artifact, update the sha256 row above, re-run
-`npx tsx test/core/registry/coverage-regression.test.ts`. Any metric growth needs an
+`npx tsx test/core/registry/coverage-regression.test.ts`. The hash is over the
+**LF-canonical** bytes (`.gitattributes` `eol=lf`), so copy the source file as-is
+rather than through a CRLF-converting editor. Any metric growth needs an
 evidence line in the test's `COVERAGE_GROWTH_EVIDENCE`; do not raise the floor to hide
 an unexplained change, and never delete an `unknown` row to improve a ratio
 (`countingRules.unknown_is_not_zero`).

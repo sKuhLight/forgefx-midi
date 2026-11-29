@@ -49,7 +49,8 @@ const GOVERNANCE_SUITES: ReadonlyArray<{ runner: string; file: string; what: str
 cases.push(() => {
   const missing: string[] = [];
   for (const suite of GOVERNANCE_SUITES) {
-    if (!existsSync(join(REPO, suite.file.split('/').join('\\')))) missing.push(`${suite.file} (${suite.what})`);
+    // POSIX segments in, platform separator out (PACKAGE 28, finding #2).
+    if (!existsSync(join(REPO, ...suite.file.split('/')))) missing.push(`${suite.file} (${suite.what})`);
     if (!RUN_ALL.includes(suite.runner)) missing.push(`run-all does not execute ${suite.runner} (${suite.what})`);
   }
   assert(missing.length === 0, `governance suites are not registered:\n  ${missing.join('\n  ')}`);

@@ -68,8 +68,17 @@ const FIXTURE = join(here, '..', '..', 'fixtures', 'multidevice', 'coverage-matr
  * reader exposes that read on VP4 and P27 pins its model-0x14 request +
  * reply-chain collection (`test/gen3/vp4/adapter-reads.test.ts`). No facet
  * changes; the universe stays 50 rows.
+ *
+ * Package 28 re-pins it for the LINE-ENDING contract only: the ledger VALUES did
+ * not change. The previous constant was the sha256 of a CRLF working-tree copy,
+ * which is why it matched on Windows and failed on Linux. The repository is now
+ * canonical LF (root `.gitattributes`: `* text=auto eol=lf` + `*.json text
+ * eol=lf`), so this hash is over LF bytes on every platform. A checkout whose
+ * working copy still carries CR fails loudly below instead of reporting a
+ * mysterious hash mismatch — run `git checkout -- <file>` after the
+ * `.gitattributes` change.
  */
-const EXPECTED_LEDGER_SHA256 = '635e028451ebe68c32792dcacc1c0719e6be31883750c5076ae89c1c6793f94b';
+const EXPECTED_LEDGER_SHA256 = 'b991f10581a87e638019e968556c1d19e1f3dbcd3d532e42b66f95153e3b660e';
 
 function assert(cond: boolean, msg: string): void {
   if (!cond) throw new Error(`[coverage-regression] ${msg}`);
@@ -456,7 +465,10 @@ const MODULE_RULES: Readonly<Record<Device, ReadonlyArray<{ match: RegExp; modul
 // ── helpers ─────────────────────────────────────────────────────────────────
 
 const sourceText = (module: string): string => {
-  const path = join(REPO, module.split('/').join('\\'));
+  // Module ids are POSIX (`src/gen3/...`). Split and spread them into join so
+  // the platform separator is chosen by `path.join` — never hand-build a
+  // backslash path, which only exists on Windows (PACKAGE 28, finding #2).
+  const path = join(REPO, ...module.split('/'));
   return existsSync(path) ? readFileSync(path, 'utf8') : '';
 };
 
@@ -510,6 +522,12 @@ const cases: Array<() => void> = [];
 // 1 ── the fixture is the reviewed artifact (provenance pinned)
 cases.push(() => {
   const bytes = readFileSync(FIXTURE);
+  // The contract is LF (root `.gitattributes`); a stale CRLF working copy would
+  // otherwise masquerade as a changed ledger.
+  assert(
+    !bytes.includes(0x0d),
+    'the coverage ledger is not LF — the repository line-ending contract (.gitattributes, eol=lf) is not applied to this working copy; re-checkout the file',
+  );
   const sha = createHash('sha256').update(bytes).digest('hex');
   assert(
     sha === EXPECTED_LEDGER_SHA256,

@@ -25,8 +25,14 @@ const REGISTRY_DIR = join(here, '..', '..', '..', 'src', 'core', 'protocol', 're
 const REGISTRY_JSON = join(REGISTRY_DIR, 'capability-registry.json');
 const SCHEMA_JSON = join(REGISTRY_DIR, 'capability-registry.schema.json');
 
-/** sha256 of the W-CORE schema this package vendors. */
-const EXPECTED_SCHEMA_SHA256 = 'd2de18e31ab73f2c297efc23bff83a6c3a0aab13f30b9cd0d2d3e14c85a4d70b';
+/**
+ * sha256 of the W-CORE schema this package vendors.
+ *
+ * Package 28: the constant is over LF-canonical bytes (root `.gitattributes`,
+ * `eol=lf`). It was previously the CRLF working-tree hash, so it passed on
+ * Windows and failed on Linux; the schema CONTENT is unchanged.
+ */
+const EXPECTED_SCHEMA_SHA256 = 'f0bb744ac940ae30b8f2cf327de9831535dd0b2551b1247af0697b79bea31656';
 
 function assert(cond: boolean, msg: string): void {
   if (!cond) throw new Error(msg);
@@ -36,6 +42,9 @@ const cases: Array<() => void> = [];
 
 cases.push(() => {
   const bytes = readFileSync(SCHEMA_JSON);
+  // LF contract, same as the coverage ledger: CRLF is a checkout error, not a
+  // different schema.
+  assert(!bytes.includes(0x0d), 'the vendored schema is not LF — re-checkout it under the .gitattributes eol=lf contract');
   const sha = createHash('sha256').update(bytes).digest('hex');
   assert(sha === EXPECTED_SCHEMA_SHA256, `vendored schema drifted from the W-CORE artifact (${sha})`);
 });

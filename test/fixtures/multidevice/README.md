@@ -6,9 +6,98 @@
 
 | | |
 |---|---|
-| source sha256 | `03361145890c7bdc6fa22f2a08ce287534a72a6e276ee252732803c1142c204a` |
-| checked-in sha256 | `03361145890c7bdc6fa22f2a08ce287534a72a6e276ee252732803c1142c204a` |
-| checked in by | package 19 (C15/C16 governance gates); updated by package 21 (AM4 crediting) and package 22 (FM3 reconciliation) |
+| source sha256 | `0500ee2868ebd8a8a432e48261551557ef1a9b7d8ef877aa1c1514b691c0c880` |
+| checked-in sha256 | `0500ee2868ebd8a8a432e48261551557ef1a9b7d8ef877aa1c1514b691c0c880` |
+| checked in by | package 19 (C15/C16 governance gates); updated by package 21 (AM4 crediting), package 22 (FM3 reconciliation) and package 23 (FM9/III/AM4/VP4 reconciliation) |
+
+## Package 23 — FM9/III/AM4/VP4 coverage reconciliation
+
+Package 23 applies the reviewed operation-coverage audits
+(`FM9-III-INTEGRATION-SPEC.md` §4, `AM4-VP4-INTEGRATION-SPEC.md` §5, both 2026-11-29)
+to the four devices package 22 left untouched. Accounting only: no wire/codec source
+changed, and the FM3 rows are bit-for-bit what package 22 left.
+
+| headline | AM4 before | AM4 after | VP4 before | VP4 after | FM9 | III |
+|---|---:|---:|---:|---:|---:|---:|
+| `discovered` | 49 | 49 | 50 | 50 | 16 | 23 |
+| `implemented` | 7 | **10** | 1 | **2** | 14 | 17 |
+| `qualified` (physical 6) | 0 | **1** | 0 | 0 | 12 | 5 |
+| `implementedAndQualified` | 0 | **1** | 0 | 0 | 1 | 2 |
+| `libraryRecognizedNotEnabled` | 0 | 0 | 42 | **41** | 26 | 26 |
+| `physicalAndSemanticKnown` | 0 | 0 | 0 | 0 | 7 | 2 |
+
+### AM4 — the L1/L2 ledger defects
+
+- **L1 double count.** `func:0x01` was `missing` while `param:*` was `implemented`,
+  although the two rows describe **the same wire slot** — fn 0x01 *is* the parameter
+  plane. The fn-0x01 row is now `implemented-but-incomplete`, i.e. the same grade as
+  `param:*`: the builders (`src/am4/setParam.ts`) and the read envelope
+  (`src/am4/readFrame.ts`) are real and tested, and leaving one of the pair at
+  `missing` was the ledger's own contradiction. The ledger counts rows, so both
+  rows are credited; the double count remains a modelling artefact, not a claim
+  that AM4 has two parameter planes.
+- **L2a `func:0x03`** was `missing` despite shipped, capture-byte-exact
+  dump-request builders (`buildRequestActiveBufferDump`, `buildRequestStoredPresetDump`
+  in `src/am4/setParam.ts`; goldens `test/am4/setparam.test.ts`): →
+  `implemented-but-incomplete`.
+- **L2b `func:0x1F`** was `missing` despite the HW-validated atomic read: →
+  `implemented-and-qualified` **and** `physical-qualification: 6`. See below.
+- **Namespace traps kept unpromoted.** `func:0x12` (mode switch at top level) and
+  `func:0x1B` stay `missing`: the implemented read-name (`0x12`) and save (`0x1B`)
+  are **actions inside fn 0x01**, a different namespace — the top-level rows are
+  genuinely not implemented. Crediting them would have been a false promotion.
+- The 36 remaining live slots (`0x08`, `0x0A`-`0x0E`, `0x10`-`0x14`, `0x19`,
+  `0x43`, `0x47`, `0x51`-`0x53`, `0x5D`-`0x62`, `0x6A`-`0x6C`, `0x71`-`0x76`,
+  `0x7A`-`0x7C`) stay `missing` — handler bodies are still blocked.
+
+### AM4 `func:0x1F` — qualified on a real receipt (the one facet this package moves)
+
+`implemented-and-qualified` was used **only** because the receipt is concrete and
+in-repo, not because the spec asserted it:
+
+- `src/devices/am4/descriptor.ts:179-194` — "hardware-validated **53/53** across
+  **17** audio blocks (Session 122 amp probe + 2026-05-22 all-blocks probe)";
+- `src/devices/am4/shared/readOps.ts:163-202` — the HW-AM4-FN1F probe note and the
+  `readAllParams` implementation (0x74/0x75/0x76 triple);
+- `test/am4/setparam.test.ts:229-240` — GET_ALL_PARAMS goldens from that probe.
+
+The row therefore gained `physical-qualification: 6` (the only facet change in the
+package), `am4.facetCounts` gained `physical-qualification {6:1}`, and
+`am4.qualification` no longer denies its own receipt (`physicalValidated: true`,
+scope = the fn-0x1F atomic read). No other AM4 row gained a physical grade, and
+`writesQualified` stays `false` — no write row carries a `captured-behaviour`
+facet. `physicalAndSemanticKnown` stays 0 because 0x1F's `semantic` facet is 0
+(chunk-position → paramId mapping is still pinned as unknown).
+
+### VP4 — one re-label, nothing deleted
+
+`func:0x01` moves `recognized-not-enabled` → `implemented-but-incomplete`. It is the
+length-header parameter plane `param:*` already credited and that the shipped codec
+targets (`src/gen3/vp4/setParam.ts`, fn-0x01 SET frame decoded byte-exact from two
+community captures; `set_param` is in `write_allowlist`, codec override installed
+for model byte 0x14). Unqualified on purpose: community captures, no library
+receipt. `libraryRecognizedNotEnabled` 42 → 41 is the same single row moving
+buckets — the universe is still 50 rows. Every other VP4 func keeps its pinned
+grade; §5.2 gives no cited builder for them.
+
+### FM9 + Axe-Fx III — verified, unchanged
+
+Both reviewed §4 tables were applied row by row and **every** op they credit already
+carries exactly that grade, so nothing moved. All **37 FM9** and **23 III** `unknown`
+rows stay `unknown`: the editor adds no wire coverage and there is no new evidence,
+so no `unknown` was promoted to `supported`/`implemented`. Their headlines, facets
+and anchors are untouched.
+
+**Provenance** (top-level `provenance` object in the artifact):
+
+```json
+{
+  "implementationCommit": "f789382",
+  "specRevision": "FM9-III-INTEGRATION-SPEC.md §4 + AM4-VP4-INTEGRATION-SPEC.md §5 (2026-11-29)",
+  "generatorRevision": "manual-reconcile-P23",
+  "evidenceBaseline": "facets pinned @ P19 except AM4 func:0x1F physical-qualification (HW-AM4-FN1F, 2026-05-22); impl re-derived from src @ f789382"
+}
+```
 
 ## Package 22 — FM3 coverage reconciliation (`FM3-COVERAGE-RECON.md`)
 

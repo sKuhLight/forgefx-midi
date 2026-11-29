@@ -57,9 +57,12 @@ const FIXTURE = join(here, '..', '..', 'fixtures', 'multidevice', 'coverage-matr
 /**
  * sha256 of the checked-in ledger (see the fixture README). Re-pinned by
  * package 22 to the FM3-reconciled artifact — `impl` strings re-derived from
- * `src/` at d66c839, every facet untouched.
+ * `src/` at d66c839, every facet untouched — and re-pinned again by package 23
+ * to the FM9/III/AM4/VP4-reconciled artifact: three AM4 rows and one VP4 row
+ * re-graded from the reviewed specs, plus the ONE facet this campaign moves
+ * (`am4:func:0x1F` physical-qualification 6, on the HW-AM4-FN1F receipt).
  */
-const EXPECTED_LEDGER_SHA256 = '03361145890c7bdc6fa22f2a08ce287534a72a6e276ee252732803c1142c204a';
+const EXPECTED_LEDGER_SHA256 = '0500ee2868ebd8a8a432e48261551557ef1a9b7d8ef877aa1c1514b691c0c880';
 
 function assert(cond: boolean, msg: string): void {
   if (!cond) throw new Error(`[coverage-regression] ${msg}`);
@@ -154,13 +157,37 @@ const UNIVERSE_PART_RECONCILIATIONS: ReadonlyArray<{
  * The decrease is an honest over-claim CORRECTION, not a capability loss: no
  * row leaves `implemented`, no facet number changes, and every removed IAQ row
  * is either receipt-less, write-only, or documented-wrong.
+ *
+ * Package 23 re-bases the four remaining devices from the reviewed
+ * reconciliation specs (`FM9-III-INTEGRATION-SPEC.md` §4,
+ * `AM4-VP4-INTEGRATION-SPEC.md` §5) at f789382:
+ *
+ *  - AM4: `implemented` 7 -> 10. `func:0x01` IS the parameter plane the
+ *    `param:*` row already credits (ledger defect L1: one wire slot counted
+ *    twice with opposite results), `func:0x03` has shipped active/stored
+ *    dump-request builders (L2), and `func:0x1F` has the HW-validated atomic
+ *    read (L2). `qualified` and `implementedAndQualified` 0 -> 1 for that one
+ *    fn-0x1F row: it carries a real receipt (53/53 chunks across 17 audio
+ *    blocks) and names an exported symbol, so it is the ONLY AM4 row allowed
+ *    to claim physical qualification. `func:0x12`/`func:0x1B` stay `missing` —
+ *    their implemented 0x12/0x1B objects are ACTIONS inside fn 0x01, a
+ *    different namespace.
+ *  - VP4: `implemented` 1 -> 2 and `libraryRecognizedNotEnabled` 42 -> 41.
+ *    `func:0x01` is the length-header parameter plane `param:*` targets; the
+ *    row was labelled `recognized-not-enabled` while the codec was already
+ *    installed and reachable. This is a RE-LABEL, not a deletion: the total
+ *    row count is unchanged (50), so the bucket floor moves down with it.
+ *  - FM9 (16/14/12/1/26) and Axe-Fx III (23/17/5/2/26) are UNCHANGED: every
+ *    op the reviewed §4 tables credit already carries that grade, and all 37
+ *    FM9 + 23 III `unknown` rows stay `unknown` — the editor adds no wire
+ *    coverage, so there is nothing new to credit.
  */
 const COVERAGE_FLOOR: Readonly<Record<Device, Readonly<Record<string, number>>>> = Object.freeze({
   fm3: Object.freeze({ discovered: 120, implemented: 100, qualified: 37, implementedAndQualified: 18, libraryRecognizedNotEnabled: 16, physicalAndSemanticKnown: 30 }),
   fm9: Object.freeze({ discovered: 16, implemented: 14, qualified: 12, implementedAndQualified: 1, libraryRecognizedNotEnabled: 26, physicalAndSemanticKnown: 7 }),
   'axe-fx-iii': Object.freeze({ discovered: 23, implemented: 17, qualified: 5, implementedAndQualified: 2, libraryRecognizedNotEnabled: 26, physicalAndSemanticKnown: 2 }),
-  am4: Object.freeze({ discovered: 49, implemented: 7, qualified: 0, implementedAndQualified: 0, libraryRecognizedNotEnabled: 0, physicalAndSemanticKnown: 0 }),
-  vp4: Object.freeze({ discovered: 50, implemented: 1, qualified: 0, implementedAndQualified: 0, libraryRecognizedNotEnabled: 42, physicalAndSemanticKnown: 0 }),
+  am4: Object.freeze({ discovered: 49, implemented: 10, qualified: 1, implementedAndQualified: 1, libraryRecognizedNotEnabled: 0, physicalAndSemanticKnown: 0 }),
+  vp4: Object.freeze({ discovered: 50, implemented: 2, qualified: 0, implementedAndQualified: 0, libraryRecognizedNotEnabled: 41, physicalAndSemanticKnown: 0 }),
 });
 
 /**
@@ -171,6 +198,10 @@ const COVERAGE_FLOOR: Readonly<Record<Device, Readonly<Record<string, number>>>>
  * Package 22 re-derives the FM3 implementation column from the code at
  * `d66c839`; the floor is re-based to the same values, so these entries
  * document the delta rather than unlock it.
+ *
+ * Package 23 documents the AM4/VP4 deltas from `AM4-VP4-INTEGRATION-SPEC.md`
+ * §5 at `f789382`. FM9/III grew nothing (their reviewed §4 tables already
+ * match the ledger), so they have no entry.
  */
 const COVERAGE_GROWTH_EVIDENCE: ReadonlyArray<{ device: Device; metric: string; evidence: string }> = Object.freeze([
   Object.freeze({
@@ -184,6 +215,30 @@ const COVERAGE_GROWTH_EVIDENCE: ReadonlyArray<{ device: Device; metric: string; 
     metric: 'libraryRecognizedNotEnabled',
     evidence:
       'FM3-COVERAGE-RECON.md §1: recognized 10 -> 16 — 6 deliberate gates/simulator shapers move out of `missing`/`absent-from-impl-audit` and `sub:0x56` folds `blocked-pending-evidence` into the recognized bucket; no host codec is claimed',
+  }),
+  Object.freeze({
+    device: 'am4',
+    metric: 'implemented',
+    evidence:
+      'AM4-VP4-INTEGRATION-SPEC.md §5.1 (2026-11-29) @ f789382: implemented 7 -> 10 — `func:0x01` IS the parameter plane (`src/am4/setParam.ts` builders + `readFrame.ts` read envelope; ledger defect L1, the same wire slot as `param:*`), `func:0x03` has the shipped active/stored dump-request builders (`buildRequestActiveBufferDump`/`buildRequestStoredPresetDump`, `test/am4/setparam.test.ts`), `func:0x1F` has the atomic-read codec (`shared/readOps.ts`). Accounting only — no wire code changed.',
+  }),
+  Object.freeze({
+    device: 'am4',
+    metric: 'qualified',
+    evidence:
+      'AM4-VP4-INTEGRATION-SPEC.md §5.1 + §6.1 F8 @ f789382: `func:0x1F` is the only row whose physical-qualification facet this campaign sets (0 -> 6), on the real HW-AM4-FN1F receipt — 53/53 chunks across 17 audio blocks, cited at `src/devices/am4/descriptor.ts:179-194` and `src/devices/am4/shared/readOps.ts:163-202`, with probe goldens in `test/am4/setparam.test.ts:229-240`. No other AM4 row gains a physical grade; the 36 undecoded live slots keep theirs at 0/absent.',
+  }),
+  Object.freeze({
+    device: 'am4',
+    metric: 'implementedAndQualified',
+    evidence:
+      'Same single receipt as `qualified`: `func:0x1F` is the one AM4 `implemented-and-qualified` row and it names an exported symbol (`readAllParams`), so case 6 can machine-check the claim instead of trusting prose.',
+  }),
+  Object.freeze({
+    device: 'vp4',
+    metric: 'implemented',
+    evidence:
+      'AM4-VP4-INTEGRATION-SPEC.md §5.2 @ f789382: implemented 1 -> 2 — `func:0x01` is the VP4 length-header parameter plane that `param:*` already credits and that `structureBlob`/`setParam` target (`src/gen3/vp4/setParam.ts`; codec override installed for model byte 0x14, `set_param` in the write allowlist). The row was mislabelled `recognized-not-enabled`. `libraryRecognizedNotEnabled` falls 42 -> 41 by the same move — one row changed bucket, nothing was deleted (universe stays 50).',
   }),
 ]);
 
@@ -267,6 +322,10 @@ const DECLARATIVE_SURFACE: ReadonlySet<string> = new Set(
  * keeps case 6 stricter than the module fallback would be. The one exception is
  * `sub:0x16`: its old anchor named the `func:0x0B` builder, so it is REPOINTED
  * to the actual `0x16` symbol (spec §6.3.6) rather than left as a factual error.
+ *
+ * Package 23 adds `am4:func:0x1F`, the single row it promoted to
+ * `implemented-and-qualified`: the symbol has to be the surface the receipt
+ * validated (`readAllParams`), not the request builder alone.
  */
 const SYMBOL_ANCHORS: Readonly<Record<string, { module: string; symbol: string }>> = Object.freeze({
   'fm3:func:0x03': { module: 'src/gen3/axe-fx-iii/setParam.ts', symbol: 'buildRequestPresetDump' },
@@ -302,6 +361,10 @@ const SYMBOL_ANCHORS: Readonly<Record<string, { module: string; symbol: string }
   'fm9:func:0x0C': { module: 'src/gen3/axe-fx-iii/setParam.ts', symbol: 'buildSetScene' },
   'axe-fx-iii:func:0x11': { module: 'src/gen3/axe-fx-iii/setParam.ts', symbol: 'buildSetTuner' },
   'axe-fx-iii:func:0x01/sub:0x52': { module: 'src/gen3/axe-fx-iii/setParam.ts', symbol: 'buildSetParameterContinuous' },
+  // Package 23: the one AM4 row allowed to claim physical qualification. The
+  // symbol is the whole atomic read (request build + 0x74/0x75/0x76 triple
+  // reassembly), which is what the HW-AM4-FN1F receipt actually validated.
+  'am4:func:0x1F': { module: 'src/devices/am4/shared/readOps.ts', symbol: 'readAllParams' },
 });
 
 /**
@@ -348,10 +411,15 @@ const MODULE_RULES: Readonly<Record<Device, ReadonlyArray<{ match: RegExp; modul
   am4: Object.freeze([
     { match: /^func:0x7[789]$/, module: 'src/am4/presetDump.ts', reason: 'AM4 preset-dump frame codec (0x77/78/79), same standard as III 0x03' },
     { match: /^func:0x7[DdEeFf]$/, module: 'src/am4/firmware.ts', reason: 'AM4 firmware container codec (0x7D-7F) — the reference the shared III firmware-transfer is based on' },
-    { match: /^param:\*$/, module: 'src/am4/setParam.ts', reason: 'AM4 action-header parameter plane (read-only)' },
+    // Package 23: the three rows AM4-VP4 §5.1 re-derives (L1/L2).
+    { match: /^func:0x1F$/, module: 'src/devices/am4/shared/readOps.ts', reason: 'fn-0x1F GET_ALL_PARAMS atomic per-block read (`readAllParams`, 0x74/0x75/0x76 triple)' },
+    { match: /^(param:\*|func:0x01)$/, module: 'src/am4/setParam.ts', reason: 'AM4 fn-0x01 action-header parameter plane — SET/NUDGE/TOGGLE/save builders plus the read-envelope parser in `src/am4/readFrame.ts`' },
+    { match: /^func:0x03$/, module: 'src/am4/setParam.ts', reason: 'fn-0x03 preset-dump request builder (`buildRequestActiveBufferDump` / `buildRequestStoredPresetDump`)' },
   ]),
   vp4: Object.freeze([
     { match: /^param:\*$/, module: 'src/gen3/vp4/setParam.ts', reason: 'VP4 length-header parameter plane' },
+    // Package 23: `func:0x01` is that same plane, not a recognized-but-unbuilt slot.
+    { match: /^func:0x01$/, module: 'src/gen3/vp4/setParam.ts', reason: 'VP4 fn-0x01 length-header parameter plane — frame codec, continuous writes, bypass and save' },
   ]),
 });
 

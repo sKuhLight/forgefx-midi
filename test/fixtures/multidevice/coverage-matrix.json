@@ -3,10 +3,10 @@
  "generatedAt": "2026-11-29",
  "generatedBy": "W-CORE",
  "provenance": {
-  "implementationCommit": "d66c839",
-  "specRevision": "FM3-COVERAGE-RECON.md 2026-11-29",
-  "generatorRevision": "manual-reconcile-P22",
-  "evidenceBaseline": "facets pinned @ P19; impl re-derived from src @ d66c839"
+  "implementationCommit": "f789382",
+  "specRevision": "FM9-III-INTEGRATION-SPEC.md §4 + AM4-VP4-INTEGRATION-SPEC.md §5 (2026-11-29)",
+  "generatorRevision": "manual-reconcile-P23",
+  "evidenceBaseline": "facets pinned @ P19 except AM4 func:0x1F physical-qualification (HW-AM4-FN1F, 2026-05-22); impl re-derived from src @ f789382"
  },
  "countingRules": {
   "universe": "The operation universe is PER DEVICE. The FM3's 120-row catalogue is NOT the denominator for any other device, and no device's rows are padded with another device's ops.",
@@ -3294,9 +3294,9 @@
    },
    "headline": {
     "discovered": 49,
-    "implemented": 7,
-    "qualified": 0,
-    "implementedAndQualified": 0,
+    "implemented": 10,
+    "qualified": 1,
+    "implementedAndQualified": 1,
     "libraryRecognizedNotEnabled": 0,
     "physicalAndSemanticKnown": 0
    },
@@ -3313,6 +3313,9 @@
     },
     "firmware-evidence": {
      "3": 40
+    },
+    "physical-qualification": {
+     "6": 1
     },
     "semantic": {
      "0": 39,
@@ -3331,7 +3334,7 @@
      "id": "func:0x01",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "firmware-evidence": 3,
@@ -3342,7 +3345,7 @@
      "id": "func:0x03",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "firmware-evidence": 3,
@@ -3496,11 +3499,12 @@
      "id": "func:0x1F",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-and-qualified",
      "facets": {
       "discovery": 3,
       "firmware-evidence": 3,
-      "semantic": 0
+      "semantic": 0,
+      "physical-qualification": 6
      }
     },
     {
@@ -3871,11 +3875,11 @@
     }
    ],
    "qualification": {
-    "physicalValidated": false,
-    "physicalScope": "none",
-    "notValidated": "n/a",
+    "physicalValidated": true,
+    "physicalScope": "fn 0x1F GET_ALL_PARAMS atomic per-block read (0x74/0x75/0x76 triple) — 53/53 chunks across 17 audio blocks (HW-AM4-FN1F probe 2026-05-22 + Session 122 amp probe); fn 0x03 preset-dump request answers byte-exactly (AM4-Edit export capture, stored-location H1 confirmed 2026-06-10)",
+    "notValidated": "write receipts are not scored (no AM4 row carries a `captured-behaviour` facet, although the library holds SET_NORM/INCR/DECR/TOGGLE probes); fn-0x1F chunk-position-to-paramId mapping; the 36 live top-level slots whose handler bodies are undecoded",
     "writesQualified": false,
-    "evidence": "Blocked/Unresolved"
+    "evidence": "Physical-device-validated"
    }
   },
   "vp4": {
@@ -3894,10 +3898,10 @@
    },
    "headline": {
     "discovered": 50,
-    "implemented": 1,
+    "implemented": 2,
     "qualified": 0,
     "implementedAndQualified": 0,
-    "libraryRecognizedNotEnabled": 42,
+    "libraryRecognizedNotEnabled": 41,
     "physicalAndSemanticKnown": 0
    },
    "facetCounts": {
@@ -3927,7 +3931,7 @@
      "id": "func:0x01",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "recognized-not-enabled",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "firmware-evidence": 3,

@@ -11,12 +11,14 @@
  *     DispatchError, never a partial structure.
  *  3. READ ENVELOPE at model 0x14 — the request is byte-identical to the
  *     shared-core builder; write actions (0x01/0x02/0x1B/0x03) are refused by
- *     construction; the tc=0x1f structure register is NOT accepted by the
+ *     construction; a NON-EMPTY payload is refused as write-class (VP4 fn-1
+ *     selects READ vs WRITE on `len`), so every frame this adapter emits has
+ *     `len == 0`; the tc=0x1f structure register is NOT accepted by the
  *     envelope (the two paths cannot claim each other's frames).
- *  4. DEFINITION WALK — requests byte-identical to the shared builders at
- *     model 0x14 (only the model byte differs from the AM4 default); the walk
- *     only ever sends action 0x0D; replies stay GATED for VP4 and the status
- *     table says so.
+ *  4. DEFINITION WALK — GATED, not a read: the AM4-shaped 0x7DC/0x7EB query
+ *     carries a 4/8-byte payload that is write-class on VP4. The walk refuses
+ *     model 0x14 BEFORE sending; the zero-payload block descriptor stays
+ *     read-class. Replies stay GATED for VP4 and the status table says so.
  *  5. PRESET-DUMP READ framing (fn=0x03 → 0x77/0x78/0x79) — validated for
  *     model 0x14 through the shared reader. The dump BODY stays gated: there
  *     is no 0x14 preset-body profile, and `getProfile` refuses.
@@ -56,6 +58,7 @@ import {
   AM4_READ_ACTION_LONG,
   AM4_READ_MODEL_AM4,
   VP4_READ_MODEL_VP4,
+  Vp4WriteClassFrameError,
 } from '../../../src/am4/readFrame.js';
 import type { Am4ReadTransport } from '../../../src/am4/readFrame.js';
 import {
@@ -64,6 +67,7 @@ import {
   AM4_PARAM_LABEL_PID_HIGH,
   buildReadBlockDescriptor,
   buildReadParamDefinition,
+  buildReadParamLabel,
   parseParamDefinition,
 } from '../../../src/am4/definitionWalk.js';
 import { buildRequestPresetDump } from '../../../src/gen3/axe-fx-iii/index.js';
@@ -394,53 +398,90 @@ cases.push(() => {
   eq([...VP4_READ_ACTIONS].sort((a, b) => a - b), [0x0d, 0x12], 'the envelope can only build the two read actions');
 });
 
-// 10. Definition requests: model 0x14 == shared builders; only the model byte differs from AM4.
+// 10. M1 — the definition/label requests are WRITE-class on VP4 and are refused.
+//     The AM4 plane keeps them (its discriminator is the action byte, not len).
 cases.push(() => {
   const req = buildVp4DefinitionRequests();
+  // The zero-payload block descriptor is the VP4 read branch (len == 0) and stays buildable.
   eq(req.blockDescriptor(3), buildReadBlockDescriptor(3, VP4_READ_MODEL_VP4), 'block-descriptor request');
-  eq(req.paramDefinition(3, 1), buildReadParamDefinition(3, 1, VP4_READ_MODEL_VP4), 'param-definition request');
-  eq(req.paramDefinition(3, 1), buildAm4ReadFrame(VP4_READ_MODEL_VP4, 3, AM4_PARAM_DEFINITION_PID_HIGH, AM4_READ_ACTION_LONG, Uint8Array.from([1, 0, 0, 0])), '4-byte u32 payload request');
-  const am4 = buildReadBlockDescriptor(3, AM4_READ_MODEL_AM4);
-  const vp4 = req.blockDescriptor(3);
-  eq(vp4.length, am4.length, 'same wire length as the AM4 form');
-  eq(vp4[4], VP4_MODEL_ID, 'VP4 model byte');
-  // The checksum covers the model byte, so it legitimately differs; every
-  // field the frame encodes must be identical to the AM4 form.
-  eq(vp4.slice(5, vp4.length - 2), am4.slice(5, am4.length - 2), 'every encoded field after the model byte matches the AM4 form');
-  eq(VP4_DEFINITION_REGISTERS, { blockDescriptor: 0x07dd, paramDefinition: 0x07dc, paramLabel: 0x07eb }, 'pseudo-registers');
+  const descriptor = req.blockDescriptor(3);
+  eq([descriptor[14], descriptor[15]], [0, 0], 'block descriptor is a len == 0 GET');
+  // The 4/8-byte query payload lands in the VP4 `len` field (write branch) — refused.
+  for (const [label, build] of [
+    ['paramDefinition', () => req.paramDefinition(3, 1)],
+    ['paramLabel', () => req.paramLabel(3, 1, 0)],
+    ['buildVp4ReadRequest(payload)', () => buildVp4ReadRequest({ effectId: 12, paramId: 3, typecode: 0x0d, payload: Uint8Array.of(0, 0, 0, 0) })],
+    ['buildReadParamDefinition(0x14)', () => buildReadParamDefinition(3, 1, VP4_READ_MODEL_VP4)],
+    ['buildReadParamLabel(0x14)', () => buildReadParamLabel(3, 1, 0, VP4_READ_MODEL_VP4)],
+  ] as const) {
+    let err: unknown;
+    try {
+      build();
+    } catch (e) {
+      err = e;
+    }
+    assert(err instanceof Vp4WriteClassFrameError, `${label} must throw Vp4WriteClassFrameError`);
+    assert(/WRITE/.test((err as Error).message), `${label}: the refusal must state the write class`);
+  }
+  eq(VP4_DEFINITION_REGISTERS, { blockDescriptor: 0x07dd, paramDefinition: 0x7dc, paramLabel: 0x7eb }, 'pseudo-registers');
+  // The AM4 definition fetch is unchanged: a non-empty payload is a READ there.
+  const am4Def = buildReadParamDefinition(3, 1, AM4_READ_MODEL_AM4);
+  const decodedAm4 = parseAm4ReadFrame(am4Def);
+  assert(decodedAm4 !== null, 'the AM4 definition request still parses as a read');
+  eq(decodedAm4!.payload.length, 4, 'the AM4 query payload is carried (len == 4 on the AM4 plane)');
 });
 
-// 11. The walk sends only action 0x0D frames and returns the documented records.
+// 10b. Every frame the VP4 read surface can emit is the len == 0 read branch.
+cases.push(() => {
+  const frames: Array<[string, readonly number[]]> = [
+    ['buildVp4ReadRequest', buildVp4ReadRequest({ effectId: 12, paramId: AM4_PARAM_COUNT_PID_HIGH, typecode: 0x0d })],
+    ['structure GET', buildVp4GetStructureBlob()],
+    ['block descriptor', buildVp4DefinitionRequests().blockDescriptor(3)],
+  ];
+  for (const [label, frame] of frames) {
+    eq([frame[14], frame[15]], [0, 0], `${label}: the VP4 14-bit len tag must be 0`);
+  }
+});
+
+// 10c. M1b — a model-0x14 reply with len != 0 is a write echo, never a read reply.
+cases.push(() => {
+  // Take a valid AM4 4-byte-payload read, retarget it to 0x14 and re-checksum:
+  // that is exactly the frame class the old walk could mint/accept.
+  const am4 = buildAm4ReadFrame(AM4_READ_MODEL_AM4, 3, AM4_PARAM_DEFINITION_PID_HIGH, AM4_READ_ACTION_LONG, Uint8Array.of(1, 0, 0, 0));
+  const echo = [...am4];
+  echo[4] = VP4_READ_MODEL_VP4;
+  echo[echo.length - 2] = fractalChecksum(echo.slice(0, echo.length - 2));
+  eq(parseAm4ReadFrame(echo), null, 'a 0x14 reply with len != 0 must be rejected as a read reply');
+  assert(parseAm4ReadFrame(am4) !== null, 'the same AM4 reply stays a valid read');
+});
+
+// 11. M1 — the VP4 walk refuses BEFORE sending (no frame, no write-class request).
 cases.push(async () => {
   const { transport, sent } = makeWalkTransport();
-  const result = await walkVp4Definitions(transport, { blocks: [12] });
-  eq(result.blocksRead, 1, 'one block descriptor read');
-  eq(result.paramsRead, 2, 'two parameter definitions read');
-  eq(result.records.length, 2, 'two records');
-  eq(result.records[0]!.id, 0, 'record ids are the requested param indices');
-  eq(result.records[0]!.section, 12, 'section defaults to the block id');
-  eq(result.records[0]!.kind, 'enum', 'a label-gated definition becomes an enum record');
-  eq((result.records[0] as { values?: readonly string[] }).values, ['Off', 'Off', 'Off'], 'labels arrive in ordinal order');
-  assert(sent.length >= 3, 'descriptor + definitions + labels were sent');
-  for (const frame of sent) {
-    const parsed = parseAm4ReadFrame(frame);
-    assert(parsed !== null, `walk sent a non-read frame: ${hex(frame)}`);
-    eq(parsed!.model, VP4_MODEL_ID, 'every walk frame is model 0x14');
-    eq(parsed!.action, AM4_READ_ACTION_LONG, 'every walk frame is action 0x0D');
+  let err: unknown;
+  try {
+    await walkVp4Definitions(transport, { blocks: [12] });
+  } catch (e) {
+    err = e;
   }
+  assert(err instanceof Vp4WriteClassFrameError, 'the VP4 walk must refuse with the write-class error');
+  eq(sent.length, 0, 'the walk must refuse before a single frame is sent');
   eq(VP4_READ_OPS['definition-walk'].reply, 'gated', 'the walk reply decode is GATED for VP4');
+  eq(VP4_READ_OPS['definition-walk'].request, 'gated', 'the walk REQUEST is gated too (write-class payload)');
 });
 
-// 12. The walk pins model 0x14 (a caller cannot re-point it) and shares the parsers.
+// 12. The walk pins the refusal (a caller-supplied model cannot re-point it) and
+//     the parsers stay shared with the AM4 path.
 cases.push(async () => {
   const { transport, sent } = makeWalkTransport();
-  // A caller-supplied model must not leak into the wire: the adapter overwrites
-  // it, and the shared walk would otherwise build 0x10/0x15 frames here.
-  await walkVp4Definitions(transport, { blocks: [4], model: 0x10 } as never);
-  assert(sent.length > 0, 'the walk must send frames');
-  for (const frame of sent) {
-    eq(frame[4], VP4_MODEL_ID, 'the adapter pins the model byte at 0x14');
+  let err: unknown;
+  try {
+    await walkVp4Definitions(transport, { blocks: [4], model: 0x10 } as never);
+  } catch (e) {
+    err = e;
   }
+  assert(err instanceof Vp4WriteClassFrameError, 'the adapter still refuses when a caller supplies another model');
+  eq(sent.length, 0, 'the adapter refusal is before the wire');
   eq(VP4_DEFINITION_PARSERS.paramDefinition, parseParamDefinition, 'parsers are the shared ones');
 });
 
@@ -504,6 +545,7 @@ cases.push(() => {
   eq(VP4_READ_OPS['read-envelope'].reply, 'gated', 'read-envelope reply is gated');
   eq(VP4_READ_OPS['read-envelope'].request, 'validated', 'read-envelope request is validated');
   eq(VP4_READ_OPS['definition-walk'].reply, 'gated', 'definition-walk reply is gated');
+  eq(VP4_READ_OPS['definition-walk'].request, 'gated', 'definition-walk request is gated (write-class payload)');
   const gates = VP4_READ_GATES.join(' ');
   for (const required of ['VP4-F7', 'WRITES', 'PRESET BODY', 'DISCRETE SET', 'TELEMETRY', 'CAB/IR', 'FIRMWARE IMAGE', 'DEFINITION-WALK REPLIES']) {
     assert(gates.includes(required), `the gate list must keep "${required}"`);

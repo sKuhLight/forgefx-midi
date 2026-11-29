@@ -23,13 +23,19 @@
  * `test/core/registry/import-graph.test.ts`). The adapter is allowed to
  * combine the two planes; the planes themselves stay separated.
  *
- * READ-ONLY BY CONSTRUCTION.
+ * READ-ONLY BY CONSTRUCTION — which on the VP4 plane means `len == 0`.
  *   • The structure read sends one fixed, capture-derived 18-byte GET.
- *   • `buildVp4ReadRequest` delegates to `buildAm4ReadFrame`, which REFUSES
- *     every action outside {0x0D long read, 0x12 name read} — there is no
- *     builder here that can emit tc 0x01/0x02 (SET), 0x1b (SAVE) or 0x03..0x06.
- *   • `walkVp4Definitions` delegates to `am4DefinitionWalk`, which sends only
- *     action 0x0D frames.
+ *   • `buildVp4ReadRequest` delegates to `buildAm4ReadFrame`. That envelope refuses
+ *     every action outside {0x0D long read, 0x12 name read} on BOTH models, and on
+ *     model 0x14 it ADDITIONALLY refuses a non-empty payload: VP4 fn-1 has no
+ *     action byte and the firmware selects READ vs WRITE on `len` alone (fw 4.04
+ *     `0x8001113c`; registry `vp4-length-header`). Every frame this module can
+ *     emit at model 0x14 therefore carries `len == 0`, the read branch. There is
+ *     no builder here that can emit tc 0x01/0x02 (SET), 0x1b (SAVE) or 0x03..0x06.
+ *   • `walkVp4Definitions` is GATED (`VP4_READ_OPS['definition-walk']`): the
+ *     AM4-shaped definition/label query needs a 4/8-byte payload, which is a
+ *     write-class frame on the VP4 plane. It refuses model 0x14 before sending —
+ *     see `Vp4WriteClassFrameError`.
  *   No write path is added for the VP4 by this module.
  *
  * WHAT IS VALIDATED OFFLINE (see `test/gen3/vp4/adapter-reads.test.ts`):
@@ -78,10 +84,14 @@ import type { Vp4StructureBlob } from '../../gen3/vp4/index.js';
 import {
   AM4_READ_ACTIONS,
   VP4_READ_MODEL_VP4,
+  Vp4WriteClassFrameError,
   buildAm4ReadFrame,
   isAm4ReadModel,
 } from '../../am4/readFrame.js';
 import type { Am4ReadTransport } from '../../am4/readFrame.js';
+
+/** The typed refusal raised when a VP4 "read" would be a write-class frame (M1). */
+export { Vp4WriteClassFrameError };
 import {
   AM4_PARAM_COUNT_PID_HIGH,
   AM4_PARAM_DEFINITION_PID_HIGH,
@@ -105,7 +115,12 @@ import type {
 /** Response window for the single-round-trip structure read (ms). */
 const STRUCTURE_READ_TIMEOUT_MS = 800;
 
-/** The read actions the fn-0x01 envelope can build (read-only by construction). */
+/**
+ * The AM4 read actions the shared envelope can build. On model 0x14 these two
+ * values land in the VP4 `tc` field; they are NOT a VP4 read classifier — the
+ * VP4 read/write decision is `len` (0 = read), not `tc`. Kept as a named export
+ * so a consumer sees the exact action set the envelope enforces.
+ */
 export const VP4_READ_ACTIONS: readonly number[] = AM4_READ_ACTIONS;
 
 /** The three definition-walk pseudo-registers (`pidHigh` on the envelope). */
@@ -159,17 +174,21 @@ export const VP4_READ_OPS: Readonly<Record<Vp4ReadOpId, Vp4ReadOpStatus>> = Obje
     request: 'validated',
     reply: 'gated',
     note:
-      'fn-0x01 READ envelope (actions 0x0D/0x12 only). Request shape = the VP4 stub\'s five 14-bit fields; the ' +
-      'reply record layouts are AM4-decoded with no VP4 capture, and a 4-byte payload\'s packing is the open ' +
-      'VP4-F7 question.',
+      'fn-0x01 READ envelope (actions 0x0D/0x12 only, len == 0 only). A non-empty payload is refused ' +
+      'as write-class on VP4: the firmware selects READ vs WRITE on len (fw 4.04 0x8001113c). Request ' +
+      'shape = the VP4 stub\'s five 14-bit fields; the reply record layouts are AM4-decoded with no VP4 ' +
+      'capture.',
   }),
   'definition-walk': Object.freeze({
-    request: 'validated',
+    request: 'gated',
     reply: 'gated',
     note:
-      'AM4/VP4 definition walk at model 0x14: block descriptor (0x7DD), parameter definition (0x7DC) and enum ' +
-      'label (0x7EB) reads. The walk only sends action 0x0D frames; the RECORDS it returns are AM4-shaped and ' +
-      'unvalidated for VP4 — treat them as a hypothesis, never as VP4-true calibration.',
+      'GATED, not a read: the AM4/VP4 definition walk queries pseudo-registers 0x7DD (block descriptor), ' +
+      '0x7DC (parameter definition) and 0x7EB (label) with 0- and 4/8-byte payloads. On AM4 an action byte ' +
+      'makes that a read; VP4 fn-1 has no action byte and routes len != 0 to its WRITE branch (fw 4.04 ' +
+      '0x8001113c), with only eid 0xCE special-cased first. No VP4 capture proves a pseudo-register read ' +
+      'branch, so walkVp4Definitions refuses model 0x14 before sending. The zero-payload block-descriptor ' +
+      'request (len == 0) is read-class and still buildable, but its reply layout is AM4-decoded/unvalidated.',
   }),
 });
 
@@ -181,6 +200,7 @@ export const VP4_READ_OPS: Readonly<Record<Vp4ReadOpId, Vp4ReadOpStatus>> = Obje
 export const VP4_READ_GATES: readonly string[] = Object.freeze([
   'VP4-F7: the 5-septet value bit order is OPEN (4-in-5 LSB + swap ⇒ 0.515625 vs MSB-first ⇒ 1.0f). No value is calibrated; the value codec stays unqualified.',
   'WRITES: set_block/apply_preset (placement value→slot math), switch_scene (value↔scene mapping), switch_preset and rename stay gated; the write_allowlist is unchanged by this module.',
+  'DEFINITION-WALK REQUESTS: gated — the 0x7DC/0x7EB query payloads turn the AM4-shaped read into a VP4 write-class frame (len != 0; fw 4.04 0x8001113c). walkVp4Definitions refuses model 0x14 until a VP4 definition-read capture exists.',
   'PRESET BODY: the stored-dump BODY layout for model 0x14 is undecoded — getProfile() has no 0x14 profile and refuses, so only the dump FRAMING is exposed.',
   'DISCRETE SET: the enum ordinal→wire value path is undecoded (only continuous knob writes have a captured shape).',
   'TELEMETRY: no VP4 telemetry poll/reply is decoded (static absence only on the device).',
@@ -192,18 +212,18 @@ export const VP4_READ_GATES: readonly string[] = Object.freeze([
 /**
  * Build one fn-0x01 READ request for model 0x14. Delegates to the shared
  * AM4/VP4 read envelope, so the action is restricted to `VP4_READ_ACTIONS`
- * ({0x0D, 0x12}) — a SET/SAVE action throws inside the envelope builder and
- * no write can be built through this function.
+ * ({0x0D, 0x12}) and the payload MUST be empty: on the VP4 plane `len != 0`
+ * selects the firmware's WRITE branch, so a payload-bearing request throws
+ * `Vp4WriteClassFrameError` instead of emitting a write-class frame.
  *
  * `effectId`/`paramId` are 14-bit; `typecode` is the 14-bit field the VP4
- * firmware stub calls `tc`; `payload` is packed with the shared chunked 8→7
- * packer (its byte reading for a 4-byte payload is the open VP4-F7 question —
- * see `VP4_READ_OPS`).
+ * firmware stub calls `tc`.
  */
 export function buildVp4ReadRequest(opts: {
   effectId: number;
   paramId: number;
   typecode: number;
+  /** MUST be absent/empty: a non-empty payload is write-class on VP4. */
   payload?: Uint8Array;
 }): readonly number[] {
   if (!isAm4ReadModel(VP4_READ_MODEL_VP4)) {
@@ -223,6 +243,11 @@ export function buildVp4ReadRequest(opts: {
 /**
  * The definition-walk request builders, bound to model 0x14 (the shared
  * builders default to 0x15). Pure: no transport is touched here.
+ *
+ * `blockDescriptor` carries no payload (`len == 0`) and is therefore read-class.
+ * `paramDefinition`/`paramLabel` carry the 4/8-byte AM4 query payload, which is
+ * write-class on the VP4 plane and throws `Vp4WriteClassFrameError` — exactly
+ * as `walkVp4Definitions` refuses the walk.
  */
 export function buildVp4DefinitionRequests(): {
   blockDescriptor(block: number): readonly number[];
@@ -238,18 +263,24 @@ export function buildVp4DefinitionRequests(): {
 }
 
 /**
- * Run the READ-ONLY definition walk against a model-0x14 unit over the shared
- * `Am4ReadTransport` seam (`{ request(query) }`, which a `LiveTransport` is
- * structurally assignable to).
+ * The VP4 definition walk is GATED: it refuses model 0x14 before any frame is
+ * sent. The walk needs a 4/8-byte definition/label query, and on the VP4 plane
+ * a fn-1 frame with `len != 0` is the firmware's WRITE branch (fw 4.04
+ * `0x8001113c`; only eid 0xCE is special-cased first). The AM4-shaped query is
+ * a read only because AM4 has an explicit action byte. Closing this needs one
+ * VP4 definition-read capture (or the firmware branch past `0x800114ec`).
  *
- * Only action 0x0D frames are ever sent. The returned records are AM4-shaped:
- * they are useful as a HYPOTHESIS about the VP4's definition registers and
- * must not be presented as VP4-true calibration (`VP4_READ_OPS['definition-walk']`).
+ * The zero-payload block-descriptor request (`buildVp4DefinitionRequests()
+ * .blockDescriptor`) is read-class and can still be built, but the walk as a
+ * whole is not exposed. The reply records are AM4-shaped either way
+ * (`VP4_READ_OPS['definition-walk']`).
  */
 export function walkVp4Definitions(
   transport: Am4ReadTransport,
   opts: Omit<Am4DefinitionWalkOptions, 'model'>,
 ): Promise<Am4DefinitionWalkResult> {
+  // am4DefinitionWalk refuses 0x14 at its entry (rejected promise), so the
+  // advertised VP4 walk can never emit a write-class frame.
   return am4DefinitionWalk(transport, { ...opts, model: VP4_READ_MODEL_VP4 });
 }
 

@@ -371,8 +371,9 @@ export {
   buildAm4ReadFrame,
   parseAm4ReadFrame,
   requestAm4Read,
+  Vp4WriteClassFrameError,
 } from './readFrame.js';
-export type { Am4ReadFrame, Am4ReadTransport, Am4ReadOptions, Am4ReadStats } from './readFrame.js';
+export type { Am4ReadFrame, Am4ReadTransport, Am4ReadOptions, Am4ReadStats, Vp4WriteClassRefusal } from './readFrame.js';
 export {
   AM4_CAB_NAME_PID_LOW,
   AM4_CAB_NAME_PID_HIGH,

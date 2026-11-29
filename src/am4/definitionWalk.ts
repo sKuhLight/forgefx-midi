@@ -1,7 +1,7 @@
 /**
- * AM4 / VP4 READ-ONLY definition walk.
+ * AM4 READ-ONLY definition walk — VP4 gated (its query payload is write-class).
  *
- * The AM4/VP4 definition path builds its `effectDefinitions_*.cache` from three plain `func 0x01 /
+ * The AM4 definition path builds its `effectDefinitions_*.cache` from three plain `func 0x01 /
  * action 0x0D` reads whose `pidHigh` selects a pseudo-register:
  *
  *   | purpose                    | pidHigh | payload                  | reply payload |
@@ -12,10 +12,17 @@
  *
  * There is NO paging and no sentinel: a block holds exactly the parameter count its descriptor
  * reports (0 = the block has none), and the label pass runs `stringIndex = min..max` of the
- * definition it belongs to. One request is outstanding at a time. The whole path is read-only:
- * this module builds through `buildAm4ReadFrame` (./readFrame.ts), which refuses every action
- * outside `{0x0D, 0x12}` and has no write twin. `selfDescribe` / `fullCapture` write paths are
- * never enabled from here.
+ * definition it belongs to. One request is outstanding at a time. On **AM4** the whole path is
+ * read-only: this module builds through `buildAm4ReadFrame` (./readFrame.ts), which refuses every
+ * action outside `{0x0D, 0x12}` and has no write twin. `selfDescribe` / `fullCapture` write paths
+ * are never enabled from here.
+ *
+ * **On VP4 this walk is REFUSED** ({@link Vp4WriteClassFrameError}). The AM4 action byte is what
+ * makes the 4-byte query payload a read; VP4 fn-1 has no action byte and selects READ vs WRITE on
+ * `len`, so the same `0x7DC`/`0x7EB` query is a write-class frame there (fw 4.04 `0x8001113c`;
+ * `devices/vp4/PROTOCOL-DISCOVERY.md` §5). `am4DefinitionWalk` therefore refuses model 0x14 before
+ * sending anything, and `src/devices/gen3/vp4Reads.ts` gates its VP4 wrapper with that reason.
+ * Closing this needs one VP4 definition-read capture (or the firmware branch past `0x800114ec`).
  *
  * Definition payload (40 bytes, little-endian):
  *
@@ -42,7 +49,8 @@
 import type { CacheRecord } from '../cache/types.js';
 import {
   AM4_READ_ACTION_LONG,
-  AM4_READ_MODEL_AM4,
+  VP4_READ_MODEL_VP4,
+  Vp4WriteClassFrameError,
   buildAm4ReadFrame,
   isAm4ReadModel,
   requestAm4Read,
@@ -81,8 +89,12 @@ function checkModel(model: number): void {
 /**
  * Build the block-descriptor READ: `action 0x0D`, `pidHigh 0x07DD`, no payload. The reply carries
  * the block's parameter count (`parseBlockDescriptor`).
+ *
+ * `model` is REQUIRED (C2): the helper serves AM4 `0x15` and VP4 `0x14`, and a module default
+ * would let a VP4 caller silently target AM4. (VP4 payload-bearing definition reads are refused
+ * by {@link buildAm4ReadFrame}; this zero-payload form is read-class but its reply is unvalidated.)
  */
-export function buildReadBlockDescriptor(blockPidLow: number, model = AM4_READ_MODEL_AM4): number[] {
+export function buildReadBlockDescriptor(blockPidLow: number, model: number): number[] {
   checkModel(model);
   return buildAm4ReadFrame(model, blockPidLow, AM4_PARAM_COUNT_PID_HIGH, AM4_READ_ACTION_LONG);
 }
@@ -90,8 +102,11 @@ export function buildReadBlockDescriptor(blockPidLow: number, model = AM4_READ_M
 /**
  * Build one parameter-definition READ: `action 0x0D`, `pidHigh 0x07DC`, payload = the parameter's
  * index inside the block. The reply is the 40-byte definition record (`parseParamDefinition`).
+ *
+ * `model` is REQUIRED (C2). At model 0x14 this throws: the 4-byte payload is write-class on the
+ * VP4 plane ({@link Vp4WriteClassFrameError}).
  */
-export function buildReadParamDefinition(blockPidLow: number, paramIndex: number, model = AM4_READ_MODEL_AM4): number[] {
+export function buildReadParamDefinition(blockPidLow: number, paramIndex: number, model: number): number[] {
   checkModel(model);
   return buildAm4ReadFrame(model, blockPidLow, AM4_PARAM_DEFINITION_PID_HIGH, AM4_READ_ACTION_LONG, u32Payload(paramIndex));
 }
@@ -99,8 +114,11 @@ export function buildReadParamDefinition(blockPidLow: number, paramIndex: number
 /**
  * Build one enum-label READ: `action 0x0D`, `pidHigh 0x07EB`, payload = `{u32 paramIndex,
  * u32 stringIndex}`. `stringIndex` is the parameter's RAW VALUE (`min..max`), not a list index.
+ *
+ * `model` is REQUIRED (C2). At model 0x14 this throws: the 8-byte payload is write-class on the
+ * VP4 plane ({@link Vp4WriteClassFrameError}).
  */
-export function buildReadParamLabel(blockPidLow: number, paramIndex: number, stringIndex: number, model = AM4_READ_MODEL_AM4): number[] {
+export function buildReadParamLabel(blockPidLow: number, paramIndex: number, stringIndex: number, model: number): number[] {
   checkModel(model);
   const payload = new Uint8Array(8);
   const dv = new DataView(payload.buffer);
@@ -198,8 +216,8 @@ export function parseParamLabel(payload: Uint8Array): Am4ParamLabel | null {
 export interface Am4DefinitionWalkOptions extends Am4ReadOptions {
   /** Block `pidLow` addresses to read, in walk order (the walk uses one base per block window). */
   blocks: readonly number[];
-  /** AM4 `0x15` (default) or VP4 `0x14`. */
-  model?: number;
+  /** AM4 `0x15` — REQUIRED (C2); VP4 `0x14` is refused ({@link Vp4WriteClassFrameError}). */
+  model: number;
   /** `pidLow` → cache section tag, when the caller knows the block's section (default: `pidLow`). */
   sections?: Readonly<Record<number, number>>;
   /** Walk label lists (default true). */
@@ -270,8 +288,15 @@ function definitionRecord(section: number, paramIndex: number, d: Am4ParamDefini
  * `def` is copied verbatim from the wire, exactly as the cache stores it.
  */
 export async function am4DefinitionWalk(transport: Am4ReadTransport, opts: Am4DefinitionWalkOptions): Promise<Am4DefinitionWalkResult> {
-  const model = opts.model ?? AM4_READ_MODEL_AM4;
+  const model = opts.model;
   checkModel(model);
+  // M1 — this walk needs a 4/8-byte definition/label QUERY payload. On the AM4
+  // plane (`action 0x0D`) that is a read; on the VP4 plane the same bytes are
+  // write-class (`len != 0` selects the firmware's WRITE branch). Refuse before
+  // any frame is sent so the advertised read path can never emit one.
+  if (model === VP4_READ_MODEL_VP4) {
+    throw new Vp4WriteClassFrameError({ what: 'am4DefinitionWalk (model 0x14)' });
+  }
   const sectionOf = (block: number): number => opts.sections?.[block] ?? block;
   const readLabels = opts.readLabels ?? true;
   const enumCap = opts.enumCountCap ?? 1024;

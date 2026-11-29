@@ -1,5 +1,5 @@
 /**
- * AM4 / VP4 read-only definition walk and special-table reads.
+ * AM4 read-only definition walk and special-table reads (VP4 definition walk GATED).
  *
  * The driver walks `func 0x01 / action 0x0D` pseudo-registers — `0x07DD` (block descriptor, the
  * device-supplied parameter count), `0x07DC` (40-byte definition record) and `0x07EB` (one label,
@@ -170,6 +170,7 @@ export async function runAm4DefinitionWalk(): Promise<void> {
       'AM4_READ_ACTION_NAME',
       'AM4_READ_MODEL_AM4',
       'VP4_READ_MODEL_VP4',
+      'Vp4WriteClassFrameError',
       'buildAm4ReadFrame',
       'isAm4ReadModel',
       'parseAm4ReadFrame',
@@ -192,7 +193,7 @@ export async function runAm4DefinitionWalk(): Promise<void> {
     if (keysOf(am4Special).join(',') !== expectedSpecial.join(',')) fail(`specialTables exports: ${keysOf(am4Special).join(',')}`);
     for (const name of [...keysOf(definitionWalk), ...keysOf(readFrame), ...keysOf(am4Special)]) {
       if (/^(set|write|save|rename|toggle|nudge|delete|erase|load|switch)/i.test(name)) fail(`a write-like export appeared: ${name}`);
-      if (!/^(AM4_|VP4_|am4|buildRead|buildAm4Read|parse|readAm4|requestAm4Read|isAm4Read)/.test(name)) fail(`unexpected export on the read-only surface: ${name}`);
+      if (!/^(AM4_|VP4_|Vp4|am4|buildRead|buildAm4Read|parse|readAm4|requestAm4Read|isAm4Read)/.test(name)) fail(`unexpected export on the read-only surface: ${name}`);
     }
   }
   console.log('  am4/definition-walk: the three modules expose only read/poll/parse functions and constants — the exact surface is pinned, nothing write-like can be added silently');
@@ -228,7 +229,7 @@ export async function runAm4DefinitionWalk(): Promise<void> {
   // ---- Case 3: the documented cab-name frame is byte-exact --------------------------------
   {
     const want = [0xf0, 0x00, 0x01, 0x74, 0x15, 0x01, 0x3e, 0x00, 0x0c, 0x00, 0x12, 0x00, 0x00, 0x00, 0x04, 0x00, 0x0a, 0x40, 0x00, 0x00, 0x00, 0x7f, 0xf7];
-    const got = buildReadAm4CabName(0x15);
+    const got = buildReadAm4CabName(0x15, AM4_READ_MODEL_AM4);
     if (got.length !== want.length || got.some((b, i) => b !== want[i])) fail(`cab-name frame ${got.map((b) => b.toString(16).padStart(2, '0')).join(' ')}`);
     if (AM4_CAB_NAME_PID_LOW !== 0x3e || AM4_CAB_NAME_PID_HIGH !== 0x0c) fail('cab-name register constants changed');
   }
@@ -236,20 +237,35 @@ export async function runAm4DefinitionWalk(): Promise<void> {
 
   // ---- Case 4: the three definition builders target the right pseudo-registers -------------
   {
-    const descriptor = buildReadBlockDescriptor(0x3a);
+    const descriptor = buildReadBlockDescriptor(0x3a, AM4_READ_MODEL_AM4);
     const d = parseAm4ReadFrame(descriptor);
     if (!d || d.pidLow !== 0x3a || d.pidHigh !== AM4_PARAM_COUNT_PID_HIGH || d.action !== AM4_READ_ACTION_LONG || d.payload.length !== 0) fail(`descriptor query ${JSON.stringify(d && { ...d, payload: d.payload.length })}`);
-    const definition = parseAm4ReadFrame(buildReadParamDefinition(0x3a, 10));
+    const definition = parseAm4ReadFrame(buildReadParamDefinition(0x3a, 10, AM4_READ_MODEL_AM4));
     if (!definition || definition.pidLow !== 0x3a || definition.pidHigh !== AM4_PARAM_DEFINITION_PID_HIGH || definition.payload.length !== 4) fail('definition query shape');
     if (new DataView(definition.payload.buffer, definition.payload.byteOffset, 4).getUint32(0, true) !== 10) fail('definition payload is not the u32 param index');
-    const label = parseAm4ReadFrame(buildReadParamLabel(0x3a, 10, 0x1f4));
+    const label = parseAm4ReadFrame(buildReadParamLabel(0x3a, 10, 0x1f4, AM4_READ_MODEL_AM4));
     if (!label || label.pidHigh !== AM4_PARAM_LABEL_PID_HIGH || label.payload.length !== 8) fail('label query shape');
     if (new DataView(label.payload.buffer, label.payload.byteOffset, 8).getUint32(0, true) !== 10 || new DataView(label.payload.buffer, label.payload.byteOffset, 8).getUint32(4, true) !== 0x1f4) fail('label payload is not {paramIndex, stringIndex}');
-    // VP4 carries its own model byte on the same registers.
-    const vp4 = parseAm4ReadFrame(buildReadParamDefinition(0x76, 3, VP4_READ_MODEL_VP4));
-    if (!vp4 || vp4.model !== VP4_READ_MODEL_VP4 || vp4.pidHigh !== AM4_PARAM_DEFINITION_PID_HIGH) fail('VP4 definition query');
+    // M1: the SAME 4-byte query on model 0x14 is write-class and is refused, so the
+    // VP4 definition walk cannot be built from these helpers.
+    for (const build of [
+      () => buildReadParamDefinition(0x76, 3, VP4_READ_MODEL_VP4),
+      () => buildReadParamLabel(0x76, 3, 0, VP4_READ_MODEL_VP4),
+    ]) {
+      let err: unknown;
+      try {
+        build();
+      } catch (e) {
+        err = e;
+      }
+      if (!(err instanceof readFrame.Vp4WriteClassFrameError)) fail('a payload-bearing VP4 definition query must be refused as write-class');
+    }
+    // The zero-payload block descriptor is read-class on VP4 (len == 0).
+    const vp4Descriptor = parseAm4ReadFrame(buildReadBlockDescriptor(0x76, VP4_READ_MODEL_VP4));
+    if (!vp4Descriptor || vp4Descriptor.model !== VP4_READ_MODEL_VP4 || vp4Descriptor.pidHigh !== AM4_PARAM_COUNT_PID_HIGH) fail('VP4 block-descriptor query');
+    if (vp4Descriptor.payload.length !== 0) fail('the VP4 block descriptor must be a len == 0 GET');
   }
-  console.log('  am4/definition-walk: descriptor 0x07DD (no payload), definition 0x07DC (u32 index), label 0x07EB ({index, ordinal}) build for AM4 and VP4');
+  console.log('  am4/definition-walk: descriptor 0x07DD (no payload) builds for AM4 and VP4; definition 0x07DC / label 0x07EB build for AM4 and are REFUSED on VP4 (len != 0 = write-class)');
 
   // ---- Case 5: the block descriptor and its count -----------------------------------------
   {
@@ -325,7 +341,7 @@ export async function runAm4DefinitionWalk(): Promise<void> {
       }
       return null;
     });
-    const result = await am4DefinitionWalk(dev, { blocks: [block, 0x3b], sections: { [block]: 10, 0x3b: 10 }, sleep: noSleep });
+    const result = await am4DefinitionWalk(dev, { blocks: [block, 0x3b], sections: { [block]: 10, 0x3b: 10 }, sleep: noSleep, model: AM4_READ_MODEL_AM4 });
     if (result.records.length !== 3 || result.blocksRead !== 2 || result.paramsRead !== 3) fail(`walk outcome ${JSON.stringify({ ...result, records: result.records.length })}`);
     if (result.labelLists !== 1 || result.labelsRead !== 3) fail(`label accounting ${JSON.stringify({ labelLists: result.labelLists, labelsRead: result.labelsRead })}`);
     const amp = result.records.filter((r) => r.section === 10);
@@ -347,7 +363,7 @@ export async function runAm4DefinitionWalk(): Promise<void> {
       }
       return null;
     });
-    const fr = await am4DefinitionWalk(fractional, { blocks: [block], sleep: noSleep });
+    const fr = await am4DefinitionWalk(fractional, { blocks: [block], sleep: noSleep, model: AM4_READ_MODEL_AM4 });
     const frRec = fr.records[0];
     if (!frRec || frRec.kind !== 'enum' || frRec.values.join(',') !== 'R0,R1,R2,R3') fail(`fractional max: ${JSON.stringify(frRec)}`);
   }
@@ -370,7 +386,7 @@ export async function runAm4DefinitionWalk(): Promise<void> {
       }
       return null;
     });
-    const result = await am4DefinitionWalk(dev, { blocks: [block], retries: 0, sleep: noSleep });
+    const result = await am4DefinitionWalk(dev, { blocks: [block], retries: 0, sleep: noSleep, model: AM4_READ_MODEL_AM4 });
     if (result.paramsRead !== 1 || result.records.length !== 1) fail(`lost definition kept ${result.records.length} records / ${result.paramsRead} params`);
     if (result.lostReplies !== 1 || result.malformedReplies !== 1) fail(`loss accounting ${JSON.stringify({ lost: result.lostReplies, malformed: result.malformedReplies })}`);
     const rec = result.records[0];
@@ -393,10 +409,10 @@ export async function runAm4DefinitionWalk(): Promise<void> {
     if (parseAm4CabNameReply(new Uint8Array(31)) !== null) fail('a short name payload must be rejected');
     if (AM4_CAB_SCRATCHPAD_INDICES.join(',') !== '256,257') fail('scratchpad indices changed');
     // The register's index space ends at 0x101 (User 0..255 + two scratchpads).
-    if (buildReadAm4CabName(0x101).length !== 23) fail('the last valid cab-name slot must build a 23-byte frame');
+    if (buildReadAm4CabName(0x101, AM4_READ_MODEL_AM4).length !== 23) fail('the last valid cab-name slot must build a 23-byte frame');
     let threw = false;
     try {
-      buildReadAm4CabName(0x102);
+      buildReadAm4CabName(0x102, AM4_READ_MODEL_AM4);
     } catch {
       threw = true;
     }
@@ -411,7 +427,7 @@ export async function runAm4DefinitionWalk(): Promise<void> {
       const slot = new DataView(q.payload.buffer, q.payload.byteOffset, 4).getUint32(0, true);
       return am4Frame(q.model, q.pidLow, q.pidHigh, q.action, cabNamePayload(slot === 0 ? 'IR one' : slot === 1 ? '<EMPTY>' : 'SP', slot === 0 ? 2 : 0xff));
     });
-    const read = await readAm4CabNames(dev, [0, 1], { retries: 0, sleep: noSleep });
+    const read = await readAm4CabNames(dev, AM4_READ_MODEL_AM4, [0, 1], { retries: 0, sleep: noSleep });
     if (read.entries.length !== 2 || read.entries[0]!.name !== 'IR one' || read.entries[0]!.attribute !== 2 || read.entries[1]!.name !== '<EMPTY>') fail(`cab read ${JSON.stringify(read.entries)}`);
     if (dev.sent.some((q) => q.action !== AM4_READ_ACTION_NAME)) fail('the cab reader sent a non-0x12 action');
     const table = am4CabBankTable(read.entries, 11, 0xfff0);
@@ -420,7 +436,7 @@ export async function runAm4DefinitionWalk(): Promise<void> {
     const partial = am4CabBankTable([{ slot: 0, name: 'IR one', attribute: 2 }, { slot: 1, name: 'IR two' }], 11, 0xfff0);
     if (partial !== null) fail('a bank with an unknown attribute must not become a table');
     // The scratchpad read uses the same op at indices 0x100 / 0x101.
-    const pads = await readAm4CabNames(dev, AM4_CAB_SCRATCHPAD_INDICES, { retries: 0, sleep: noSleep });
+    const pads = await readAm4CabNames(dev, AM4_READ_MODEL_AM4, AM4_CAB_SCRATCHPAD_INDICES, { retries: 0, sleep: noSleep });
     if (pads.entries.length !== 2 || pads.entries[0]!.slot !== 0x100 || pads.entries[1]!.slot !== 0x101) fail('scratchpad read');
   }
   console.log('  am4/definition-walk: readAm4CabNames reads the User bank one slot at a time (action 0x12) and builds 0xFFF0 only when every attribute is known');

@@ -227,6 +227,11 @@ export type {
   EditorControlEntry,
 } from './editorControlLabels.js';
 export { SYMBOLIC_IDS_BY_BLOCK } from './symbolicIds.js';
+
+// Editor-derived SUPPLEMENTARY metadata (tier C: no wire id, never in
+// KNOWN_PARAMS): 7 controls the wire catalogue lacks + 11 label refinements.
+export { AM4_EDITOR_SUPPLEMENTARY } from './editorSupplementary.js';
+export type { EditorSupplementaryEntry } from '../editorSupplementary.js';
 export {
   PARAMETER_BRIDGE,
   PARAMETER_BRIDGE_FIRMWARE,

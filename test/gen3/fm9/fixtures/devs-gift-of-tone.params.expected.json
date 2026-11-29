@@ -7924,6 +7924,15 @@
           "value": null,
           "unit": "enum",
           "enumLabel": "#32767"
+        },
+        {
+          "paramId": 90,
+          "name": "DELAY_DRYDIFFUSE",
+          "label": "Dry Diffusion",
+          "kind": "float",
+          "raw": 0,
+          "value": 0,
+          "unit": "unverified"
         }
       ]
     },
@@ -8717,6 +8726,16 @@
           "raw": 32767,
           "value": 5,
           "unit": "numeric"
+        },
+        {
+          "paramId": 43,
+          "name": "FUZZ_OVERSAMPLE",
+          "label": "Oversampling",
+          "kind": "enum",
+          "raw": 47330,
+          "value": null,
+          "unit": "enum",
+          "enumLabel": "#47330"
         }
       ]
     }

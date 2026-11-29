@@ -66,7 +66,7 @@ Legend: ✅ complete · 🟡 partial · ⚠️ sparse/stub · ⛔ absent
 
 | | III `0x10` | FM3 `0x11` | FM9 `0x12` | VP4 `0x14` | AM4 `0x15` |
 |---|---|---|---|---|---|
-| Families / params | 48 / 2216 | 47 / 2021 | 47 / 2052 | 48 / 1690 | 20 / 909 |
+| Families / params | 48 / 2216 | 47 / 2021 | 47 / 2063 | 48 / 1690 | 20 / 909 |
 | Params present | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Ranges (display calib.) | ✅ 2111 rows (1468 informative floats + 591 enums)¹ | ✅ 1831 (~91%) | ✅ 1902 rows (fw 76p0 regen)¹ | ⛔ 0 | ✅ 909 (100%) |
 | Type rosters | ✅ all fam² | ✅ all fam² | ✅ all fam² | ⛔ 0 | ✅ 17 |
@@ -180,7 +180,8 @@ the 2026-07-17 rig captures exercise the model-byte echo, fn 0x01 continuous set
 channel reads and the live 0x2E grid, but writes are not hardware-qualified, the
 ranges/enums/rosters are editor-derived from the 76p0 cache, and 37 of 53 firmware
 dispatch slots are unresolved.
-**Present:** 2052 params (47 families); **complete device-true enum vocabulary**
+**Present:** 2063 params (47 families; 2052 generator rows + 11 editor-name joins — see
+below); **complete device-true enum vocabulary**
 (`FM9_ENUM_OVERRIDES`, now FAMILY-shaped like FM3's: 539 lists / 38 families, fw 76p0 — every
 former gap closed: the 16 missing type rosters, the FILTER 1-entry stub, all non-type enums);
 ranges regenerated from the 76p0 cache (1902 rows; amp roster grew 331→336, drive 86→87);
@@ -195,6 +196,13 @@ editor layouts (47); FC + modifier; monitor table; live editing; **offline body 
       fw-11.0-mined ranges are kept for those two (flagged inline in ranges.generated.ts).
 - [ ] Offline-decode floor (`paramRegionFloor 0x1e00`) is single-preset evidence — more dumps
       welcome (same caveat as the III).
+
+**Editor-name joins (tier B, 11 rows):** FM9-Edit v1.03.22's 12.00 pages name eleven
+device-cache slots the 76p0 cache carries unnamed — `CHORUS_DELAYRANGE` 29, `CHORUS_BASS` 30,
+`CHORUS_TREBLE` 31, `MIXER_DELAY1..6` 17..22, `DELAY_DRYDIFFUSE` **90**, `FUZZ_OVERSAMPLE` 43.
+The slot is device-cache-resolved by exclusive position; the name/label/gate is editor-derived;
+**none is hardware-verified**. `DELAY_DRYDIFFUSE` is NOT the III's 88 (FM9 88 = `DELAY_HOLDFDBK`).
+Provenance registry: `src/gen3/fm9/editorJoins.ts`.
 
 ---
 

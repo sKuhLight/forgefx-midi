@@ -336,7 +336,7 @@ const FM9: DeviceProfile = {
   },
   catalogue: {
     ref: 'catalog/fm9.json',
-    counts: Object.freeze({ params: 2052, families: 47, range_sections: 40, enum_families: 39, enum_lists: 539 }),
+    counts: Object.freeze({ params: 2063, families: 47, range_sections: 40, enum_families: 39, enum_lists: 539 }),
     definitionsFromDevice: true,
     evidence: ev('Offline-validated', false, 'DP §3.4; P-FM9 catalogue-draft'),
   },

@@ -1307,6 +1307,27 @@
         "unit": "enum"
       },
       {
+        "family": "CHORUS",
+        "paramId": 29,
+        "name": "CHORUS_DELAYRANGE",
+        "displayLabel": "Delay Range",
+        "unit": "unverified"
+      },
+      {
+        "family": "CHORUS",
+        "paramId": 30,
+        "name": "CHORUS_BASS",
+        "displayLabel": "Low",
+        "unit": "unverified"
+      },
+      {
+        "family": "CHORUS",
+        "paramId": 31,
+        "name": "CHORUS_TREBLE",
+        "displayLabel": "High",
+        "unit": "unverified"
+      },
+      {
         "family": "COMP",
         "paramId": 0,
         "name": "COMP_THRESH",
@@ -3319,6 +3340,13 @@
         "name": "DELAY_SVFTYPE",
         "displayLabel": "Filter Type",
         "unit": "enum"
+      },
+      {
+        "family": "DELAY",
+        "paramId": 90,
+        "name": "DELAY_DRYDIFFUSE",
+        "displayLabel": "Dry Diffusion",
+        "unit": "unverified"
       },
       {
         "family": "DISTORT",
@@ -5632,6 +5660,13 @@
         "name": "FUZZ_DRIVE2",
         "displayLabel": "Drive",
         "unit": "numeric"
+      },
+      {
+        "family": "FUZZ",
+        "paramId": 43,
+        "name": "FUZZ_OVERSAMPLE",
+        "displayLabel": "Oversampling",
+        "unit": "enum"
       },
       {
         "family": "GATE",
@@ -8196,6 +8231,48 @@
         "paramId": 16,
         "name": "MIXER_BYPASS",
         "unit": "enum"
+      },
+      {
+        "family": "MIXER",
+        "paramId": 17,
+        "name": "MIXER_DELAY1",
+        "displayLabel": "Row 1 Delay",
+        "unit": "unverified"
+      },
+      {
+        "family": "MIXER",
+        "paramId": 18,
+        "name": "MIXER_DELAY2",
+        "displayLabel": "Row 2 Delay",
+        "unit": "unverified"
+      },
+      {
+        "family": "MIXER",
+        "paramId": 19,
+        "name": "MIXER_DELAY3",
+        "displayLabel": "Row 3 Delay",
+        "unit": "unverified"
+      },
+      {
+        "family": "MIXER",
+        "paramId": 20,
+        "name": "MIXER_DELAY4",
+        "displayLabel": "Row 4 Delay",
+        "unit": "unverified"
+      },
+      {
+        "family": "MIXER",
+        "paramId": 21,
+        "name": "MIXER_DELAY5",
+        "displayLabel": "Row 5 Delay",
+        "unit": "unverified"
+      },
+      {
+        "family": "MIXER",
+        "paramId": 22,
+        "name": "MIXER_DELAY6",
+        "displayLabel": "Row 6 Delay",
+        "unit": "unverified"
       },
       {
         "family": "MOD",

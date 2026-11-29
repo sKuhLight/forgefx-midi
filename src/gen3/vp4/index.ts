@@ -1,4 +1,16 @@
 export { VP4_PARAMS, VP4_PARAMS_BY_FAMILY, VP4_FAMILIES } from './catalogSurface.js';
+// Editor-derived SUPPLEMENTARY metadata (tier C: no wire id, never in VP4_PARAMS):
+// the one setup control outside the catalogue surface plus the nine display-only
+// editor effect-type tables (UI grouping — NOT enum overrides / set-by-name).
+export {
+  VP4_EDITOR_SUPPLEMENTARY,
+  VP4_EDITOR_TYPE_TABLES,
+  vp4EditorTypeTable,
+} from './editorSupplementary.js';
+export type {
+  EditorSupplementaryEntry,
+  EditorSupplementaryTypeTable,
+} from '../../editorSupplementary.js';
 export {
   VP4_UNHOSTABLE_FAMILIES,
   VP4_MINE_PARAMS_RAW,

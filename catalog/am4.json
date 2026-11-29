@@ -342,7 +342,286 @@
       ]
     }
   },
+  "editor_supplementary": {
+    "schema": "fractal-editor-supplementary/1",
+    "evidence_class": "editor-derived",
+    "wire_ids": "none",
+    "controls": [
+      {
+        "editorId": "CHORUS_BASS",
+        "label": "Low",
+        "family": "CHORUS",
+        "kind": "param",
+        "widgetKind": "knob / sliderExpert",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv)",
+        "note": "Already ships as a layout control with paramId null (src/am4/editorLayouts.generated.ts) but has no wire catalogue row in KNOWN_PARAMS. Editor-only control. The only recovery routes are the hardware definition walk (action 0x0D, pidHigh 0x07DC/0x07EB) or a newer AM4-Edit effectDefinitions cache; until either lands this stays supplementary with no paramId.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CHORUS_TREBLE",
+        "label": "High",
+        "family": "CHORUS",
+        "kind": "param",
+        "widgetKind": "knob / sliderExpert",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv)",
+        "note": "Already ships as a layout control with paramId null (src/am4/editorLayouts.generated.ts) but has no wire catalogue row in KNOWN_PARAMS. The EQ caption belongs to one chorus variant; keep one canonical label ('High'). Editor-only control. The only recovery routes are the hardware definition walk (action 0x0D, pidHigh 0x07DC/0x07EB) or a newer AM4-Edit effectDefinitions cache; until either lands this stays supplementary with no paramId.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CHORUS_DELAYRANGE",
+        "label": "Delay Range",
+        "family": "CHORUS",
+        "kind": "param",
+        "widgetKind": "sliderExpert",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv)",
+        "note": "Absent from the repo's editor data and the wire catalogue. Editor-only control. The only recovery routes are the hardware definition walk (action 0x0D, pidHigh 0x07DC/0x07EB) or a newer AM4-Edit effectDefinitions cache; until either lands this stays supplementary with no paramId.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "GLOBAL_HOMEPAGE_STYLE",
+        "label": "Home Page Style",
+        "family": "GLOBAL",
+        "kind": "param",
+        "widgetKind": "dropdown1",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv)",
+        "note": "Absent from the repo's editor data and the wire catalogue. Editor-only control. The only recovery routes are the hardware definition walk (action 0x0D, pidHigh 0x07DC/0x07EB) or a newer AM4-Edit effectDefinitions cache; until either lands this stays supplementary with no paramId.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "GLOBAL_FS_1_2",
+        "label": "Tap 1+2",
+        "family": "GLOBAL",
+        "kind": "param",
+        "widgetKind": "dropdown1p5",
+        "firmwareGate": {
+          "gtet": "2,01"
+        },
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv)",
+        "note": "Already ships as a layout control with paramId null (src/am4/editorLayouts.generated.ts) but has no wire catalogue row in KNOWN_PARAMS. Editor-only control. The only recovery routes are the hardware definition walk (action 0x0D, pidHigh 0x07DC/0x07EB) or a newer AM4-Edit effectDefinitions cache; until either lands this stays supplementary with no paramId.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "GLOBAL_FS_2_3",
+        "label": "Tap 2+3",
+        "family": "GLOBAL",
+        "kind": "param",
+        "widgetKind": "dropdown1p5",
+        "firmwareGate": {
+          "gtet": "2,01"
+        },
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv)",
+        "note": "Already ships as a layout control with paramId null (src/am4/editorLayouts.generated.ts) but has no wire catalogue row in KNOWN_PARAMS. Editor-only control. The only recovery routes are the hardware definition walk (action 0x0D, pidHigh 0x07DC/0x07EB) or a newer AM4-Edit effectDefinitions cache; until either lands this stays supplementary with no paramId.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "GLOBAL_FS_3_4",
+        "label": "Tap 3+4",
+        "family": "GLOBAL",
+        "kind": "param",
+        "widgetKind": "dropdown1p5",
+        "firmwareGate": {
+          "gtet": "2,01"
+        },
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv)",
+        "note": "Already ships as a layout control with paramId null (src/am4/editorLayouts.generated.ts) but has no wire catalogue row in KNOWN_PARAMS. Editor-only control. The only recovery routes are the hardware definition walk (action 0x0D, pidHigh 0x07DC/0x07EB) or a newer AM4-Edit effectDefinitions cache; until either lands this stays supplementary with no paramId.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CHORUS_MODE",
+        "label": "Dimension Mode",
+        "family": "CHORUS",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "Sep build caption replaces \"Mode\" (editorControlLabels.ts). Label only: no wire id, unit or range changes.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CHORUS_LFOPHASE",
+        "label": "LFO Phase",
+        "family": "CHORUS",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "Sep build caption replaces \"Mod Phase\". Label only.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CHORUS_RATE2",
+        "label": "LFO 2 Rate",
+        "family": "CHORUS",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "Sep build caption replaces \"Rate Right\". Label only.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CHORUS_WIDTH",
+        "label": "Width",
+        "family": "CHORUS",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "Sep build caption replaces \"Right\\nTime Ratio\" (the Mar build embedded a line break). Label only.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "COMP_ATTACK",
+        "label": "Attack Time",
+        "family": "COMP",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "Sep build caption replaces \"Attack\". Label only.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "DISTORT_BYPASS",
+        "label": "Amp Section",
+        "family": "DISTORT",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "Sep build supplies a semantic caption where the Mar build was empty. This is not the block bypass: keep BLOCK_BYPASS = \"Bypass\".",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CABINET_ZOOM",
+        "label": "ZOOM",
+        "family": "CABINET",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "Sep build supplies a caption where the Mar build was empty (first-XML-hit artefact). Label only.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CABINET_DYNACAB_TYPE1",
+        "label": "Cab",
+        "family": "CABINET",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "The wire catalogue already carries this label (src/am4/params.ts displayLabel Cab/Mic); landing it in the generated label table is an editorControlLabels regeneration, not a params.ts edit.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CABINET_DYNACAB_TYPE2",
+        "label": "Cab",
+        "family": "CABINET",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "The wire catalogue already carries this label (src/am4/params.ts displayLabel Cab/Mic); landing it in the generated label table is an editorControlLabels regeneration, not a params.ts edit.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CABINET_DYNACAB_MIC1",
+        "label": "Mic",
+        "family": "CABINET",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "The wire catalogue already carries this label (src/am4/params.ts displayLabel Cab/Mic); landing it in the generated label table is an editorControlLabels regeneration, not a params.ts edit.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CABINET_DYNACAB_MIC2",
+        "label": "Mic",
+        "family": "CABINET",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "The wire catalogue already carries this label (src/am4/params.ts displayLabel Cab/Mic); landing it in the generated label table is an editorControlLabels regeneration, not a params.ts edit.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      }
+    ],
+    "note": "Editor-derived display metadata only: no control here has a wire paramId and none is present in PARAMS. Do not use this section for wire addressing, set-by-name, enum resolution or display calibration."
+  },
   "source": "forgefx-midi/src/am4 — AM4-Edit metadata cache + hardware observation",
+  "notes": [
+    "editor_supplementary carries 18 tier-C editor items (7 controls + 11 label refinements) from AM4-Edit v1.00.09. None has a wire (pidLow, pidHigh): they are deliberately absent from KNOWN_PARAMS / paramNames."
+  ],
   "data": {
     "KNOWN_PARAMS": {
       "amp.balance": {

@@ -47,6 +47,19 @@ export const AXE3_CATALOG_BASELINE: Readonly<{ firmware: string | null }> = { fi
 /** Section inventory of the catalog's editor cache (tags, families, record counts). See `catalogSections.ts`. */
 export { AXE3_CATALOG_SECTIONS } from './catalogSections.js';
 
+// Editor-derived SUPPLEMENTARY metadata (tier C: no wire id, never in PARAMS).
+// Post-fw-33 editor controls the 32.6 cache has no slot for (NAM Player, the
+// Moog-ladder FILTER page, PITCH formant, PHASER lamp drive, GLOBAL USB gain).
+export {
+  AXE3_EDITOR_SUPPLEMENTARY,
+  AXE3_EDITOR_BLOCK_METADATA,
+} from './editorSupplementary.js';
+export type {
+  EditorSupplementaryEntry,
+  EditorSupplementaryTypeTable,
+  SupplementaryWireState,
+} from '../../editorSupplementary.js';
+
 // Discrete-ordinal classification overlay (param firmware symbol -> maxOrdinal).
 // Params the enum/range paths classify continuous but the device treats as
 // ORDINALS; routed DISCRETE (sub 09 00) so the device stores the right value.

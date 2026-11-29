@@ -856,12 +856,15 @@ export function isEditBufferDumpBody(
  * Non-throwing predicate: is `bytes` a gen-3 state-broadcast frame of the
  * given function byte (0x74 head / 0x75 body / 0x76 end) for `modelByte`?
  * Used by the burst collector to classify inbound frames without throwing.
+ * A non-matching frame returns false; an unknown model is a programming error
+ * and throws (C2: the registry is the only model-byte membership test).
  */
 export function isGen3BroadcastFrame(
   bytes: readonly number[],
   fn: 0x74 | 0x75 | 0x76,
   modelByte: number,
 ): boolean {
+  requireDeviceModel(modelByte, 'isGen3BroadcastFrame');
   return (
     bytes.length >= 7
     && bytes[0] === 0xf0 && bytes[1] === 0x00 && bytes[2] === 0x01
@@ -900,6 +903,7 @@ export function assembleGen3BlockBulkRead(
   frames: readonly (readonly number[])[],
   modelByte: number,
 ): Gen3BlockBulkRead {
+  requireDeviceModel(modelByte, 'assembleGen3BlockBulkRead');
   let head: { blockId: number; itemCount: number } | undefined;
   const values: number[] = [];
   for (const f of frames) {

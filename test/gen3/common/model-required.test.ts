@@ -29,6 +29,8 @@ import {
   buildSetPresetName,
   buildGetTempo,
   isStatusDumpResponse,
+  isGen3BroadcastFrame,
+  assembleGen3BlockBulkRead,
   parseStatusDumpResponse,
 } from '../../../src/gen3/axe-fx-iii/index.js';
 import { buildFunc1Request } from '../../../src/gen3/common/container.js';
@@ -131,6 +133,16 @@ cases.push(() => {
     expectThrow(
       `isStatusDumpResponse(0x${bad.toString(16)})`,
       () => isStatusDumpResponse([], bad),
+      /unsupported model byte/i,
+    );
+    expectThrow(
+      `isGen3BroadcastFrame(0x${bad.toString(16)})`,
+      () => isGen3BroadcastFrame([], 0x74, bad),
+      /unsupported model byte/i,
+    );
+    expectThrow(
+      `assembleGen3BlockBulkRead(0x${bad.toString(16)})`,
+      () => assembleGen3BlockBulkRead([], bad),
       /unsupported model byte/i,
     );
     expectThrow(

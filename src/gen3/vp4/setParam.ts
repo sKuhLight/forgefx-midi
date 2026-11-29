@@ -26,6 +26,7 @@ import { fractalChecksum } from '../../shared/checksum.js';
 // silently truncated out-of-range ids instead of throwing).
 import { encode14 } from '../../shared/septet16.js';
 import { encode5SeptetFloat32, decode5SeptetFloat32 } from '../axe-fx-iii/setParam.js';
+import { asParamValueSeptets, type ParamValueSeptets } from '../../shared/codecBrands.js';
 
 export const VP4_MODEL_ID = 0x14;
 export const FN_PARAMETER = 0x01;
@@ -55,9 +56,9 @@ const SAVE_VALUE_BYTES = [0x30, 0x00, 0x00, 0x00, 0x00] as const;
  * (`encode5SeptetFloat32`, shared with the rest of the gen-3 codec) with
  * the VP4-specific TOP-TWO-septet swap (emit `[s0,s1,s2,s4,s3]`).
  */
-export function encodeVp4Float(value: number): [number, number, number, number, number] {
+export function encodeVp4Float(value: number): ParamValueSeptets {
   const [s0, s1, s2, s3, s4] = encode5SeptetFloat32(value);
-  return [s0, s1, s2, s4, s3];
+  return asParamValueSeptets([s0, s1, s2, s4, s3], 'encodeVp4Float');
 }
 
 /**

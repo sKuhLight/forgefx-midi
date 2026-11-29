@@ -16,19 +16,28 @@
  *
  * Pure code, browser-safe.
  */
+import { asParamValueSeptets, type ParamValueSeptets } from './codecBrands.js';
 
-/** Pack a 32-bit unsigned value into 5 LSB-first 7-bit septets. */
-export function pack5Septet32(value: number): [number, number, number, number, number] {
+/**
+ * Pack a 32-bit unsigned value into 5 LSB-first 7-bit septets.
+ *
+ * The return type is the C3 `ParamValueSeptets` brand: this is the VALUE field
+ * codec, never a container block and never the AM4 sliding-window payload.
+ */
+export function pack5Septet32(value: number): ParamValueSeptets {
   if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) {
     throw new Error(`pack5Septet32 input out of range (0..2^32-1): ${value}`);
   }
-  return [
-    (value >>> 0) & 0x7f,
-    (value >>> 7) & 0x7f,
-    (value >>> 14) & 0x7f,
-    (value >>> 21) & 0x7f,
-    (value >>> 28) & 0x7f,
-  ];
+  return asParamValueSeptets(
+    [
+      (value >>> 0) & 0x7f,
+      (value >>> 7) & 0x7f,
+      (value >>> 14) & 0x7f,
+      (value >>> 21) & 0x7f,
+      (value >>> 28) & 0x7f,
+    ],
+    'pack5Septet32',
+  );
 }
 
 /** Inverse of `pack5Septet32`: 5 LSB-first septets → unsigned 32-bit. */
@@ -62,6 +71,6 @@ export function decode5SeptetFloat32(s0: number, s1: number, s2: number, s3: num
 }
 
 /** Encode an IEEE-754 float32 as 5 LSB-first septets (inverse of the above). */
-export function encode5SeptetFloat32(value: number): [number, number, number, number, number] {
+export function encode5SeptetFloat32(value: number): ParamValueSeptets {
   return pack5Septet32(float32Bits(value));
 }

@@ -17,7 +17,13 @@
  *
  * NOT the AM4 sliding-window codecs in `packValue.ts` (N raw → N+1 septets,
  * restarted every 7 bytes): different wire shape for payloads ≥ 8 bytes.
+ *
+ * C3 ROLES: `encodeSeptetStream` returns the CONTAINER brand
+ * (`ContainerSeptets`); package 1 left it a plain `Uint8Array`, which is how it
+ * became interchangeable with the AM4 VALUE packer. New callers should use the
+ * canonical named codec `shared/codecs.pack8to7Msb` / `unpack8to7Msb`.
  */
+import type { ContainerSeptets } from './codecBrands.js';
 
 /** Septets needed to carry `nbytes` raw bytes: `ceil(nbytes * 8 / 7)`. */
 export function septetStreamLength(nbytes: number): number {
@@ -55,7 +61,7 @@ export function decodeSeptetStream(
  * low bits of the final septet. Gen-3 `fn 0x01` payloads use this shape: the
  * `len` field declares the RAW byte count and the body carries the septets.
  */
-export function encodeSeptetStream(bytes: Uint8Array | readonly number[]): Uint8Array {
+export function encodeSeptetStream(bytes: Uint8Array | readonly number[]): ContainerSeptets {
   const out = new Uint8Array(septetStreamLength(bytes.length));
   let acc = 0;
   let nbits = 0;
@@ -69,5 +75,5 @@ export function encodeSeptetStream(bytes: Uint8Array | readonly number[]): Uint8
     }
   }
   if (nbits > 0) out[offset] = (acc << (7 - nbits)) & 0x7f;
-  return out;
+  return out as ContainerSeptets;
 }

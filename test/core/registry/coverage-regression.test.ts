@@ -55,7 +55,7 @@ const REPO = join(here, '..', '..', '..');
 const FIXTURE = join(here, '..', '..', 'fixtures', 'multidevice', 'coverage-matrix.json');
 
 /** sha256 of the checked-in ledger (see the fixture README). */
-const EXPECTED_LEDGER_SHA256 = '60904a1a21991f34361f8cea788e2d8d1fa03ce81b67051977725c2fbbe268c0';
+const EXPECTED_LEDGER_SHA256 = '294cff362485c5e31b2f420a95f505be064e4caca3959f2b13fca789e0ac56ff';
 
 function assert(cond: boolean, msg: string): void {
   if (!cond) throw new Error(`[coverage-regression] ${msg}`);
@@ -130,7 +130,7 @@ const COVERAGE_FLOOR: Readonly<Record<Device, Readonly<Record<string, number>>>>
   fm3: Object.freeze({ discovered: 120, implemented: 38, qualified: 37, implementedAndQualified: 21, libraryRecognizedNotEnabled: 10, physicalAndSemanticKnown: 30 }),
   fm9: Object.freeze({ discovered: 16, implemented: 14, qualified: 12, implementedAndQualified: 1, libraryRecognizedNotEnabled: 26, physicalAndSemanticKnown: 7 }),
   'axe-fx-iii': Object.freeze({ discovered: 23, implemented: 17, qualified: 5, implementedAndQualified: 2, libraryRecognizedNotEnabled: 26, physicalAndSemanticKnown: 2 }),
-  am4: Object.freeze({ discovered: 49, implemented: 1, qualified: 0, implementedAndQualified: 0, libraryRecognizedNotEnabled: 0, physicalAndSemanticKnown: 0 }),
+  am4: Object.freeze({ discovered: 49, implemented: 7, qualified: 0, implementedAndQualified: 0, libraryRecognizedNotEnabled: 0, physicalAndSemanticKnown: 0 }),
   vp4: Object.freeze({ discovered: 50, implemented: 1, qualified: 0, implementedAndQualified: 0, libraryRecognizedNotEnabled: 42, physicalAndSemanticKnown: 0 }),
 });
 
@@ -271,6 +271,8 @@ const MODULE_RULES: Readonly<Record<Device, ReadonlyArray<{ match: RegExp; modul
     { match: /./, module: 'src/gen3/axe-fx-iii/setParam.ts', reason: 'shared gen-3 fn-1 / parameter-plane builders+parsers' },
   ]),
   am4: Object.freeze([
+    { match: /^func:0x7[789]$/, module: 'src/am4/presetDump.ts', reason: 'AM4 preset-dump frame codec (0x77/78/79), same standard as III 0x03' },
+    { match: /^func:0x7[DdEeFf]$/, module: 'src/am4/firmware.ts', reason: 'AM4 firmware container codec (0x7D-7F) — the reference the shared III firmware-transfer is based on' },
     { match: /^param:\*$/, module: 'src/am4/setParam.ts', reason: 'AM4 action-header parameter plane (read-only)' },
   ]),
   vp4: Object.freeze([

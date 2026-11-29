@@ -3,10 +3,10 @@
  "generatedAt": "2026-11-29",
  "generatedBy": "W-CORE",
  "provenance": {
-  "implementationCommit": "f789382",
-  "specRevision": "FM9-III-INTEGRATION-SPEC.md §4 + AM4-VP4-INTEGRATION-SPEC.md §5 (2026-11-29)",
-  "generatorRevision": "manual-reconcile-P23",
-  "evidenceBaseline": "facets pinned @ P19 except AM4 func:0x1F physical-qualification (HW-AM4-FN1F, 2026-05-22); impl re-derived from src @ f789382"
+  "implementationCommit": "3f1f377 + P27",
+  "specRevision": "AM4-VP4-INTEGRATION-SPEC.md §5.2 (2026-11-29) + PACKAGE27-REPORT.md (VP4 read-side adapter wiring)",
+  "generatorRevision": "manual-reconcile-P27",
+  "evidenceBaseline": "facets pinned @ P19 (P27 changes no facet); VP4 impl re-derived from src @ P26 3f1f377 plus the P27 read wiring (src/devices/gen3/vp4Reads.ts, test/gen3/vp4/adapter-reads.test.ts)"
  },
  "countingRules": {
   "universe": "The operation universe is PER DEVICE. The FM3's 120-row catalogue is NOT the denominator for any other device, and no device's rows are padded with another device's ops.",
@@ -3898,10 +3898,10 @@
    },
    "headline": {
     "discovered": 50,
-    "implemented": 2,
+    "implemented": 6,
     "qualified": 0,
     "implementedAndQualified": 0,
-    "libraryRecognizedNotEnabled": 41,
+    "libraryRecognizedNotEnabled": 37,
     "physicalAndSemanticKnown": 0
    },
    "facetCounts": {
@@ -3944,7 +3944,7 @@
      "id": "func:0x03",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "recognized-not-enabled",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "firmware-evidence": 3,
@@ -4349,7 +4349,7 @@
      "id": "func:0x77",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "recognized-not-enabled",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "firmware-evidence": 3,
@@ -4362,7 +4362,7 @@
      "id": "func:0x78",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "recognized-not-enabled",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "firmware-evidence": 3,
@@ -4375,7 +4375,7 @@
      "id": "func:0x79",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "recognized-not-enabled",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "firmware-evidence": 3,

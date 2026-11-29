@@ -28,10 +28,25 @@
  * is genuinely absent. CAB/IR: OPEN — the image ships IR-editing strings, so
  * dropping 'cab' is a CONSERVATIVE GATE, not a claim that the VP4 has no cab
  * (multidevice/core/device-profiles.json → vp4.blocks.cab_ir).
+ *
+ * READS exposed through this adapter (all READ-ONLY; `src/devices/gen3/vp4Reads.ts`):
+ *   • `reader.readPresetStructure` — the eid206 pid0 tc=0x1f structure blob
+ *     (preset name, four scene names, current scene, serial chain) in ONE
+ *     round-trip. Request byte-identical to VP4-Edit's own poll.
+ *   • the AM4/VP4 fn-0x01 read envelope + definition walk at model 0x14
+ *     (`buildVp4ReadRequest`, `buildVp4DefinitionRequests`,
+ *     `walkVp4Definitions`), exported next to `VP4_DESCRIPTOR`; requests
+ *     validated, REPLIES gated (AM4-decoded records, no VP4 capture).
+ *   • the shared reader's stored-preset dump framing
+ *     (`reader.dumpStoredPresetBinary`, fn=0x03 → 0x77/0x78/0x79), validated
+ *     for model 0x14 in `test/gen3/vp4/adapter-reads.test.ts`; the dump BODY
+ *     for 0x14 stays gated (no 0x14 preset-body profile).
+ * VP4-F7 (the 5-septet float bit order) stays OPEN — no value is calibrated here.
  */
 import { VP4_PARAMS_BY_FAMILY, VP4_DEVICE_TRUE_ENUM_FALLBACKS } from '../../../gen3/vp4/index.js';
 import type { FractalModernConfig } from '../factory.js';
 import type { PresetSpec } from '../../../core/protocol-generic/types.js';
+import { readVp4PresetStructure } from '../vp4Reads.js';
 import {
   MODERN_AGENT_GUIDANCE,
   MODERN_BLOCK_PARAMS_SUMMARY,
@@ -176,4 +191,9 @@ export const VP4_CONFIG: FractalModernConfig = {
   },
   example_spec: VP4_EXAMPLE_SPEC,
   block_params_summary: MODERN_BLOCK_PARAMS_SUMMARY,
+  // READ-ONLY structure read: eid206 pid0 tc=0x1f. Exposed as
+  // `reader.readPresetStructure` by the factory; no other gen-3 config sets
+  // one, so III/FM3/FM9 readers keep exactly their previous surface.
+  structure_read: (ctx, timeoutMs, deviceLabel) =>
+    readVp4PresetStructure(ctx, { timeoutMs, deviceLabel }),
 };

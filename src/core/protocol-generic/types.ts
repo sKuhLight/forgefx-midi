@@ -1077,6 +1077,50 @@ export interface Gen3SceneControllerView {
 }
 
 /** The full decoded gen-3 preset, carried on PresetSnapshot.whole_preset. */
+/**
+ * One slot of a device's serial signal chain as read from a device-side
+ * PRESET STRUCTURE register (see `PresetStructureRead`).
+ */
+export interface PresetStructureSlot {
+  /** Shared effect id as the device reports it (0 is never a slot; empty = null). */
+  effect_id: number;
+  /** Device/table display name for that id, when the shipped table resolves it. */
+  name?: string;
+}
+
+/**
+ * A device-specific preset STRUCTURE read: one register that returns the
+ * active preset's name, the per-scene names, the current scene, and the
+ * serial chain of effect ids — i.e. the whole layout in a single round-trip.
+ *
+ * This is intentionally NOT `PresetSnapshot`: it carries no param VALUES and
+ * no positioned grid, so it cannot be fed to `apply_preset`. It exists for
+ * devices whose structure register is decoded while their preset BODY decode
+ * is still open (VP4: the eid206 pid0 tc=0x1f blob is decoded; the stored-dump
+ * body layout is not).
+ */
+export interface PresetStructureRead {
+  /** Preset name as read (trailing pad spaces stripped). */
+  preset_name: string;
+  /** Scene 1..N names in wire order (trailing pad spaces stripped). */
+  scene_names: readonly string[];
+  /** Current scene as the panel shows it (1-based display convention). */
+  current_scene: number;
+  /** The raw wire value behind `current_scene` (0-based on VP4). */
+  current_scene_wire: number;
+  /** Serial chain in slot order; `null` = empty slot. */
+  chain: readonly (PresetStructureSlot | null)[];
+  /** Raw device status word of the register, when it carries one (never interpreted beyond the documented observations). */
+  status_flag?: number;
+  /** Register identity, so a caller can log the exact read it performed. */
+  register?: { effect_id: number; param_id: number; typecode: number };
+  /**
+   * Caveats the caller MUST relay: what is capture-decoded vs unvalidated on
+   * this unit, and which fields are surfaced raw.
+   */
+  read_warnings: readonly string[];
+}
+
 export interface Gen3WholePresetView {
   /** Where the dump came from: a stored slot, or the live edit buffer. */
   source: 'stored-dump' | 'edit-buffer';
@@ -1281,6 +1325,18 @@ export interface DeviceReader {
    * the dispatcher errors with capability_not_supported.
    */
   dumpStoredPresetBinary?(location: number, ctx: DispatchCtx): Promise<PresetBinaryDump>;
+  /**
+   * Optional. READ-ONLY preset STRUCTURE read: one device register that
+   * returns the active preset's name, scene names, current scene and serial
+   * chain in a single round-trip.
+   *
+   * Implemented only where that register is decoded (VP4: eid206 pid0
+   * tc=0x1f, decoded from fw 4.03 captures). Devices without such a register
+   * omit the method, and a caller must fall back to `getPreset` /
+   * per-param reads. No write is reachable through this method — the request
+   * is a fixed, capture-derived GET.
+   */
+  readPresetStructure?(ctx: DispatchCtx): Promise<PresetStructureRead>;
   getParams(ctx: DispatchCtx, queries: readonly ParamQuery[]): Promise<BatchReadResult>;
   /**
    * BK-075 phantom-param pre-flight read. Returns a snapshot of which

@@ -30,10 +30,12 @@
 import type {
   DeviceDescriptor,
   PresetSpec,
+  PresetStructureRead,
   CanonicalTermMap,
   SupportTier,
   CompatibleTypesQuery,
   CompatibleTypesResult,
+  DispatchCtx,
 } from '../../core/protocol-generic/types.js';
 import { listConceptKeysForDevice } from '../../core/protocol-generic/concept-keys.js';
 import {
@@ -211,6 +213,19 @@ export interface FractalModernConfig {
   agent_guidance: Readonly<Record<string, string>>;
   example_spec: PresetSpec;
   block_params_summary: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Device-specific PRESET STRUCTURE read driver (one register → preset name,
+   * scene names, current scene, serial chain). Only a device whose structure
+   * register is decoded supplies one; it becomes `reader.readPresetStructure`.
+   * READ-ONLY by contract: the driver sends one fixed GET and parses the
+   * reply. VP4 sets it (`readVp4PresetStructure`); III/FM3/FM9 do not — their
+   * layout comes from the stored-dump decode instead.
+   */
+  structure_read?: (
+    ctx: DispatchCtx,
+    timeoutMs: number,
+    deviceLabel: string,
+  ) => Promise<PresetStructureRead>;
 }
 
 export function createModernFractalDescriptor(config: FractalModernConfig): DeviceDescriptor {
@@ -388,6 +403,9 @@ export function createModernFractalDescriptor(config: FractalModernConfig): Devi
       // (the maxPid stride floor is unsound on a mined-superset catalog like
       // the III's) — see reader.ts strideOf.
       deviceTrueCatalog: config.device_true_roster ?? false,
+      // Device-specific structure read (VP4 only today). Omitted elsewhere, so
+      // III/FM3/FM9 readers keep exactly the surface they had.
+      structureRead: config.structure_read,
     }),
     writer: makeWriter({
       codec,

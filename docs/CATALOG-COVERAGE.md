@@ -214,6 +214,11 @@ was sent by this library; the gen-3 0x2E grid read is an error-5 slot on VP4); 0
 params are calibrated (wire values pass through as raw 0..65534); the VP4-F7 5-septet float
 bit order is unresolved.
 **Present:** 1690 params (48 families) = wire addressing only. Reads + continuous-knob writes work.
+**Read-side surface exposed through the adapter** (`src/devices/gen3/vp4Reads.ts`, package 27):
+the eid206 pid0 tc=0x1f structure blob (`reader.readPresetStructure` — name + 4 scene names +
+current scene + serial chain, one round-trip), the fn-0x01 read envelope / definition walk at
+model 0x14 (requests pinned; **replies gated** — the records are AM4-shaped), and the shared
+stored-preset dump **framing** (fn=0x03 → 0x77/0x78/0x79; the dump **body** has no 0x14 profile).
 
 **Editor-data gaps** (everything display-side — largest single-device effort; from VP4-Edit's data):
 - [ ] **Ranges** — NONE (0 families). Every knob passes raw 0..65534.

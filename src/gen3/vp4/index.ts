@@ -73,6 +73,7 @@ export {
   TC_STRUCTURE_BLOB,
   buildVp4GetStructureBlob,
   parseVp4StructureBlob,
+  isVp4StructureBlobReply,
   type Vp4ChainSlot,
   type Vp4StructureBlob,
 } from './structureBlob.js';

@@ -79,6 +79,7 @@ import { runAxe3EffectIdsTests, AXE3_EFFECT_IDS_CASE_COUNT } from './gen3/axe-fx
 import { runVp4SetParamTests, VP4_SETPARAM_CASE_COUNT } from './gen3/vp4/setparam.test.js';
 import { runVp4StructureBlobTests, VP4_STRUCTUREBLOB_CASE_COUNT } from './gen3/vp4/structureblob.test.js';
 import { runVp4CorrectnessTests, VP4_CORRECTNESS_CASE_COUNT } from './gen3/vp4/correctness.test.js';
+import { runVp4AdapterReadTests, VP4_ADAPTER_READS_CASE_COUNT } from './gen3/vp4/adapter-reads.test.js';
 import { runDiscreteOverlayTests, DISCRETE_OVERLAY_CASE_COUNT } from './gen3/discrete-overlay.test.js';
 import { runGen3TypeNameTests, GEN3_TYPENAME_CASE_COUNT } from './gen3/axe-fx-iii/typename.test.js';
 import { runGen3ChannelPathTests, GEN3_CHANNEL_PATH_CASE_COUNT } from './gen3/axe-fx-iii/channel-path.test.js';
@@ -349,6 +350,7 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `vp4/setparam (${VP4_SETPARAM_CASE_COUNT} goldens)`, run: runVp4SetParamTests },
   { name: `vp4/structureblob (${VP4_STRUCTUREBLOB_CASE_COUNT} goldens)`, run: runVp4StructureBlobTests },
   { name: `vp4/correctness (${VP4_CORRECTNESS_CASE_COUNT} cases: linear topology, grid refusal, device-true enums, catalog quarantine)`, run: runVp4CorrectnessTests },
+  { name: `vp4/adapter-reads (${VP4_ADAPTER_READS_CASE_COUNT} cases: structure-blob read, fn-0x01 read envelope + definition walk at model 0x14, preset-dump framing; writes untouched)`, run: runVp4AdapterReadTests },
   { name: `gen3/discrete-overlay (${DISCRETE_OVERLAY_CASE_COUNT} cases)`, run: runDiscreteOverlayTests },
   { name: `gen3/typename (${GEN3_TYPENAME_CASE_COUNT} goldens)`, run: runGen3TypeNameTests },
   { name: `gen3/channel-path (${GEN3_CHANNEL_PATH_CASE_COUNT} cases: 0x16 gated, func 0x0B is the channel write)`, run: runGen3ChannelPathTests },

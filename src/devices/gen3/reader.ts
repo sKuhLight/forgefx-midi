@@ -37,6 +37,7 @@ import type {
   ParamQuery,
   PresetSnapshot,
   PresetSnapshotSlot,
+  PresetStructureRead,
   SceneSpec,
   GetPresetOptions,
   PresetBinaryDump,
@@ -471,6 +472,18 @@ export function makeReader(opts: {
    * mis-derive a 4-channel dump as flat). Defaults false → legacy ÷4 rule.
    */
   deviceTrueCatalog?: boolean;
+  /**
+   * Device-specific PRESET STRUCTURE read driver. When supplied, the reader
+   * gains `readPresetStructure(ctx)`; when omitted the method is absent (the
+   * descriptor never advertises a read the device cannot do). The driver owns
+   * the register knowledge; the reader only supplies the device label and the
+   * response window it already uses for every other read.
+   */
+  structureRead?: (
+    ctx: DispatchCtx,
+    timeoutMs: number,
+    deviceLabel: string,
+  ) => Promise<PresetStructureRead>;
 }): DeviceReader {
   const { codec, catalog, deviceLabel, getResponseTimeoutMs, channelNames } = opts;
   const deviceTrueCatalog = opts.deviceTrueCatalog ?? false;
@@ -979,5 +992,13 @@ export function makeReader(opts: {
       };
     },
   };
+  // Device-specific structure read (VP4 eid206 pid0 tc=0x1f). Absent unless
+  // the config supplies a driver, so a descriptor never advertises a read its
+  // device cannot perform. Read-only on both sides: the driver sends one fixed
+  // GET and parses the reply.
+  if (opts.structureRead !== undefined) {
+    const structureRead = opts.structureRead;
+    reader.readPresetStructure = (ctx) => structureRead(ctx, getResponseTimeoutMs, deviceLabel);
+  }
   return reader;
 }

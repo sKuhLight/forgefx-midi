@@ -57,12 +57,19 @@ const FIXTURE = join(here, '..', '..', 'fixtures', 'multidevice', 'coverage-matr
 /**
  * sha256 of the checked-in ledger (see the fixture README). Re-pinned by
  * package 22 to the FM3-reconciled artifact — `impl` strings re-derived from
- * `src/` at d66c839, every facet untouched — and re-pinned again by package 23
- * to the FM9/III/AM4/VP4-reconciled artifact: three AM4 rows and one VP4 row
+ * `src/` at d66c839, every facet untouched — and again by package 23 to the
+ * FM9/III/AM4/VP4-reconciled artifact: three AM4 rows and one VP4 row
  * re-graded from the reviewed specs, plus the ONE facet this campaign moves
  * (`am4:func:0x1F` physical-qualification 6, on the HW-AM4-FN1F receipt).
+ *
+ * Package 27 re-pins it for the VP4 read-side adapter wiring: the four
+ * preset-dump READ rows (`func:0x03` + `0x77`/`0x78`/`0x79`) move
+ * `recognized-not-enabled` → `implemented-but-incomplete`, because the shared
+ * reader exposes that read on VP4 and P27 pins its model-0x14 request +
+ * reply-chain collection (`test/gen3/vp4/adapter-reads.test.ts`). No facet
+ * changes; the universe stays 50 rows.
  */
-const EXPECTED_LEDGER_SHA256 = '0500ee2868ebd8a8a432e48261551557ef1a9b7d8ef877aa1c1514b691c0c880';
+const EXPECTED_LEDGER_SHA256 = '635e028451ebe68c32792dcacc1c0719e6be31883750c5076ae89c1c6793f94b';
 
 function assert(cond: boolean, msg: string): void {
   if (!cond) throw new Error(`[coverage-regression] ${msg}`);
@@ -181,13 +188,26 @@ const UNIVERSE_PART_RECONCILIATIONS: ReadonlyArray<{
  *    op the reviewed §4 tables credit already carries that grade, and all 37
  *    FM9 + 23 III `unknown` rows stay `unknown` — the editor adds no wire
  *    coverage, so there is nothing new to credit.
+ *
+ * Package 27 re-bases ONE device: VP4 `implemented` 2 -> 6 and
+ * `libraryRecognizedNotEnabled` 41 -> 37. The four preset-dump READ rows
+ * (`func:0x03` request, `func:0x77`/`0x78`/`0x79` reply framing) were graded
+ * `recognized-not-enabled` while `VP4_DESCRIPTOR.reader.dumpStoredPresetBinary`
+ * already shipped them through the model-agnostic gen-3 reader; AM4-VP4 §5.2
+ * calls the true status "exposed but unvalidated". P27 pins the module-0x14
+ * request frame and the 0x77/0x78/0x79 collection in
+ * `test/gen3/vp4/adapter-reads.test.ts`, so the honest grade is
+ * `implemented-but-incomplete` (shipped, no VP4 capture). Nothing else moves:
+ * no facet, no qualification, no `unknown` row promoted, universe stays 50.
+ * The four rows are the ONLY preset-dump/reply framing credited; the stored
+ * dump BODY for 0x14 stays gated (`getProfile(0x14)` refuses).
  */
 const COVERAGE_FLOOR: Readonly<Record<Device, Readonly<Record<string, number>>>> = Object.freeze({
   fm3: Object.freeze({ discovered: 120, implemented: 100, qualified: 37, implementedAndQualified: 18, libraryRecognizedNotEnabled: 16, physicalAndSemanticKnown: 30 }),
   fm9: Object.freeze({ discovered: 16, implemented: 14, qualified: 12, implementedAndQualified: 1, libraryRecognizedNotEnabled: 26, physicalAndSemanticKnown: 7 }),
   'axe-fx-iii': Object.freeze({ discovered: 23, implemented: 17, qualified: 5, implementedAndQualified: 2, libraryRecognizedNotEnabled: 26, physicalAndSemanticKnown: 2 }),
   am4: Object.freeze({ discovered: 49, implemented: 10, qualified: 1, implementedAndQualified: 1, libraryRecognizedNotEnabled: 0, physicalAndSemanticKnown: 0 }),
-  vp4: Object.freeze({ discovered: 50, implemented: 2, qualified: 0, implementedAndQualified: 0, libraryRecognizedNotEnabled: 41, physicalAndSemanticKnown: 0 }),
+  vp4: Object.freeze({ discovered: 50, implemented: 6, qualified: 0, implementedAndQualified: 0, libraryRecognizedNotEnabled: 37, physicalAndSemanticKnown: 0 }),
 });
 
 /**
@@ -239,6 +259,12 @@ const COVERAGE_GROWTH_EVIDENCE: ReadonlyArray<{ device: Device; metric: string; 
     metric: 'implemented',
     evidence:
       'AM4-VP4-INTEGRATION-SPEC.md §5.2 @ f789382: implemented 1 -> 2 — `func:0x01` is the VP4 length-header parameter plane that `param:*` already credits and that `structureBlob`/`setParam` target (`src/gen3/vp4/setParam.ts`; codec override installed for model byte 0x14, `set_param` in the write allowlist). The row was mislabelled `recognized-not-enabled`. `libraryRecognizedNotEnabled` falls 42 -> 41 by the same move — one row changed bucket, nothing was deleted (universe stays 50).',
+  }),
+  Object.freeze({
+    device: 'vp4',
+    metric: 'implemented',
+    evidence:
+      'AM4-VP4-INTEGRATION-SPEC.md §5.2 (2026-11-29) + PACKAGE27-REPORT.md @ 3f1f377+P27: implemented 2 -> 6 — the four preset-dump READ rows (`func:0x03` request + `0x77`/`0x78`/`0x79` reply framing) were graded `recognized-not-enabled` although `VP4_DESCRIPTOR.reader.dumpStoredPresetBinary` already sends the model-0x14 fn=0x03 frame and collects the 0x77/0x78/0x79 chain through the shared reader; §5.2 itself grades them "exposed but unvalidated". P27 pins that framing on VP4 (`test/gen3/vp4/adapter-reads.test.ts`), and `libraryRecognizedNotEnabled` falls 41 -> 37 by the same four rows. No facet, no qualification, no `unknown` row, no universe change; the dump BODY for 0x14 stays gated.',
   }),
 ]);
 
@@ -420,6 +446,10 @@ const MODULE_RULES: Readonly<Record<Device, ReadonlyArray<{ match: RegExp; modul
     { match: /^param:\*$/, module: 'src/gen3/vp4/setParam.ts', reason: 'VP4 length-header parameter plane' },
     // Package 23: `func:0x01` is that same plane, not a recognized-but-unbuilt slot.
     { match: /^func:0x01$/, module: 'src/gen3/vp4/setParam.ts', reason: 'VP4 fn-0x01 length-header parameter plane — frame codec, continuous writes, bypass and save' },
+    // Package 27: the preset-dump READ path as the VP4 device exposes it. The
+    // request builder is the shared gen-3 one and the framing parser lives in
+    // devices/gen3/presetDump.ts; the adapter module is where VP4 reaches it.
+    { match: /^func:0x03$|^func:0x7[789]$/, module: 'src/devices/gen3/reader.ts', reason: 'stored-preset dump READ (fn=0x03 request -> 0x77/0x78/0x79 chain) exposed on the VP4 reader; framing parser in devices/gen3/presetDump.ts' },
   ]),
 });
 

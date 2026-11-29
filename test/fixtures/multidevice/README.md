@@ -6,9 +6,54 @@
 
 | | |
 |---|---|
-| source sha256 | `0500ee2868ebd8a8a432e48261551557ef1a9b7d8ef877aa1c1514b691c0c880` |
-| checked-in sha256 | `0500ee2868ebd8a8a432e48261551557ef1a9b7d8ef877aa1c1514b691c0c880` |
-| checked in by | package 19 (C15/C16 governance gates); updated by package 21 (AM4 crediting), package 22 (FM3 reconciliation) and package 23 (FM9/III/AM4/VP4 reconciliation) |
+| source sha256 | `635e028451ebe68c32792dcacc1c0719e6be31883750c5076ae89c1c6793f94b` |
+| checked-in sha256 | `635e028451ebe68c32792dcacc1c0719e6be31883750c5076ae89c1c6793f94b` |
+| checked in by | package 19 (C15/C16 governance gates); updated by package 21 (AM4 crediting), package 22 (FM3 reconciliation), package 23 (FM9/III/AM4/VP4 reconciliation) and package 27 (VP4 preset-dump READ crediting) |
+
+## Package 27 — VP4 preset-dump READ rows credited
+
+Package 27 wires the VP4's missing READ-side shared-core ops into its device
+adapter and pins them offline (`src/devices/gen3/vp4Reads.ts`,
+`test/gen3/vp4/adapter-reads.test.ts`). One accounting consequence follows:
+the four stored-preset READ rows were graded `recognized-not-enabled` while
+`VP4_DESCRIPTOR.reader.dumpStoredPresetBinary` already sent the model-0x14
+`fn=0x03` request and collected the `0x77`/`0x78`/`0x79` chain through the
+shared reader — AM4-VP4 §5.2 grades the true status "exposed but unvalidated".
+
+| VP4 headline | before | after |
+|---|---:|---:|
+| `discovered` | 50 | 50 |
+| `implemented` | 2 | **6** |
+| `qualified` (physical 6) | 0 | 0 |
+| `implementedAndQualified` | 0 | 0 |
+| `libraryRecognizedNotEnabled` | 41 | **37** |
+| `physicalAndSemanticKnown` | 0 | 0 |
+
+- **Rows moved (4):** `func:0x03`, `func:0x77`, `func:0x78`, `func:0x79` —
+  `recognized-not-enabled` → `implemented-but-incomplete`. The universe stays
+  **50** rows and every `facets` object is untouched (`facetCounts.vp4` is
+  byte-identical to package 23).
+- **Why `implemented-but-incomplete` and not a qualified grade:** the request
+  frame is pinned (`F0 00 01 74 14 03 hi lo 00 cs F7`) and the reply chain is
+  collected, but there is **no VP4 dump capture**. The stored-dump **BODY** for
+  model `0x14` stays gated — `getProfile(0x14)` refuses, so no
+  `decodeGen3PresetDump` claim is made for VP4.
+- **Not promoted:** the other 37 `recognized-not-enabled` VP4 funcs keep their
+  pinned grade (no cited builder in §5.2), all 7 `confirmed-unsupported` rows
+  keep theirs, and nothing moved from `unknown` (there are none on VP4).
+- **No facet moved,** so the campaign's single physical-qualification facet
+  (`am4:func:0x1F`) is still the only one, and `writesQualified` stays `false`.
+
+**Provenance** (top-level `provenance` object in the artifact):
+
+```json
+{
+  "implementationCommit": "3f1f377 + P27",
+  "specRevision": "AM4-VP4-INTEGRATION-SPEC.md §5.2 (2026-11-29) + PACKAGE27-REPORT.md (VP4 read-side adapter wiring)",
+  "generatorRevision": "manual-reconcile-P27",
+  "evidenceBaseline": "facets pinned @ P19 (P27 changes no facet); VP4 impl re-derived from src @ P26 3f1f377 plus the P27 read wiring (src/devices/gen3/vp4Reads.ts, test/gen3/vp4/adapter-reads.test.ts)"
+}
+```
 
 ## Package 23 — FM9/III/AM4/VP4 coverage reconciliation
 

@@ -20,6 +20,7 @@
  */
 
 import { splitFractalFrames, type FractalFrame } from './frame.js';
+import { decodeLargeRecordFooterPayload, xor32Words } from '../../shared/largeRecord.js';
 import { decryptXteaPairs, type XteaRecordKey } from '../../shared/xtea.js';
 
 export { type XteaRecordKey };
@@ -164,9 +165,9 @@ export function parseFullResIrFrames(
   if (footer.payload[4] > 0x0f) {
     throw new Error('FullRes IR: footer XOR has non-zero high septet bits');
   }
-  const footerXor = decodeSeptetsLE(footer.payload, 5, 'FullRes IR footer');
-  let computedXor = 0;
-  for (let i = 0; i < words.length; i++) computedXor = (computedXor ^ words[i]) >>> 0;
+  // The `0x69` footer is byte-identical to the `0x5C` write footer; one codec.
+  const footerXor = decodeLargeRecordFooterPayload(footer.payload, 'FullRes IR footer');
+  const computedXor = xor32Words(words);
   if (computedXor !== footerXor) {
     throw new Error(
       `FullRes IR: footer XOR 0x${footerXor.toString(16)} does not match assembled 0x${computedXor.toString(16)}`,

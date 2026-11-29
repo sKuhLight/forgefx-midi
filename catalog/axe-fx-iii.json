@@ -2,14 +2,911 @@
   "schema_version": 1,
   "device": "axe-fx-iii",
   "model_byte": "0x10",
-  "support_status": "community-beta (decoded; hardware confirmations from community captures)",
+  "support_status": "community-beta (decoded fw 32.6: the model byte and fn 0x01 continuous set/get were exercised in the 2026-06-17 owner test; no live grid read was captured; block placement, scene/preset switch and storage checks are unvalidated; ranges, enums and rosters come from the Axe-Edit III 32.6 effectDefinitions cache; the firmware dispatch table is undecoded)",
+  "support": {
+    "schema": "fractal-support/1",
+    "device": "axe-fx-iii",
+    "firmware_basis": [
+      "32.6 (effectDefinitions cache + 2026-06-17 owner test)"
+    ],
+    "capabilities": {
+      "envelope.checksum": {
+        "state": "wire-verified",
+        "statement": "the model byte is hardware-confirmed and fn 0x01 continuous frames were exercised in the 2026-06-17 owner test",
+        "evidence": [
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:axe-fx-iii-owner-test-2026-06-17",
+            "scope": "model byte + fn 0x01 continuous set/get",
+            "date": "2026-06-17",
+            "firmware": "32.6"
+          },
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "src/gen3/axe-fx-iii/setParam.ts",
+            "scope": "fn 0x01 set-parameter codec"
+          }
+        ]
+      },
+      "parameter.addressing": {
+        "state": "capture-verified",
+        "statement": "fn 0x01 continuous set/get was exercised in the 2026-06-17 owner test at fw 32.6, but no end-to-end addressing qualification is scored",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:axe-fx-iii-owner-test-2026-06-17",
+            "scope": "owner test, continuous set/get",
+            "date": "2026-06-17",
+            "firmware": "32.6"
+          }
+        ]
+      },
+      "parameter.read": {
+        "state": "capture-verified",
+        "statement": "fn 0x01 GET was exercised in the owner test; the live grid read and the 0x19/0x20/0x21/0x4C/0x4D/0x9B values are not validated on the III",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:axe-fx-iii-owner-test-2026-06-17",
+            "scope": "fn 0x01 GET",
+            "date": "2026-06-17",
+            "firmware": "32.6"
+          }
+        ]
+      },
+      "parameter.write.continuous": {
+        "state": "capture-verified",
+        "statement": "fn 0x01 continuous SET was exercised in the owner test; no write receipt is scored",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:axe-fx-iii-owner-test-2026-06-17",
+            "scope": "continuous SET",
+            "date": "2026-06-17",
+            "firmware": "32.6"
+          }
+        ]
+      },
+      "parameter.write.discrete": {
+        "state": "offline-tested",
+        "statement": "discrete writes are golden-tested offline only, through the gen-3 discrete overlay",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/gen3/axe-fx-iii/discreteOverlay.ts",
+            "scope": "discrete set codec + goldens"
+          }
+        ]
+      },
+      "parameter.display-calibration": {
+        "state": "editor-derived",
+        "statement": "ranges, enum vocabularies and type rosters come from the Axe-Edit III 32.6 effectDefinitions cache; placeholder all-zero float rows mirror unused wire slots",
+        "evidence": [
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/axe-fx-iii/ranges.generated.ts",
+            "scope": "device-true display ranges from the 32.6 cache"
+          },
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/axe-fx-iii/enumOverrides.generated.ts",
+            "scope": "device-true enum vocabulary from the 32.6 cache"
+          }
+        ]
+      },
+      "block.placement": {
+        "state": "unverified",
+        "statement": "the live grid read is not validated on the III; placement is codec-side only",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/gen3/axe-fx-iii/gridLayout.ts",
+            "scope": "grid layout codec without a live read capture"
+          }
+        ]
+      },
+      "scene.switch": {
+        "state": "unverified",
+        "statement": "no III scene-switch frame is cited as captured",
+        "evidence": []
+      },
+      "preset.switch": {
+        "state": "unverified",
+        "statement": "no III preset-switch frame is cited as captured",
+        "evidence": []
+      },
+      "preset.save": {
+        "state": "unverified",
+        "statement": "storage checks are not validated on the III",
+        "evidence": []
+      },
+      "preset.dump.framing": {
+        "state": "offline-tested",
+        "statement": "the shared gen-3 0x03 / 0x9F framing codec is offline-tested; the storage checks are unvalidated",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/gen3/common/presetHeader.ts",
+            "scope": "gen-3 preset-header framing"
+          }
+        ]
+      },
+      "preset.body.decode": {
+        "state": "offline-tested",
+        "statement": "the cross-model 'Devs Gift Of Tone' preset pair calibrated body decode offline — single-preset evidence",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "test/gen3/modern-family/blockparams-cross.test.ts",
+            "scope": "cross-model body goldens"
+          }
+        ]
+      },
+      "cab.name-read": {
+        "state": "unverified",
+        "statement": "no III cab-name read is cited as captured",
+        "evidence": []
+      },
+      "telemetry.meters": {
+        "state": "unverified",
+        "statement": "the 0x19/0x20/0x21/0x4C/0x4D/0x9B value semantics are not validated on the III",
+        "evidence": []
+      },
+      "telemetry.tuner": {
+        "state": "capture-verified",
+        "statement": "the tuner push was observed DIN-only on an owner unit",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:axe-fx-iii-owner-test-2026-06-17",
+            "scope": "tuner push, DIN-only",
+            "date": "2026-06-17",
+            "firmware": "32.6"
+          }
+        ]
+      },
+      "firmware.envelope": {
+        "state": "unverified",
+        "statement": "no III firmware image was decoded in the campaign",
+        "evidence": []
+      },
+      "firmware.image.decode": {
+        "state": "unverified",
+        "statement": "only a DSP image is available; the transport image was not decoded",
+        "evidence": []
+      },
+      "dispatch.table": {
+        "state": "unverified",
+        "statement": "no III firmware dispatch table was audited",
+        "evidence": []
+      },
+      "dispatch.action-semantics": {
+        "state": "unverified",
+        "statement": "no III firmware action semantics were audited",
+        "evidence": []
+      },
+      "editor.metadata": {
+        "state": "editor-derived",
+        "statement": "ranges, enums, rosters and cab IR names come from the Axe-Edit III 32.6 effectDefinitions cache",
+        "evidence": [
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/axe-fx-iii/params.ts",
+            "scope": "device-true parameter catalogue"
+          }
+        ]
+      }
+    },
+    "headline": {
+      "tier_from": "parameter.addressing",
+      "verified_states": [
+        "wire-verified"
+      ],
+      "caveats": [
+        "decoded fw 32.6: the model byte and fn 0x01 continuous set/get were exercised in the 2026-06-17 owner test",
+        "no live grid read was captured; block placement, scene/preset switch and storage checks are unvalidated",
+        "ranges, enums and rosters come from the Axe-Edit III 32.6 effectDefinitions cache",
+        "the firmware dispatch table is undecoded"
+      ]
+    }
+  },
+  "editor_supplementary": {
+    "schema": "fractal-editor-supplementary/1",
+    "evidence_class": "editor-derived",
+    "wire_ids": "none",
+    "controls": [
+      {
+        "editorId": "NAMPLAYER_TYPE",
+        "label": "Type",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "dropdownNamType",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_INGAIN",
+        "label": "Input Gain",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "knob",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_BASS",
+        "label": "Bass",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "knob",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_MID",
+        "label": "Mid",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "knob",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_TREBLE",
+        "label": "Treble",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "knob",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_BRIGHT",
+        "label": "Bright",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "knob",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_BRIGHTCAP",
+        "label": "Bright Cap",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "knob",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_TONETYPE",
+        "label": "Tone Stack Type",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "dropdown1",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_TONELOC",
+        "label": "Tone Stack Location",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "dropdown1",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_EQTYPE",
+        "label": "Type",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "dropdown1p5Tight1Line",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_ZEROEQ",
+        "label": "Zero All",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "btnRectangle",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_EQ1",
+        "label": "80",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "slider",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_EQ2",
+        "label": "160",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "slider",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited. EQ-type 1 context caption: 240.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_EQ3",
+        "label": "320",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "slider",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited. EQ-type 1 context caption: 750.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_EQ4",
+        "label": "640",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "slider",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited. EQ-type 1 context caption: 2200.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_EQ5",
+        "label": "1250",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "slider",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited. EQ-type 1 context caption: 6600.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_EQ6",
+        "label": "2500",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "slider",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_EQ7",
+        "label": "5000",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "slider",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_EQ8",
+        "label": "10K",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "slider",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_METADATA",
+        "label": "Note",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "textNamNote / textNamMetadata",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited. Info-page caption: Metadata.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_LEVEL",
+        "label": "Level",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "knob",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_PAN",
+        "label": "Balance",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "knob",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_INPUTSELECT",
+        "label": "Input Mode",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "dropdown1Tight",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_BYPASSMODE",
+        "label": "Bypass Mode",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "dropdown1Tight",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_BYPASS",
+        "label": "Bypass",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "btnBypass",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_SCENEIGNORE",
+        "label": "Scene Ignore",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "btnIgnoreScene",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "NAMPLAYER_POLARITY",
+        "label": "Phase Invert",
+        "family": "NAMPLAYER",
+        "kind": "param",
+        "widgetKind": "toggle",
+        "firmwareGate": {
+          "gtet": "33,0",
+          "context": "block (NAM1/NAM2 leveling page)"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"NAMPlayer\")",
+        "note": "NAM Player control. The editor ships 2 instances (ID_NAMPLAYER1/2 tokens, \"NAM1/NAM2\" leveling captions); the XML contains no numeric effect id and the 32.6 cache has no NAM section, so neither an effect id nor a paramId can be cited.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "FILTER_MLFBASS",
+        "label": "Bass Comp",
+        "family": "FILTER",
+        "kind": "param",
+        "widgetKind": "knobCompact",
+        "contextGate": {
+          "param": "FILTER_TYPE",
+          "value": "18"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"Filter\", page keyed FILTER_TYPE value=\"18\")",
+        "note": "Moog-ladder control on the FILTER_TYPE=18 page. FILTER_TYPE has 18 ordinals (0..17) at fw 32.6 and the FILTER table is 37/37 named, so the page and its controls are post-32.6 with no slot to address.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "FILTER_MLFDRIVE",
+        "label": "Drive",
+        "family": "FILTER",
+        "kind": "param",
+        "widgetKind": "knobCompact",
+        "contextGate": {
+          "param": "FILTER_TYPE",
+          "value": "18"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"Filter\", page keyed FILTER_TYPE value=\"18\")",
+        "note": "Moog-ladder control on the FILTER_TYPE=18 page. FILTER_TYPE has 18 ordinals (0..17) at fw 32.6 and the FILTER table is 37/37 named, so the page and its controls are post-32.6 with no slot to address.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "FILTER_MLFMODE",
+        "label": "Mode",
+        "family": "FILTER",
+        "kind": "param",
+        "widgetKind": "dropdownCompact3",
+        "contextGate": {
+          "param": "FILTER_TYPE",
+          "value": "18"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"Filter\", page keyed FILTER_TYPE value=\"18\")",
+        "note": "Moog-ladder control on the FILTER_TYPE=18 page. FILTER_TYPE has 18 ordinals (0..17) at fw 32.6 and the FILTER table is 37/37 named, so the page and its controls are post-32.6 with no slot to address.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "FILTER_MLFORDER",
+        "label": "Order",
+        "family": "FILTER",
+        "kind": "param",
+        "widgetKind": "dropdownCompact3",
+        "contextGate": {
+          "param": "FILTER_TYPE",
+          "value": "18"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"Filter\", page keyed FILTER_TYPE value=\"18\")",
+        "note": "Moog-ladder control on the FILTER_TYPE=18 page. FILTER_TYPE has 18 ordinals (0..17) at fw 32.6 and the FILTER table is 37/37 named, so the page and its controls are post-32.6 with no slot to address.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "FILTER_MLFRES",
+        "label": "Resonance",
+        "family": "FILTER",
+        "kind": "param",
+        "widgetKind": "knobCompact",
+        "contextGate": {
+          "param": "FILTER_TYPE",
+          "value": "18"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"Filter\", page keyed FILTER_TYPE value=\"18\")",
+        "note": "Moog-ladder control on the FILTER_TYPE=18 page. FILTER_TYPE has 18 ordinals (0..17) at fw 32.6 and the FILTER table is 37/37 named, so the page and its controls are post-32.6 with no slot to address.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "PITCH_FORMANT",
+        "label": "Formant Correction",
+        "family": "PITCH",
+        "kind": "param",
+        "widgetKind": "toggle",
+        "firmwareGate": {
+          "gtet": "33,0"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"Pitch\", Formant page, version_gtet=\"33,0\")",
+        "note": "Formant-correction control gated version_gtet=\"33,0\". PITCH is 114/114 named at fw 32.6.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "PITCH_FORMANTSHIFT",
+        "label": "Formant Shift",
+        "family": "PITCH",
+        "kind": "param",
+        "widgetKind": "knob",
+        "firmwareGate": {
+          "gtet": "33,0"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"Pitch\", Formant page, version_gtet=\"33,0\")",
+        "note": "Formant-correction control gated version_gtet=\"33,0\". PITCH is 114/114 named at fw 32.6. Bipolar knob.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "PHASER_LAMPRE",
+        "label": "Lamp Drive Res",
+        "family": "PHASER",
+        "kind": "param",
+        "widgetKind": "knob",
+        "firmwareGate": {
+          "gtet": "33,02"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, EditorControls name=\"Phaser\", Lamp Drive page, version_gtet=\"33,02\")",
+        "note": "Lamp Drive Res, gated version_gtet=\"33,02\" on the PHASER_MODE=1 page. PHASER is 35/35 named at fw 32.6.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      },
+      {
+        "editorId": "GLOBAL_USB_GAIN",
+        "label": "Digital Output Level",
+        "family": "GLOBAL",
+        "kind": "param",
+        "widgetKind": "sliderThin2Line",
+        "firmwareGate": {
+          "gtet": "33,01"
+        },
+        "source": "Axe-Edit III v1.15.04 (__block_layout.xml, Global page 1 \"Audio\", version_gtet=\"33,01\")",
+        "note": "Global audio setting gated version_gtet=\"33,01\". GLOBAL is fully named at fw 32.6; its 17 unnamed rows are CC-assignment / list rows, not a scalar output level.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "No effectDefinitions record at any address: at fw 32.6 every editor-touched family is fully named (FILTER 0..36, PITCH 0..113, PHASER 0..34, MIXER 0..22, GLOBAL 0..264) and the control is a post-32.6 feature gated by the editor, so there is no slot to cite and no id may be invented."
+        }
+      }
+    ],
+    "note": "Editor-derived display metadata only: no control here has a wire paramId and none is present in PARAMS. Do not use this section for wire addressing, set-by-name, enum resolution or display calibration."
+  },
   "source": "forgefx-midi/src/gen3/axe-fx-iii — Axe-Edit III editor data + published v1.4 third-party MIDI spec + community captures + the III editor effectDefinitions cache",
   "notes": [
     "AXE_FX_III_BLOCKS (effect IDs) is shared across the gen-3 family (III/FM3/FM9).",
     "GEN3_READ_ROSTERS maps enum ordinals to display names for set-by-name; the ordinal IS the wire set value (float32(ordinal)).",
     "AXE3_ENUM_OVERRIDES is the DEVICE-TRUE enum vocabulary (family -> paramId -> labels[], uniform with FM3/FM9), derived from the III editor effectDefinitions cache (fw 32.6 era) — it supersedes GEN3_READ_ROSTERS spellings where both exist.",
     "AXE3_RANGES carries device-true display ranges (display = value * scale) from the same cache. Placeholder rows (all-zero float rows mirroring unused wire slots) are kept 1:1 for fn=0x1F stride math; consumers should ignore float rows with displayMin === displayMax.",
-    "AXE3_CAB_IRS bundles the FACTORY 1/2 + LEGACY IR bank names; USER banks are per-device content and must be read live from the connected unit."
+    "AXE3_CAB_IRS bundles the FACTORY 1/2 + LEGACY IR bank names; USER banks are per-device content and must be read live from the connected unit.",
+    "editor_supplementary carries 36 tier-C editor controls (27 NAM Player + 5 FILTER Moog-ladder + 2 PITCH formant + PHASER lamp drive + GLOBAL digital output). None has a wire paramId: they are post-fw-33 and deliberately absent from PARAMS.",
+    "PARAM_ADDRESS_ALIASES declares the 30 duplicate (family, paramId) addresses in PARAMS: every one is a FLANGER firmware-legacy alias (FLANGER_* canonical + FLANGER_OLD_* legacy symbol at the same paramId). Use resolveParamAddress / resolveParamByName (gen3/common) — never a first-match over PARAMS."
   ],
   "data": {
     "PARAMS": [
@@ -51906,6 +52803,338 @@
         "4x12 Recto Room L (YA)",
         "4x12 Recto Room R (YA)"
       ]
-    }
+    },
+    "PARAM_ADDRESS_ALIASES": [
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 0,
+        "canonical": "FLANGER_TYPE",
+        "legacy": [
+          "FLANGER_OLD_TYPE"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 1,
+        "canonical": "FLANGER_RATE",
+        "legacy": [
+          "FLANGER_OLD_RATE"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 2,
+        "canonical": "FLANGER_TEMPO",
+        "legacy": [
+          "FLANGER_OLD_TEMPO"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 3,
+        "canonical": "FLANGER_DEPTH",
+        "legacy": [
+          "FLANGER_OLD_DEPTH"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 4,
+        "canonical": "FLANGER_FEEDBACK",
+        "legacy": [
+          "FLANGER_OLD_FEEDBACK"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 5,
+        "canonical": "FLANGER_MANUAL",
+        "legacy": [
+          "FLANGER_OLD_DELAYTIME"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 6,
+        "canonical": "FLANGER_DRYDELAY",
+        "legacy": [
+          "FLANGER_OLD_MANUAL"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 7,
+        "canonical": "FLANGER_LFOPHASE",
+        "legacy": [
+          "FLANGER_OLD_LFOPHASE"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 8,
+        "canonical": "FLANGER_LFOTYPE",
+        "legacy": [
+          "FLANGER_OLD_LFOTYPE"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 9,
+        "canonical": "FLANGER_LFOFILTER",
+        "legacy": [
+          "FLANGER_OLD_LFOFILTER"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 10,
+        "canonical": "FLANGER_AUTO",
+        "legacy": [
+          "FLANGER_OLD_AUTO"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 11,
+        "canonical": "FLANGER_MIX",
+        "legacy": [
+          "FLANGER_OLD_MIX"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 12,
+        "canonical": "FLANGER_LEVEL",
+        "legacy": [
+          "FLANGER_OLD_LEVEL"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 13,
+        "canonical": "FLANGER_PAN",
+        "legacy": [
+          "FLANGER_OLD_PAN"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 14,
+        "canonical": "FLANGER_BYPASSMODE",
+        "legacy": [
+          "FLANGER_OLD_BYPASSMODE"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 15,
+        "canonical": "FLANGER_GLOBALMIX",
+        "legacy": [
+          "FLANGER_OLD_GLOBALMIX"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 16,
+        "canonical": "FLANGER_BYPASS",
+        "legacy": [
+          "FLANGER_OLD_BYPASS"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 17,
+        "canonical": "FLANGER_PHASEREV",
+        "legacy": [
+          "FLANGER_OLD_PHASEREV"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 18,
+        "canonical": "FLANGER_THRUZERO",
+        "legacy": [
+          "FLANGER_OLD_THRUZERO"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 19,
+        "canonical": "FLANGER_LPFREQ",
+        "legacy": [
+          "FLANGER_OLD_LPFREQ"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 20,
+        "canonical": "FLANGER_DRIVE",
+        "legacy": [
+          "FLANGER_OLD_DRIVE"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 21,
+        "canonical": "FLANGER_HPFREQ",
+        "legacy": [
+          "FLANGER_OLD_HPFREQ"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 22,
+        "canonical": "FLANGER_SPREAD",
+        "legacy": [
+          "FLANGER_OLD_SPREAD"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 23,
+        "canonical": "FLANGER_LFORESET",
+        "legacy": [
+          "FLANGER_OLD_LFORESET"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 24,
+        "canonical": "FLANGER_LPF_ORDER",
+        "legacy": [
+          "FLANGER_OLD_DRY_LPFREQ"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 25,
+        "canonical": "FLANGER_HPF_ORDER",
+        "legacy": [
+          "FLANGER_OLD_DRY_HPFREQ"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 26,
+        "canonical": "FLANGER_FOCUS",
+        "legacy": [
+          "FLANGER_OLD_LPF_ORDER"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 27,
+        "canonical": "FLANGER_VCO_CURVE",
+        "legacy": [
+          "FLANGER_OLD_HPF_ORDER"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 28,
+        "canonical": "FLANGER_TMIN",
+        "legacy": [
+          "FLANGER_OLD_DRY_LPF_ORDER"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 29,
+        "canonical": "FLANGER_TMAX",
+        "legacy": [
+          "FLANGER_OLD_DRY_HPF_ORDER"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      }
+    ]
   }
 }

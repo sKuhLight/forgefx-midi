@@ -50,7 +50,7 @@ export function runConvertGridEidTests(): void {
   if (new Set(blockCells.map((c) => c.blockKey)).size !== blockCells.length) fail('block cells not 1:1 with blocks');
 
   // (2) E2E: author the FM3 body from the (now addressed) target IR → decode → ALL blocks land.
-  const r = authorGen3PresetFromIRFull(defaultScaffoldSyx(), target as unknown as SynthPreset, MODEL_FM3);
+  const r = authorGen3PresetFromIRFull(defaultScaffoldSyx(MODEL_FM3), target as unknown as SynthPreset, MODEL_FM3);
   if (r.blocks.length < 2) fail(`only ${r.blocks.length} block(s) landed (the pre-fix bug landed 1)`);
   const dd = decodeGen3PresetDump(r.syx, MODEL_FM3);
   if (dd.crc_valid !== true) fail('authored .syx failed CRC');

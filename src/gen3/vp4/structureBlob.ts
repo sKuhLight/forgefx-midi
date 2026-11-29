@@ -124,6 +124,32 @@ function decodeNameRecord(raw: Uint8Array, offset: number): string {
 }
 
 /**
+ * Predicate for the structure-blob REPLY: VP4 envelope + fn 0x01 + the
+ * eid206/pid0/tc=0x1f register. Register identity only (no checksum, no length
+ * tag) — it exists so a reader can select the reply off an interleaved bus;
+ * `parseVp4StructureBlob` is still the validator and refuses a malformed frame.
+ *
+ * The device-adapter read (`readVp4PresetStructure` in
+ * `src/devices/gen3/vp4Reads.ts`) selects with this predicate; the fn-0x01
+ * READ ENVELOPE deliberately does not accept tc=0x1f (`AM4_READ_ACTIONS` is
+ * {0x0D, 0x12}), so the two read paths cannot claim each other's frames.
+ */
+export function isVp4StructureBlobReply(bytes: readonly number[]): boolean {
+  if (bytes.length < 20) return false;
+  if (
+    bytes[0] !== 0xf0 || bytes[1] !== 0x00 || bytes[2] !== 0x01 || bytes[3] !== 0x74 ||
+    bytes[4] !== VP4_MODEL_ID || bytes[5] !== FN_PARAMETER
+  ) {
+    return false;
+  }
+  return (
+    decode14(bytes[6], bytes[7]) === VP4_STRUCTURE_EFFECT_ID &&
+    decode14(bytes[8], bytes[9]) === VP4_STRUCTURE_PARAM_ID &&
+    bytes[10] === TC_STRUCTURE_BLOB
+  );
+}
+
+/**
  * Parse a full eid206 pid0 tc=0x1f response frame (F0..F7 included) into the
  * decoded preset structure. Throws on anything that is not a well-formed
  * structure-blob response (wrong envelope/register/typecode, bad checksum,

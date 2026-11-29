@@ -57,6 +57,7 @@ import {
   AXE3_ENUM_OVERRIDES,
   AXE3_RANGES,
   AXE3_CAB_IRS,
+  AXE3_PARAM_ADDRESS_ALIASES,
 } from '../src/gen3/axe-fx-iii/index.js';
 import {
   FM3_PARAMS,
@@ -64,6 +65,7 @@ import {
   FM3_ROSTERS,
   FM3_ENUM_OVERRIDES,
   FM3_CAB_IRS,
+  FM3_PARAM_ADDRESS_ALIASES,
 } from '../src/gen3/fm3/index.js';
 import {
   FM9_PARAMS,
@@ -78,9 +80,36 @@ import {
 } from '../src/gen3/fm9/rosters.generated.js';
 import { VP4_PARAMS } from '../src/gen3/vp4/index.js';
 import {
+  VP4_DISPLAY_CONTRACTS,
+  VP4_METER_CONTROLS,
+} from '../src/gen3/vp4/displayContracts.js';
+import {
+  VP4_EDITOR_SUPPLEMENTARY,
+  VP4_EDITOR_TYPE_TABLES,
+} from '../src/gen3/vp4/editorSupplementary.js';
+import { AXE3_EDITOR_SUPPLEMENTARY } from '../src/gen3/axe-fx-iii/editorSupplementary.js';
+import { AM4_EDITOR_SUPPLEMENTARY } from '../src/am4/editorSupplementary.js';
+import {
+  EDITOR_SUPPLEMENTARY_SCHEMA,
+  editorSupplementarySection,
+  type EditorSupplementarySection,
+} from '../src/editorSupplementary.js';
+import {
   KNOWN_PARAMS as GEN1_KNOWN_PARAMS,
   AXE_FX_GEN1_BLOCKS,
 } from '../src/gen1/index.js';
+import {
+  AM4_SUPPORT,
+  AXEFX2_SUPPORT,
+  AXEFX3_SUPPORT,
+  FM3_SUPPORT,
+  FM9_SUPPORT,
+  GEN1_SUPPORT,
+  SUPPORT_SCHEMA,
+  VP4_SUPPORT,
+  renderSupportStatus,
+  type SupportStatus,
+} from '../src/support/index.js';
 
 const SCHEMA_VERSION = 1;
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -90,7 +119,25 @@ interface DeviceCatalog {
   schema_version: number;
   device: string;
   model_byte: string;
+  /**
+   * DERIVED from `support` by `renderSupportStatus()` — never hand-written.
+   * Kept as the first-token label documented in docs/CATALOG-SCHEMA.md.
+   */
   support_status: string;
+  /**
+   * Structured evidence (source of truth for `support_status`): one closed
+   * capability set per device, each with an explicit state, a scoped
+   * statement and its evidence references. Additive key; see
+   * docs/CATALOG-SCHEMA.md.
+   */
+  support: SupportStatus;
+  /**
+   * Editor-derived supplementary metadata (tier C): editor labels/widgets/
+   * firmware gates for controls the wire catalog has no address for. `null` /
+   * absent for devices with none. Additive key — no entry here carries a wire
+   * paramId and nothing here is in `data.PARAMS`. See docs/CATALOG-SCHEMA.md.
+   */
+  editor_supplementary?: EditorSupplementarySection;
   source: string;
   notes?: string[];
   data: Record<string, unknown>;
@@ -106,9 +153,16 @@ const CATALOGS: DeviceCatalog[] = [
     schema_version: SCHEMA_VERSION,
     device: 'am4',
     model_byte: '0x15',
-    support_status: 'hardware-verified',
+    support_status: renderSupportStatus(AM4_SUPPORT),
+    support: AM4_SUPPORT,
+    editor_supplementary: editorSupplementarySection(AM4_EDITOR_SUPPLEMENTARY),
     source:
       'forgefx-midi/src/am4 — AM4-Edit metadata cache + hardware observation',
+    notes: [
+      'editor_supplementary carries 18 tier-C editor items (7 controls + 11 label ' +
+        'refinements) from AM4-Edit v1.00.09. None has a wire (pidLow, pidHigh): they are ' +
+        'deliberately absent from KNOWN_PARAMS / paramNames.',
+    ],
     data: {
       KNOWN_PARAMS: AM4_KNOWN_PARAMS,
       PARAM_ALIASES: AM4_PARAM_ALIASES,
@@ -139,7 +193,8 @@ const CATALOGS: DeviceCatalog[] = [
     schema_version: SCHEMA_VERSION,
     device: 'axe-fx-ii',
     model_byte: '0x07',
-    support_status: 'hardware-verified (XL+, firmware Quantum 8.02)',
+    support_status: renderSupportStatus(AXEFX2_SUPPORT),
+    support: AXEFX2_SUPPORT,
     source:
       'forgefx-midi/src/gen2/axe-fx-ii — wiki SysEx tables + Axe-Edit __block_layout.xml + ' +
       'editor parameter tables; enum values inline per param (enumValues)',
@@ -153,7 +208,9 @@ const CATALOGS: DeviceCatalog[] = [
     schema_version: SCHEMA_VERSION,
     device: 'axe-fx-iii',
     model_byte: '0x10',
-    support_status: 'community-beta (decoded; hardware confirmations from community captures)',
+    support_status: renderSupportStatus(AXEFX3_SUPPORT),
+    support: AXEFX3_SUPPORT,
+    editor_supplementary: editorSupplementarySection(AXE3_EDITOR_SUPPLEMENTARY),
     source:
       'forgefx-midi/src/gen3/axe-fx-iii — Axe-Edit III editor data + published v1.4 ' +
       'third-party MIDI spec + community captures + the III editor effectDefinitions cache',
@@ -170,6 +227,13 @@ const CATALOGS: DeviceCatalog[] = [
         'displayMin === displayMax.',
       'AXE3_CAB_IRS bundles the FACTORY 1/2 + LEGACY IR bank names; USER banks are ' +
         'per-device content and must be read live from the connected unit.',
+      'editor_supplementary carries 36 tier-C editor controls (27 NAM Player + 5 FILTER ' +
+        'Moog-ladder + 2 PITCH formant + PHASER lamp drive + GLOBAL digital output). None has ' +
+        'a wire paramId: they are post-fw-33 and deliberately absent from PARAMS.',
+      'PARAM_ADDRESS_ALIASES declares the 30 duplicate (family, paramId) addresses in PARAMS: ' +
+        'every one is a FLANGER firmware-legacy alias (FLANGER_* canonical + FLANGER_OLD_* ' +
+        'legacy symbol at the same paramId). Use resolveParamAddress / resolveParamByName ' +
+        '(gen3/common) — never a first-match over PARAMS.',
     ],
     data: {
       PARAMS: AXEFX3_PARAMS,
@@ -178,15 +242,15 @@ const CATALOGS: DeviceCatalog[] = [
       AXE3_ENUM_OVERRIDES,
       AXE3_RANGES,
       AXE3_CAB_IRS,
+      PARAM_ADDRESS_ALIASES: AXE3_PARAM_ADDRESS_ALIASES,
     },
   },
   {
     schema_version: SCHEMA_VERSION,
     device: 'fm3',
     model_byte: '0x11',
-    support_status:
-      'community-beta (device-true catalog; discrete set-by-name and striped read ' +
-      'hardware-confirmed on FM3 by a community collaborator)',
+    support_status: renderSupportStatus(FM3_SUPPORT),
+    support: FM3_SUPPORT,
     source:
       "forgefx-midi/src/gen3/fm3 — derived from the device editor's UI configuration " +
       'data; paramIds are FM3-true, NOT reused from the Axe-Fx III',
@@ -202,6 +266,10 @@ const CATALOGS: DeviceCatalog[] = [
         'FM3 editor UI configuration data.',
       "The delay block's user-facing model selector is DELAY_MODEL (paramId 6, 27 models); " +
         "the table's DELAY_TYPE (paramId 7) is the 8-value MONO/STEREO/PING-PONG routing enum.",
+      'PARAM_ADDRESS_ALIASES declares the 22 duplicate (family, paramId) addresses in ' +
+        'FM3_PARAMS: every one is a FLANGER firmware-legacy alias (FLANGER_* canonical + ' +
+        'OLD_FLANGER_* legacy symbol at the same paramId). Use resolveParamAddress / ' +
+        'resolveParamByName (gen3/common) — never a first-match over FM3_PARAMS.',
     ],
     data: {
       FM3_PARAMS,
@@ -209,13 +277,15 @@ const CATALOGS: DeviceCatalog[] = [
       FM3_ROSTERS,
       FM3_ENUM_OVERRIDES,
       FM3_CAB_IRS,
+      PARAM_ADDRESS_ALIASES: FM3_PARAM_ADDRESS_ALIASES,
     },
   },
   {
     schema_version: SCHEMA_VERSION,
     device: 'fm9',
     model_byte: '0x12',
-    support_status: 'community-beta (decoded from FM9-Edit cache + community captures)',
+    support_status: renderSupportStatus(FM9_SUPPORT),
+    support: FM9_SUPPORT,
     source:
       "forgefx-midi/src/gen3/fm9 — derived from FM9-Edit's own data + effectDefinitions cache; " +
       'paramIds are FM9-true, NOT reused from the Axe-Fx III',
@@ -241,24 +311,40 @@ const CATALOGS: DeviceCatalog[] = [
     schema_version: SCHEMA_VERSION,
     device: 'vp4',
     model_byte: '0x14',
-    support_status:
-      'community-beta (reads + continuous-knob writes decoded from community captures; ' +
-      'display calibration pending — wire values pass through as raw 0..65534)',
+    support_status: renderSupportStatus(VP4_SUPPORT),
+    support: VP4_SUPPORT,
+    editor_supplementary: editorSupplementarySection(
+      VP4_EDITOR_SUPPLEMENTARY,
+      VP4_EDITOR_TYPE_TABLES,
+    ),
     source:
       "forgefx-midi/src/gen3/vp4 — derived from VP4-Edit's own data; paramIds are VP4-true, " +
       'NOT reused from the Axe-Fx III',
-    notes: ['VP4 is a serial 4-slot chain with no amp/cab blocks.'],
+    notes: [
+      'VP4 is a serial 4-slot chain with no amp/cab blocks.',
+      'editor_supplementary carries the one tier-C setup control outside the catalogue ' +
+        'surface (GLOBAL_HOMEPAGE_STYLE) plus 9 display-only editor effect-type tables ' +
+        '(152 rows, 149 value-tagged). Neither carries a wire id: the type tables are UI ' +
+        'grouping, NOT enum overrides / set-by-name vocabularies.',
+      'VP4_DISPLAY_CONTRACTS carries one editor-derived display contract per VP4_PARAMS row ' +
+        '(1,267): catalogue/editor label, verbatim per-context label alternates, verbatim ' +
+        'widget kinds and the six meter-widget flags. EVERY row is calibration ' +
+        '"unqualified" + rawPassthrough true — the editor declares no wire→display transform ' +
+        '(0 of 1,267) and VP4-F7 stays open. VP4_METER_CONTROLS holds the only numeric editor ' +
+        'ranges (6 controls / 9 dB ranges) as meter scales, never as displayMin/displayMax.',
+    ],
     data: {
       VP4_PARAMS,
+      VP4_DISPLAY_CONTRACTS,
+      VP4_METER_CONTROLS,
     },
   },
   {
     schema_version: SCHEMA_VERSION,
     device: 'axe-fx-gen1',
     model_byte: '0x01',
-    support_status:
-      'community-beta (decoded byte-exactly from the published gen-1 SysEx spec; ' +
-      'not hardware-verified; params with scaling "pending" require raw wire values)',
+    support_status: renderSupportStatus(GEN1_SUPPORT),
+    support: GEN1_SUPPORT,
     source:
       'forgefx-midi/src/gen1 — published "Axe-FX Ultra System Exclusive Messages" ' +
       'doc + its 0..255 conversion table',
@@ -272,16 +358,25 @@ const CATALOGS: DeviceCatalog[] = [
 function renderIndex(): string {
   return serialize({
     schema_version: SCHEMA_VERSION,
+    support_schema: SUPPORT_SCHEMA,
+    editor_supplementary_schema: EDITOR_SUPPLEMENTARY_SCHEMA,
     description:
       'Generated parameter/block/enum catalog for Fractal Audio devices. ' +
       'One file per device; keys under "data" mirror the same-named TypeScript ' +
-      'exports in forgefx-midi. See docs/CATALOG-SCHEMA.md. GENERATED — do not edit.',
+      'exports in forgefx-midi. `support_status` is derived from each device ' +
+      "file's structured `support` object — see docs/CATALOG-SCHEMA.md. " +
+      '`editor_supplementary` (where present) is editor-only display metadata ' +
+      'with no wire paramId. GENERATED — do not edit.',
     license: 'Apache-2.0 (see LICENSE and NOTICE at the package root)',
     devices: CATALOGS.map((c) => ({
       device: c.device,
       file: `${c.device}.json`,
       model_byte: c.model_byte,
       support_status: c.support_status,
+      editor_supplementary: {
+        controls: c.editor_supplementary?.controls.length ?? 0,
+        type_tables: c.editor_supplementary?.type_tables?.length ?? 0,
+      },
     })),
   });
 }

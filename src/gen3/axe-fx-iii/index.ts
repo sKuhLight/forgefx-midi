@@ -18,8 +18,9 @@ export {
 } from './blockTypes.js';
 export type { AxeFxIIIBlock, ConfidenceTag } from './blockTypes.js';
 
-// Axe-Fx III effectId <-> family table (FORGEFX-45). Entries are `verified` or `roster`
-// (documented id, no device binding yet: served read-only). See `effectIds.ts`.
+// Axe-Fx III effectId <-> family table (FORGEFX-45). Entries are `spec` (static/editor-derived,
+// NOT hardware-verified) or `roster` (documented id, no device binding yet: served read-only).
+// See `effectIds.ts`.
 export {
   AXE3_EFFECT_ID_TABLE,
   AXE3_EFFECT_IDS,
@@ -33,6 +34,11 @@ export {
 } from './effectIds.js';
 export { PARAMS, PARAMS_BY_FAMILY, PARAM_BY_KEY, FAMILIES } from './params.js';
 export type { Unit, Param } from './params.js';
+// Declared duplicate-address table for this device: 30 FLANGER canonical/legacy
+// alias groups (`FLANGER_*` current symbol, `FLANGER_OLD_*` firmware-legacy
+// symbol at the same paramId). Consumed by `resolveParamAddress` /
+// `resolveParamByName`; exported here so the JSON catalog can ship it.
+export { AXE3_PARAM_ADDRESS_ALIASES, type ParamAddressAlias } from '../common/paramAddress.js';
 
 /**
  * Firmware the bundled Axe-Fx III tables (ranges, enum labels, layouts) were derived from.
@@ -45,6 +51,19 @@ export const AXE3_CATALOG_BASELINE: Readonly<{ firmware: string | null }> = { fi
 
 /** Section inventory of the catalog's editor cache (tags, families, record counts). See `catalogSections.ts`. */
 export { AXE3_CATALOG_SECTIONS } from './catalogSections.js';
+
+// Editor-derived SUPPLEMENTARY metadata (tier C: no wire id, never in PARAMS).
+// Post-fw-33 editor controls the 32.6 cache has no slot for (NAM Player, the
+// Moog-ladder FILTER page, PITCH formant, PHASER lamp drive, GLOBAL USB gain).
+export {
+  AXE3_EDITOR_SUPPLEMENTARY,
+  AXE3_EDITOR_BLOCK_METADATA,
+} from './editorSupplementary.js';
+export type {
+  EditorSupplementaryEntry,
+  EditorSupplementaryTypeTable,
+  SupplementaryWireState,
+} from '../../editorSupplementary.js';
 
 // Discrete-ordinal classification overlay (param firmware symbol -> maxOrdinal).
 // Params the enum/range paths classify continuous but the device treats as
@@ -158,12 +177,14 @@ export {
   decode5SeptetFloat32,
   encode5SeptetFloat32,
   SUB_ACTION_SET_CONTINUOUS,
-  SUB_ACTION_SET_CHANNEL_NATIVE,
   SUB_ACTION_SET_SCENE_NATIVE,
   parseGen3SetValueEcho,
   buildSetParameter,
   buildSetParameterContinuous,
   buildGetParameter,
+  buildRequestEnumLabel,
+  SUB_ACTION_ENUM_LABEL,
+  parseEnumLabelResponse,
   buildRequestCurrentTypeName,
   SUB_ACTION_GET_TYPE_NAME,
   buildSetParameterBypass,
@@ -177,6 +198,11 @@ export {
   ROUTING_OP_DISCONNECT,
   SUB_ACTION_CLEAR_BLOCK,
   SUB_ACTION_CLEAR_BLOCK_COMPANION,
+  SUB_ACTION_SET_GRID_SELECTOR,
+  SUB_ACTION_GRID_CLEAR,
+  GRID_SELECTOR_MAX_INDEX,
+  buildSetGridSelector,
+  buildGridClearCell,
   buildClearBlock,
   buildClearBlockCompanion,
   SUB_ACTION_SET_PRESET_NAME,
@@ -186,6 +212,8 @@ export {
   buildClearAllSceneNames,
   FN_SCENE_BLOB_HEADER,
   FN_SCENE_BLOB_CHECKSUM,
+  FN_LARGE_RECORD_HEADER,
+  FN_LARGE_RECORD_FOOTER,
   buildSceneBlobHeader,
   buildSceneBlobChecksum,
   xorChecksum32Words,
@@ -197,7 +225,6 @@ export {
   buildSetBypass,
   buildGetBypass,
   buildSetChannel,
-  buildSetChannelNative,
   buildGetChannel,
   buildSetScene,
   buildSetSceneNative,
@@ -247,6 +274,7 @@ export type {
   StatusDumpEntry,
   AxeFxIIIParameterFrameKind,
   Gen3BlockBulkRead,
+  Gen3EnumLabel,
   ModernFractalCodec,
   Gen3BankSelectMode,
 } from './setParam.js';
@@ -258,8 +286,19 @@ export {
   GRID_COLS,
   buildRequestGridLayout,
   parseGen3GridLayout,
+  parseGen3StatusRecord,
+  STATUS_RECORD_CELLS_OFFSET,
+  STATUS_RECORD_CPU_OFFSET,
+  STATUS_RECORD_PAYLOAD_BYTES,
+  STATUS_RECORD_SHUNT_BASE,
+  statusCellFormatFor,
+  isStatusCellLayoutVerified,
 } from './gridLayout.js';
-export type { Gen3GridLayoutCell } from './gridLayout.js';
+export type {
+  Gen3GridLayoutCell,
+  Gen3StatusCellFormatEvidence,
+  Gen3StatusCellFormatStatus,
+} from './gridLayout.js';
 
 // Per-amp-model valid-DISTORT-param table (powers findCompatibleTypes for the
 // amp block). See `ampTypeValidParams.generated.ts`.
@@ -380,4 +419,16 @@ export {
   GRAPH_CURVE_SEPTETS,
   GRAPH_CURVE_WIRE_LEN,
 } from './telemetry.js';
-export { SUB_ACTION_GET_RAW_VALUE, buildGetRawParamValue, isGen3ReadPollFrame } from './readPolls.js';
+export {
+  SUB_ACTION_GET_RAW_VALUE,
+  SUB_ACTION_GET_VALUE,
+  SUB_ACTION_GET_RANGE,
+  SUB_ACTION_BLOCK_DESCRIPTOR,
+  SUB_ACTION_PARAM_INFO,
+  buildGetRawParamValue,
+  buildGetParamValue,
+  buildGetParamRange,
+  buildBlockDescriptorRead,
+  buildParamInfoRead,
+  isGen3ReadPollFrame,
+} from './readPolls.js';

@@ -32,8 +32,8 @@ import { buildGetPresetName, parseGetPresetNameResponse } from './setParam.js';
 import { TOTAL_LOCATIONS } from './locations.js';
 import {
   AM4_READ_ACTION_NAME,
-  AM4_READ_MODEL_AM4,
   buildAm4ReadFrame,
+  isAm4ReadModel,
   requestAm4Read,
 } from './readFrame.js';
 import type { Am4ReadOptions, Am4ReadStats, Am4ReadTransport } from './readFrame.js';
@@ -58,8 +58,14 @@ const AM4_CAB_NAME_MAX_SLOT = 0x101;
 /**
  * Build the cab/IR name READ: `func 0x01 / action 0x12`, `pidLow 0x003E`, `pidHigh 0x000C`,
  * payload = the `u32` slot index (`0..255` User, `0x100`/`0x101` scratchpads).
+ *
+ * `model` is REQUIRED (C2): the same helper serves AM4 `0x15` and VP4 `0x14`, so a
+ * module-scoped default would let a VP4 call silently target AM4.
  */
-export function buildReadAm4CabName(slot: number, model = AM4_READ_MODEL_AM4): number[] {
+export function buildReadAm4CabName(slot: number, model: number): number[] {
+  if (!isAm4ReadModel(model)) {
+    throw new Error(`AM4/VP4 cab name: model 0x${model.toString(16)} is not AM4 (0x15) or VP4 (0x14)`);
+  }
   if (!Number.isInteger(slot) || slot < 0 || slot > AM4_CAB_NAME_MAX_SLOT) {
     throw new Error(`AM4 cab name: slot ${slot} is outside the register's 0..0x101 index space`);
   }
@@ -119,13 +125,19 @@ export interface Am4CabNameRead extends Am4ReadStats {
 /**
  * Read cab/IR names one slot at a time. Default slots are the 256 User-bank slots; pass
  * `AM4_CAB_SCRATCHPAD_INDICES` for the two scratchpads. Read-only.
+ *
+ * `model` is REQUIRED and comes second (C2): AM4 `0x15` or VP4 `0x14`. There is no
+ * module-scoped default, so a VP4 call cannot silently target AM4.
  */
 export async function readAm4CabNames(
   transport: Am4ReadTransport,
+  model: number,
   slots: readonly number[] = Array.from({ length: AM4_CAB_USER_SLOTS }, (_, i) => i),
   opts: Am4ReadOptions = {},
-  model = AM4_READ_MODEL_AM4,
 ): Promise<Am4CabNameRead> {
+  if (!isAm4ReadModel(model)) {
+    throw new Error(`AM4/VP4 cab name read: model 0x${model.toString(16)} is not AM4 (0x15) or VP4 (0x14)`);
+  }
   const stats: Am4ReadStats = { queries: 0, lostReplies: 0, malformedReplies: 0 };
   const entries: Am4CabNameEntry[] = [];
   for (const slot of slots) {

@@ -6,6 +6,9 @@
  * boundaries, the start offset, and the short-wire contract.
  */
 import { decodeSeptetStream } from '../../src/shared/septetStream.js';
+// C3 migration: the round-trip cases now use the branded CONTAINER codec; the
+// raw decoder stays for the frame-offset / short-wire contract it uniquely owns.
+import { asImageBytes, pack8to7Msb, unpack8to7Msb } from '../../src/shared/codecs.js';
 import { packSeptetStream } from './septet-fixtures.js';
 
 function fail(msg: string): never {
@@ -19,9 +22,9 @@ export function runSharedSeptetStreamTests(): void {
   for (let n = 0; n <= 520; n++) {
     const bytes: number[] = [];
     for (let i = 0; i < n; i++) bytes.push((i * 37 + (i >> 3) * 11) & 0xff);
-    const wire = packSeptetStream(bytes);
+    const wire = pack8to7Msb(asImageBytes(bytes));
     if (wire.length !== Math.ceil((n * 8) / 7)) fail(`encoded length ${wire.length} for ${n} bytes`);
-    const decoded = decodeSeptetStream(wire, n);
+    const decoded = unpack8to7Msb(wire, n);
     if (decoded.length !== n) fail(`round-trip length ${decoded.length} !== ${n}`);
     for (let i = 0; i < n; i++) if (decoded[i] !== bytes[i]) fail(`round-trip byte ${i} of ${n}: ${decoded[i]} !== ${bytes[i]}`);
   }
@@ -53,9 +56,9 @@ export function runSharedSeptetStreamTests(): void {
   if (Math.ceil((512 * 8) / 7) !== 586) fail('512-byte payload is not 586 septets');
   const payload: number[] = [];
   for (let i = 0; i < 512; i++) payload.push(i === 0 ? 1 : i & 0xff);
-  const payloadWire = packSeptetStream(payload);
+  const payloadWire = pack8to7Msb(asImageBytes(payload));
   if (payloadWire.length !== 586) fail(`payload encoded to ${payloadWire.length} septets`);
-  const payloadBack = decodeSeptetStream(payloadWire, 512);
+  const payloadBack = unpack8to7Msb(payloadWire, 512);
   if (payloadBack.length !== 512) fail(`payload decoded to ${payloadBack.length} bytes`);
   for (let i = 0; i < 512; i++) if (payloadBack[i] !== payload[i]) fail(`payload byte ${i} wrong`);
 }

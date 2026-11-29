@@ -199,6 +199,18 @@ export function resolveBlock(input: string): AxeFxIIIBlock | undefined {
  *   - `"Reverb 1"` (display name + instance number)
  *   - `"REV"` or `"Reverb"` (no instance → defaults to instance 1)
  *   - `{ block: 'Reverb', instance: 2 }` (object form, see overload)
+ *
+ * C9 SCOPE — the instance gate is NOT in this function (by design). The span
+ * checked below is the III-derived roster (`block.instances`), so on an FM9 an
+ * "Amp 2" resolves even though the FM9's own roster has one amp instance. The
+ * per-device refusal lives at the DEVICE WRITER layer by design:
+ * `src/devices/gen3/writer.ts` calls `gateInstance` →
+ * `roster.assertInstanceAddressable(profile, block, instance)` BEFORE a frame
+ * exists (`UnknownInstanceCountError`). This codec-layer resolver is
+ * model-agnostic and cannot own a per-device roster fact; a caller that needs
+ * instance addressing must go through the descriptor writer (or call
+ * `assertInstanceAddressable` itself), never assume this return value is
+ * device-valid.
  */
 export function resolveEffectId(
   blockName: string,

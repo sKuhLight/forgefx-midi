@@ -19,7 +19,6 @@ import {
   buildSetBypass,
   buildGetBypass,
   buildSetChannel,
-  buildSetChannelNative,
   buildGetChannel,
   buildSetScene,
   buildSetSceneNative,
@@ -54,7 +53,10 @@ import {
   resolveEnumValues,
   resolveGen3EnumOrdinal,
   createModernFractalCodec,
+  AXE_FX_III_MODEL_ID,
 } from '../../../src/gen3/axe-fx-iii/index.js';
+// GATED 0x16 captured frame: module-local, not part of the package barrel.
+import { buildSetChannelNativeUnverified } from '../../../src/gen3/axe-fx-iii/setParam.js';
 import { FM3_ENUM_OVERRIDES } from '../../../src/gen3/fm3/index.js';
 import { FM9_ENUM_OVERRIDES } from '../../../src/gen3/fm9/index.js';
 import { AXE3_ENUM_OVERRIDES } from '../../../src/gen3/axe-fx-iii/index.js';
@@ -67,6 +69,13 @@ function hex(bytes: readonly number[]): string {
   return bytes.map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/**
+ * The wire model byte the removed `= AXE_FX_III_MODEL_ID` default used to
+ * supply. C2/R11 makes the model a REQUIRED argument; these goldens pin the
+ * III (0x10) frames they always emitted, now passed explicitly.
+ */
+const III = AXE_FX_III_MODEL_ID;
+
 interface Case {
   label: string;
   built: number[];
@@ -75,23 +84,23 @@ interface Case {
 
 const cases: Case[] = [
   // 0x0A SET/GET BYPASS — Compressor 1 = effectId 46.
-  { label: 'buildSetBypass(46, false)', built: buildSetBypass(46, false), expected: 'f0000174100a2e000031f7' },
-  { label: 'buildSetBypass(46, true)', built: buildSetBypass(46, true), expected: 'f0000174100a2e000130f7' },
-  { label: 'buildGetBypass(46)', built: buildGetBypass(46), expected: 'f0000174100a2e007f4ef7' },
-  { label: 'buildSetBypass(66, false) — Reverb 1', built: buildSetBypass(66, false), expected: 'f0000174100a4200005df7' },
+  { label: 'buildSetBypass(46, false, III)', built: buildSetBypass(46, false, III), expected: 'f0000174100a2e000031f7' },
+  { label: 'buildSetBypass(46, true, III)', built: buildSetBypass(46, true, III), expected: 'f0000174100a2e000130f7' },
+  { label: 'buildGetBypass(46, III)', built: buildGetBypass(46, III), expected: 'f0000174100a2e007f4ef7' },
+  { label: 'buildSetBypass(66, false, III) — Reverb 1', built: buildSetBypass(66, false, III), expected: 'f0000174100a4200005df7' },
 
   // 0x0B SET/GET CHANNEL
-  { label: 'buildSetChannel(46, 0)', built: buildSetChannel(46, 0), expected: 'f0000174100b2e000030f7' },
-  { label: 'buildSetChannel(46, 1)', built: buildSetChannel(46, 1), expected: 'f0000174100b2e000131f7' },
-  { label: 'buildSetChannel(46, 3)', built: buildSetChannel(46, 3), expected: 'f0000174100b2e000333f7' },
-  { label: 'buildGetChannel(46)', built: buildGetChannel(46), expected: 'f0000174100b2e007f4ff7' },
-  { label: 'buildSetChannelNative(58, 0, 0x11) — FM3-Edit Amp A capture', built: buildSetChannelNative(58, 0, 0x11), expected: 'f0000174110116003a00000000000000000000000039f7' },
-  { label: 'buildSetChannelNative(58, 1, 0x11) — FM3-Edit Amp B capture', built: buildSetChannelNative(58, 1, 0x11), expected: 'f0000174110116003a00000001000000000000000038f7' },
+  { label: 'buildSetChannel(46, 0, III)', built: buildSetChannel(46, 0, III), expected: 'f0000174100b2e000030f7' },
+  { label: 'buildSetChannel(46, 1, III)', built: buildSetChannel(46, 1, III), expected: 'f0000174100b2e000131f7' },
+  { label: 'buildSetChannel(46, 3, III)', built: buildSetChannel(46, 3, III), expected: 'f0000174100b2e000333f7' },
+  { label: 'buildGetChannel(46, III)', built: buildGetChannel(46, III), expected: 'f0000174100b2e007f4ff7' },
+  { label: 'buildSetChannelNativeUnverified(58, 0, 0x11) — GATED 0x16 captured frame (status-5 on fw13), NOT production', built: buildSetChannelNativeUnverified(58, 0, 0x11), expected: 'f0000174110116003a00000000000000000000000039f7' },
+  { label: 'buildSetChannelNativeUnverified(58, 1, 0x11) — GATED 0x16 captured frame (status-5 on fw13), NOT production', built: buildSetChannelNativeUnverified(58, 1, 0x11), expected: 'f0000174110116003a00000001000000000000000038f7' },
 
   // 0x0C SET/GET SCENE
-  { label: 'buildSetScene(0)', built: buildSetScene(0), expected: 'f0000174100c0019f7' },
-  { label: 'buildSetScene(7)', built: buildSetScene(7), expected: 'f0000174100c071ef7' },
-  { label: 'buildGetScene()', built: buildGetScene(), expected: 'f0000174100c7f66f7' },
+  { label: 'buildSetScene(0, III)', built: buildSetScene(0, III), expected: 'f0000174100c0019f7' },
+  { label: 'buildSetScene(7, III)', built: buildSetScene(7, III), expected: 'f0000174100c071ef7' },
+  { label: 'buildGetScene(III)', built: buildGetScene(III), expected: 'f0000174100c7f66f7' },
   { label: 'buildSetSceneNative(0, 0x11) — FM3-Edit scene 1 capture', built: buildSetSceneNative(0, 0x11), expected: 'f0000174110124000000010000000000000000000030f7' },
   { label: 'buildSetSceneNative(1, 0x11) — FM3-Edit scene 2 capture', built: buildSetSceneNative(1, 0x11), expected: 'f0000174110124000000010001000000000000000031f7' },
 
@@ -102,6 +111,14 @@ const cases: Case[] = [
   { label: 'buildSwitchPresetPC(412) standard — bank 3 in CC32', built: buildSwitchPresetPC(412), expected: 'b00000b02003c01c' },
   { label: 'buildSwitchPresetPC(412, 1, "msb") FM9 — bank 3 in CC0', built: buildSwitchPresetPC(412, 1, 'msb'), expected: 'b00003b02000c01c' },
   { label: 'buildSwitchPresetPC(27, 1, "msb") FM9 — bank 0 unchanged', built: buildSwitchPresetPC(27, 1, 'msb'), expected: 'b00000b02000c01b' },
+  // 'pc-high' (FM3 fw 12.00, hardware-confirmed 2026-07-16): recall = (PC<<7)|CC0,
+  // CC0 = low 7 bits, PC = high 7 bits, CC32 ignored. Self-consistent probes:
+  // 384 → CC0=0/PC=3, 643 → CC0=3/PC=5, 899 → CC0=3/PC=7. Mirror of 'msb'.
+  { label: 'buildSwitchPresetPC(384, 1, "pc-high") FM3 — CC0=0 PC=3', built: buildSwitchPresetPC(384, 1, 'pc-high'), expected: 'b00000b02000c003' },
+  { label: 'buildSwitchPresetPC(643, 1, "pc-high") FM3 — CC0=3 PC=5', built: buildSwitchPresetPC(643, 1, 'pc-high'), expected: 'b00003b02000c005' },
+  { label: 'buildSwitchPresetPC(899, 1, "pc-high") FM3 — CC0=3 PC=7', built: buildSwitchPresetPC(899, 1, 'pc-high'), expected: 'b00003b02000c007' },
+  { label: 'buildSwitchPresetPC(412, 1, "pc-high") — mirror of msb', built: buildSwitchPresetPC(412, 1, 'pc-high'), expected: 'b0001cb02000c003' },
+  { label: 'codec(0x11,pc-high).buildSwitchPresetPC(384) — FM3 default mode', built: createModernFractalCodec(0x11, { bankSelect: 'pc-high' }).buildSwitchPresetPC(384), expected: 'b00000b02000c003' },
   // Codec binding: the III codec (default) stays standard; the FM9 codec
   // (bankSelect 'msb') threads the mode through to the builder.
   { label: 'codec(0x10).buildSwitchPresetPC(412) — III standard', built: createModernFractalCodec(0x10).buildSwitchPresetPC(412), expected: 'b00000b02003c01c' },
@@ -116,34 +133,34 @@ const cases: Case[] = [
   { label: 'codec(0x10).buildSwitchPresetSysEx(475) — III model byte', built: createModernFractalCodec(0x10).buildSwitchPresetSysEx(475), expected: 'f000017410012700000000005b03000000000000006bf7' },
 
   // 0x0D QUERY PATCH NAME — preset index 0..1023, or 'current' (two sentinel bytes).
-  { label: 'buildQueryPatchName(0)', built: buildQueryPatchName(0), expected: 'f0000174100d000018f7' },
-  { label: 'buildQueryPatchName(1023)', built: buildQueryPatchName(1023), expected: 'f0000174100d7f0760f7' },
-  { label: "buildQueryPatchName('current')", built: buildQueryPatchName('current'), expected: 'f0000174100d7f7f18f7' },
+  { label: 'buildQueryPatchName(0, III)', built: buildQueryPatchName(0, III), expected: 'f0000174100d000018f7' },
+  { label: 'buildQueryPatchName(1023, III)', built: buildQueryPatchName(1023, III), expected: 'f0000174100d7f0760f7' },
+  { label: "buildQueryPatchName('current', III)", built: buildQueryPatchName('current', III), expected: 'f0000174100d7f7f18f7' },
 
   // 0x0E QUERY SCENE NAME
-  { label: 'buildQuerySceneName(0)', built: buildQuerySceneName(0), expected: 'f0000174100e001bf7' },
-  { label: 'buildQuerySceneName(7)', built: buildQuerySceneName(7), expected: 'f0000174100e071cf7' },
-  { label: "buildQuerySceneName('current')", built: buildQuerySceneName('current'), expected: 'f0000174100e7f64f7' },
+  { label: 'buildQuerySceneName(0, III)', built: buildQuerySceneName(0, III), expected: 'f0000174100e001bf7' },
+  { label: 'buildQuerySceneName(7, III)', built: buildQuerySceneName(7, III), expected: 'f0000174100e071cf7' },
+  { label: "buildQuerySceneName('current', III)", built: buildQuerySceneName('current', III), expected: 'f0000174100e7f64f7' },
 
   // 0x0F LOOPER
-  { label: "buildSetLooper('record')", built: buildSetLooper('record'), expected: 'f0000174100f001af7' },
-  { label: "buildSetLooper('play')", built: buildSetLooper('play'), expected: 'f0000174100f011bf7' },
-  { label: "buildSetLooper('half_speed')", built: buildSetLooper('half_speed'), expected: 'f0000174100f051ff7' },
-  { label: 'buildGetLooperState()', built: buildGetLooperState(), expected: 'f0000174100f7f65f7' },
+  { label: "buildSetLooper('record', III)", built: buildSetLooper('record', III), expected: 'f0000174100f001af7' },
+  { label: "buildSetLooper('play', III)", built: buildSetLooper('play', III), expected: 'f0000174100f011bf7' },
+  { label: "buildSetLooper('half_speed', III)", built: buildSetLooper('half_speed', III), expected: 'f0000174100f051ff7' },
+  { label: 'buildGetLooperState(III)', built: buildGetLooperState(III), expected: 'f0000174100f7f65f7' },
 
   // 0x10 TEMPO TAP — single-byte payload-free envelope.
-  { label: 'buildTempoTap()', built: buildTempoTap(), expected: 'f00001741010 05f7'.replace(/\s/g, '') },
+  { label: 'buildTempoTap(III)', built: buildTempoTap(III), expected: 'f00001741010 05f7'.replace(/\s/g, '') },
 
   // 0x11 TUNER
-  { label: 'buildSetTuner(true)', built: buildSetTuner(true), expected: 'f0000174101101 05f7'.replace(/\s/g, '') },
-  { label: 'buildSetTuner(false)', built: buildSetTuner(false), expected: 'f0000174101100 04f7'.replace(/\s/g, '') },
+  { label: 'buildSetTuner(true, III)', built: buildSetTuner(true, III), expected: 'f0000174101101 05f7'.replace(/\s/g, '') },
+  { label: 'buildSetTuner(false, III)', built: buildSetTuner(false, III), expected: 'f0000174101100 04f7'.replace(/\s/g, '') },
 
   // 0x13 STATUS DUMP
-  { label: 'buildStatusDump()', built: buildStatusDump(), expected: 'f00001741013 06f7'.replace(/\s/g, '') },
+  { label: 'buildStatusDump(III)', built: buildStatusDump(III), expected: 'f00001741013 06f7'.replace(/\s/g, '') },
 
   // 0x14 TEMPO — 120 BPM = 0x78
-  { label: 'buildSetTempo(120)', built: buildSetTempo(120), expected: 'f0000174101478 0079f7'.replace(/\s/g, '') },
-  { label: 'buildGetTempo()', built: buildGetTempo(), expected: 'f000017410147f 7f01f7'.replace(/\s/g, '') },
+  { label: 'buildSetTempo(120, III)', built: buildSetTempo(120, III), expected: 'f0000174101478 0079f7'.replace(/\s/g, '') },
+  { label: 'buildGetTempo(III)', built: buildGetTempo(III), expected: 'f000017410147f 7f01f7'.replace(/\s/g, '') },
 
   // 0x01 SET/GET PARAMETER —  corrected envelope (fn=0x01,
   // NOT fn=0x02 as initially II-ported). 10 public captures.
@@ -165,28 +182,28 @@ const cases: Case[] = [
   },
 
   {
-    label: 'buildSetParameter(66, 0, 0) — Reverb 1 paramId 0 min',
-    built: buildSetParameter(66, 0, 0),
+    label: 'buildSetParameter(66, 0, 0, III) — Reverb 1 paramId 0 min',
+    built: buildSetParameter(66, 0, 0, III),
     expected: 'f000017410010900420000000000000000000000005ff7',
   },
   {
-    label: 'buildSetParameter(66, 0, 65534) — Reverb 1 paramId 0 max',
-    built: buildSetParameter(66, 0, 65534),
+    label: 'buildSetParameter(66, 0, 65534, III) — Reverb 1 paramId 0 max',
+    built: buildSetParameter(66, 0, 65534, III),
     expected: 'f00001741001090042000000007c7f3b040000000063f7',
   },
   {
-    label: 'buildSetParameter(66, 11, 32767) — Reverb 1 paramId 11 mid',
-    built: buildSetParameter(66, 11, 32767),
+    label: 'buildSetParameter(66, 11, 32767, III) — Reverb 1 paramId 11 mid',
+    built: buildSetParameter(66, 11, 32767, III),
     expected: 'f00001741001090042000b00007c7f37040000000064f7',
   },
   {
-    label: 'buildGetParameter(66, 0) — Reverb 1 query paramId 0',
-    built: buildGetParameter(66, 0),
+    label: 'buildGetParameter(66, 0, III) — Reverb 1 query paramId 0',
+    built: buildGetParameter(66, 0, III),
     expected: 'f000017410010900420000000000000000000000005ff7',
   },
   {
-    label: 'buildSetParameterBypass(66, true) — Reverb 1 bypass via fn=0x01',
-    built: buildSetParameterBypass(66, true),
+    label: 'buildSetParameterBypass(66, true, III) — Reverb 1 bypass via fn=0x01',
+    built: buildSetParameterBypass(66, true, III),
     expected: 'f00001741001090042007f010000007c03000000005ef7',
   },
 ];
@@ -263,11 +280,11 @@ export function runAxeFxIIISetParamTests(): void {
 
   // Parser cases — verify recognizer + parser.
   for (const pc of parseCases) {
-    if (!isSetGetParameterResponse(pc.bytes)) {
+    if (!isSetGetParameterResponse(pc.bytes, III)) {
       failed.push(`${pc.label}: isSetGetParameterResponse returned false on capture`);
       continue;
     }
-    const parsed = parseSetGetParameterResponse(pc.bytes);
+    const parsed = parseSetGetParameterResponse(pc.bytes, III);
     if (
       parsed.effectId !== pc.expected.effectId ||
       parsed.paramId !== pc.expected.paramId ||
@@ -317,7 +334,7 @@ export function runAxeFxIIISetParamTests(): void {
     }
   }
   // A 23-byte SET echo is NOT a 60-byte GET response.
-  if (isGetParameterResponse(parseCases[0].bytes)) {
+  if (isGetParameterResponse(parseCases[0].bytes, III)) {
     failed.push('isGetParameterResponse false-positive on a SET-echo frame');
   }
 
@@ -335,8 +352,8 @@ export function runAxeFxIIISetParamTests(): void {
     }
   }
   for (const rt of roundTripCases) {
-    const built = buildSetParameter(rt.effectId, rt.paramId, rt.value);
-    const parsed = parseSetGetParameterResponse(built);
+    const built = buildSetParameter(rt.effectId, rt.paramId, rt.value, III);
+    const parsed = parseSetGetParameterResponse(built, III);
     if (
       parsed.kind !== 'set_echo' ||
       parsed.effectId !== rt.effectId ||
@@ -356,16 +373,16 @@ export function runAxeFxIIISetParamTests(): void {
     0xf0, 0x00, 0x01, 0x74, 0x10, 0x01, 0x04, 0x01, 0x3a, 0x00, 0x00, 0x00,
     0x46, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x6c, 0xf7,
   ];
-  const broadcast = parseStateBroadcast(broadcastFrame);
+  const broadcast = parseStateBroadcast(broadcastFrame, III);
   if (broadcast.effectId !== 58 || broadcast.value !== 198) {
     failed.push(
       `parseStateBroadcast drift: expected {effectId:58,value:198}, got ${JSON.stringify(broadcast)}`,
     );
   }
-  const setEchoFrame = buildSetParameter(66, 0, 100);
+  const setEchoFrame = buildSetParameter(66, 0, 100, III);
   let threwOnEcho = false;
   try {
-    parseStateBroadcast(setEchoFrame);
+    parseStateBroadcast(setEchoFrame, III);
   } catch {
     threwOnEcho = true;
   }
@@ -478,6 +495,47 @@ export function runAxeFxIIISetParamTests(): void {
   ];
   for (const [label, built, want] of oracle) {
     if (hex(built) !== want) failed.push(`oracle frame drift: ${label}\n  ours: ${hex(built)}\n  want: ${want}`);
+  }
+
+  // ── FM3 Program Change recall — presets >= 128 must land on themselves ──────
+  // The FM3 (fw 12.00) reads preset = (PC << 7) | CC0: the Program Change carries
+  // the high 7 bits and CC0 the low 7 bits; CC32 is ignored. Proven on hardware
+  // (2026-07-16) with CC0=0/PC=3 → 384, CC0=3/PC=5 → 643, CC0=3/PC=7 → 899.
+  // 'msb' (bank in CC0, PC = preset mod 128) is the mirror of that rule and
+  // mislands every preset >= 128 — the bug this mode exists to fix.
+  const recallOf = (msg: readonly number[]): number => (msg[7]! << 7) | msg[2]!;
+  for (const preset of [0, 1, 27, 64, 127, 128, 129, 255, 256, 383, 384, 511, 512, 643, 899, 1023]) {
+    const msg = buildSwitchPresetPC(preset, 1, 'pc-high');
+    if (msg.length !== 8) throw new Error(`pc-high(${preset}): ${msg.length} bytes, expected 8`);
+    if (msg[0] !== 0xb0 || msg[1] !== 0x00 || msg[3] !== 0xb0 || msg[4] !== 0x20 || msg[6] !== 0xc0) {
+      throw new Error(`pc-high(${preset}): not CC0 + CC32 + PC on channel 1 — ${hex(msg)}`);
+    }
+    if (msg[5] !== 0) throw new Error(`pc-high(${preset}): CC32 must be 0 (ignored on FM3) — ${hex(msg)}`);
+    if (recallOf(msg) !== preset) {
+      throw new Error(`pc-high(${preset}): recalls ${recallOf(msg)} — ${hex(msg)}`);
+    }
+    // <128 is still recalled unchanged (the low bits move to CC0; the preset does not).
+    if (preset < 128 && (msg[7] !== 0 || msg[2] !== preset)) {
+      throw new Error(`pc-high(${preset}): a sub-128 preset must be CC0=${preset}/PC=0 — ${hex(msg)}`);
+    }
+  }
+  // 'msb' on the same preset is the falsified mirror: 384 → 3 (what the FM3 did before).
+  if (recallOf(buildSwitchPresetPC(384, 1, 'msb')) !== 3) {
+    throw new Error('msb(384) is expected to misland on 3 under the FM3 rule');
+  }
+  // the channel nibble is honoured in all three short messages
+  if (hex(buildSwitchPresetPC(384, 3, 'pc-high')) !== 'b20000b22000c203') {
+    throw new Error(`pc-high(384, ch 3) drift — ${hex(buildSwitchPresetPC(384, 3, 'pc-high'))}`);
+  }
+  // model-correct config: the FM3 uses 'pc-high', the FM9 keeps its 'msb' truth
+  if (FM3_CONFIG.bank_select !== 'pc-high') {
+    throw new Error(`FM3_CONFIG.bank_select = ${FM3_CONFIG.bank_select}, expected 'pc-high'`);
+  }
+  if (FM9_CONFIG.bank_select !== 'msb') {
+    throw new Error(`FM9_CONFIG.bank_select = ${FM9_CONFIG.bank_select}, expected 'msb' (unchanged)`);
+  }
+  if (hex(createModernFractalCodec(FM3_CONFIG.model_byte, { bankSelect: FM3_CONFIG.bank_select }).buildSwitchPresetPC(384)) !== 'b00000b02000c003') {
+    throw new Error('a codec built from FM3_CONFIG does not switch 384 with the pc-high encoding');
   }
 
   if (failed.length > 0) {

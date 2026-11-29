@@ -82,7 +82,85 @@ export type {
   LineageLookupHit,
   LineageLookupResult,
 } from './lineageLookup.js';
-export { decodeSeptetStream } from './septetStream.js';
+export { decodeSeptetStream, encodeSeptetStream, septetStreamLength } from './septetStream.js';
+// C3 — the four named, type-branded codecs. Value brands (`ParamValueSeptets`,
+// `ValuePayloadSeptets`) and the container brand (`ContainerSeptets`) are
+// mutually unassignable; see `shared/codecs.ts`.
+export {
+  P650_BLOCK_SEPTETS,
+  P490_BLOCK_SEPTETS,
+  encodeSeptet7,
+  decodeSeptet7,
+  encodeSeptet14Le,
+  decodeSeptet14Le,
+  encodeF32in5Septets,
+  decodeF32in5Septets,
+  adoptF32in5Septets,
+  packSliding8to7,
+  unpackSliding8to7,
+  pack5to4Lsb,
+  unpack5to4Lsb,
+  pack8to7Msb,
+  unpack8to7Msb,
+  containerBlockShape,
+  packP490Block,
+  unpackP490Block,
+  packP650Block,
+  unpackP650Block,
+} from './codecs.js';
+export type {
+  ContainerBlockShape,
+  CodecBrandAssertions,
+} from './codecs.js';
+export type {
+  Septet7,
+  Septet14Le,
+  ParamValueSeptets,
+  ValuePayloadSeptets,
+  ContainerSeptets,
+  ContainerImageBytes,
+} from './codecBrands.js';
+export {
+  asSeptet7,
+  asSeptet14Le,
+  asParamValueSeptets,
+  asValuePayloadSeptets,
+  asContainerSeptets,
+  asImageBytes,
+  containerSeptetsToArray,
+} from './codecBrands.js';
+export {
+  pack5Septet32,
+  unpack5Septet32,
+  float32Bits,
+  decode5SeptetFloat32,
+  encode5SeptetFloat32,
+} from './septet32.js';
+export {
+  LARGE_RECORD_FUNCS,
+  LARGE_RECORD_HEADER_PAYLOAD_LEN,
+  LARGE_RECORD_CHUNK_WORDS,
+  LARGE_RECORD_CHUNK_PAYLOAD_LEN,
+  LARGE_RECORD_FOOTER_PAYLOAD_LEN,
+  LARGE_RECORD_USER_CAB_DEST,
+  LARGE_RECORD_SCRATCHPAD,
+  LARGE_RECORD_GROUP_MODELS,
+  isLargeRecordGroupSupported,
+  assertLargeRecordGroupSupported,
+  encodeLargeRecordHeaderPayload,
+  decodeLargeRecordHeaderPayload,
+  encodeLargeRecordChunkPayload,
+  decodeLargeRecordChunkPayload,
+  encodeLargeRecordFooterPayload,
+  decodeLargeRecordFooterPayload,
+  xor32Words,
+  largeRecordFrameCount,
+} from './largeRecord.js';
+export type {
+  LargeRecordHeader,
+  LargeRecordChunkDecodeOptions,
+  DecodedLargeRecordChunk,
+} from './largeRecord.js';
 export {
   POLL_QUANTUM_MS,
   MIN_FRAME_GAP_MS,

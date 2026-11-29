@@ -53,7 +53,7 @@ export function runGen3RosterTests(): void {
 
   if (blockInstances('nonexistent') !== 4) fail('blockInstances default must be 4');
 
-  const fm3 = listBlockTypes('Amp');
+  const fm3 = listBlockTypes('Amp', MODEL_FM3);
   const axe3 = listBlockTypes('Amp', MODEL_AXE_FX_III);
   const fm9 = listBlockTypes('Amp', MODEL_FM9);
   for (const [name, types, count] of [

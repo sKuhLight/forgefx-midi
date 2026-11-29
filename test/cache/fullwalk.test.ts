@@ -473,10 +473,18 @@ export async function runFullWalk(): Promise<void> {
     const fm9 = new FullFakeTransport([41].map(spec));
     await liveWalk(fm9, fullWalkOpts({ blocks: [41], maxParamId: 0, mode: 'full', write: fm9.hooks() }));
     if (fm9.sends.length !== 0) fail('FM9: block 41 (a fifth input, past the roster count of one) was written');
-    // A model without a roster in the codec: nothing is written anywhere.
+    // A model whose fn-1 plane is not the gen-3 sub-op container (VP4 0x14) cannot
+    // be walked at all — the read builders refuse before a SET, so the incident
+    // path (a gen-3 def-record walk against a VP4) is unreachable, not just read-only.
     const other = new FullFakeTransport([58].map(spec));
-    await liveWalk(other, fullWalkOpts({ model: 0x14, blocks: [58], maxParamId: 0, mode: 'full', write: other.hooks() }));
-    if (other.sends.length !== 0 || other.reloads !== 0) fail('a model without a roster was written');
+    let otherErr: unknown;
+    try {
+      await liveWalk(other, fullWalkOpts({ model: 0x14, blocks: [58], maxParamId: 0, mode: 'full', write: other.hooks() }));
+    } catch (err) {
+      otherErr = err;
+    }
+    if (otherErr === undefined) fail('a VP4 walk must refuse (its fn-1 plane is not the gen-3 sub-op container)');
+    if (other.sends.length !== 0 || other.reloads !== 0) fail('a refused VP4 walk wrote or reloaded');
   }
   console.log('  cache/fullwalk: full mode writes only the roster\'s placeable effect blocks (per model, by instance count); 0, 3..34, 35, 36, 190, 199, 200, past-count instances and roster-less models are read-only');
 

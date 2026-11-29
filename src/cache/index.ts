@@ -27,8 +27,14 @@ export {
   REDACTION_FILLER,
 } from './redact.js';
 export type { UserNameTableKind, CacheRedaction, RedactCacheResult } from './redact.js';
-export { buildDeviceCache, buildDeviceCacheDetailed, rangeRowOf, HW_SEEDS } from './assign.js';
-export type { BuildDeviceCacheOptions, DeviceCacheDetail, DeviceCacheSection } from './assign.js';
+export { buildDeviceCache, buildDeviceCacheDetailed, rangeRowOf, recordFromRow, isKnobRecord, HW_SEEDS } from './assign.js';
+export type {
+  BuildDeviceCacheOptions,
+  DeviceCacheDetail,
+  DeviceCacheSection,
+  CatalogRangeRow,
+  RecordFromRowOptions,
+} from './assign.js';
 export {
   PROFILE_FORMAT,
   RAW_FORMAT,
@@ -140,9 +146,10 @@ export {
   bridgeLiveUnits,
   blockBindableSection,
   effectIdSpansForModel,
+  effectIdSpanEvidenceForModel,
   BLOCK_MAP_MIN_ROWS,
 } from './blockMap.js';
-export type { MatchBlocksInput, BlockRowsComparison } from './blockMap.js';
+export type { MatchBlocksInput, BlockRowsComparison, Gen3EffectIdInstanceEvidence } from './blockMap.js';
 export { rowTuple, sectionSignatureRows, rowsSignature, isPlaceholderRecord, SECTION_SIGNATURE_VERSION } from './rowTuple.js';
 export type { TupleRecord } from './rowTuple.js';
 export { buildCache, CACHE_SCHEMA } from './buildProfile.js';
@@ -236,6 +243,7 @@ export type {
 export {
   GEN3_WALK_PROFILES,
   gen3WalkProfile,
+  gen3CabBankReadMeaning,
   GEN3_LABEL_TYPECODE_CLASSES,
   gen3TypecodeClass,
   GEN3_BLOCK_DESCRIPTOR_SUB,
@@ -245,7 +253,7 @@ export {
   buildPresetNameQuery,
   buildCabBankQuery,
 } from './gen3WalkModel.js';
-export type { Gen3WalkProfile, Gen3EffectIdRow } from './gen3WalkModel.js';
+export type { Gen3WalkProfile, Gen3EffectIdRow, Gen3CabBankReadMeaning } from './gen3WalkModel.js';
 
 // Reply decoding for the block descriptor (device-supplied parameter counts), the preset-name
 // read and the raw cab/IR bank record read.

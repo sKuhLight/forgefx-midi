@@ -22,12 +22,20 @@
  *     the walk never reads it.
  *   - `cabRecordSize` — the cab/IR bank array stride in bytes (III/FM9 0x2B0, FM3 0x220). The
  *     reply layout is undecoded on every model, so a reader returns the raw bytes and never
- *     assumes this is the payload size.
+ *     assumes this is the payload size. **FM3 CAVEAT (U2 round 2):** the FM3's `0x9F` has exactly
+ *     one handler (the preset header, payloadLen 0x130); no FM3 reply length of 0x220 exists, so
+ *     the stride is the editor's bank layout, NOT something this request can return. See
+ *     `cabBankReadMeaning`.
  *   - `blockSweepBound` — the block-type ordinal bound (exclusive): the definition sweep covers
  *     ordinals 1..bound-1 (III 0x3D, FM9/FM3 0x3B). Ordinals are NOT effect ids; the ordinal →
  *     block-id pair map is not part of this codec.
  *   - `cabBankSub` — the func 0x01 sub-op of the cab/IR bank record read (III 0x68, FM3 0x9F,
- *     FM9 0xA4).
+ *     FM9 0xA4). The FM3 number `0x9F` is the SAME handler the catalogue records as the
+ *     preset-header read (U2: one handler, always 0x130). The walk keeps emitting `1F 01` for
+ *     byte compatibility, but `cabBankReadMeaning` states what the device actually answers.
+ *   - `cabBankReadMeaning` — the semantic status of that emission: `'reply-layout-undecoded'`
+ *     (III/FM9) or `'preset-header-on-fm3'` (FM3 fw13.00-beta-3: the reply is a preset header,
+ *     not a 0x220 cab record). This is a label, not a wire change; see `PACKAGE9-REPORT.md`.
  *
  * Parameter counts are NOT in this table. A block's parameter count is device-supplied by the
  * func 0x01 sub 0x01 block descriptor (a 56-byte payload carries it at `+0x04`; an 80-byte
@@ -42,7 +50,8 @@
  *
  * Pure and browser-safe — no `node:*`, no `Buffer`.
  */
-import { fractalChecksum } from '../shared/checksum.js';
+import { buildFunc1Request } from '../gen3/common/container.js';
+import { GEN3_NAMESPACE_CAB_BANK_WALK, isGen3SubOpGated } from '../gen3/common/telemetry.js';
 import { AXE3_EFFECT_ID_TABLE } from '../gen3/axe-fx-iii/effectIds.js';
 import { FM3_EFFECT_ID_TABLE } from '../gen3/fm3/effectIds.js';
 import { FM9_EFFECT_ID_TABLE } from '../gen3/fm9/effectIds.js';
@@ -72,9 +81,25 @@ export interface Gen3WalkProfile {
   readonly blockSweepBound: number;
   /** func 0x01 sub-op of the cab/IR bank record read. */
   readonly cabBankSub: number;
+  /** What that emission actually returns on this model (see the module comment). */
+  readonly cabBankReadMeaning: Gen3CabBankReadMeaning;
   /** The model's family / effect-id roster. */
   readonly effectIds: readonly Gen3EffectIdRow[];
 }
+
+/**
+ * Semantic status of the walk's cab/IR bank emission:
+ *
+ *   - `'reply-layout-undecoded'` — III / FM9: the request shape is code-derived, no reply was
+ *     ever captured, so the payload stays raw and the stride is unverified.
+ *   - `'preset-header-on-fm3'` — FM3 fw13.00-beta-3: U2 round 2 proved `sub 0x9F` has exactly one
+ *     handler and one length (`0x130` preset header); a request with `c = index` is answered as a
+ *     preset header for slot `index`. A 0x220-byte cab record is NOT serviceable on this build.
+ *
+ * The request BYTES do not change (the reference editor emits the same `1F 01` frame); this label
+ * lets a consumer refuse to interpret an FM3 reply as a cab record.
+ */
+export type Gen3CabBankReadMeaning = 'reply-layout-undecoded' | 'preset-header-on-fm3';
 
 /** The gen-3 definition-walk profiles, one per model. */
 export const GEN3_WALK_PROFILES: readonly Gen3WalkProfile[] = Object.freeze([
@@ -86,6 +111,7 @@ export const GEN3_WALK_PROFILES: readonly Gen3WalkProfile[] = Object.freeze([
     cabRecordSize: 0x2b0,
     blockSweepBound: 0x3d,
     cabBankSub: 0x68,
+    cabBankReadMeaning: 'reply-layout-undecoded',
     effectIds: AXE3_EFFECT_ID_TABLE,
   }),
   Object.freeze({
@@ -96,6 +122,7 @@ export const GEN3_WALK_PROFILES: readonly Gen3WalkProfile[] = Object.freeze([
     cabRecordSize: 0x220,
     blockSweepBound: 0x3b,
     cabBankSub: 0x9f,
+    cabBankReadMeaning: 'preset-header-on-fm3',
     effectIds: FM3_EFFECT_ID_TABLE,
   }),
   Object.freeze({
@@ -106,6 +133,7 @@ export const GEN3_WALK_PROFILES: readonly Gen3WalkProfile[] = Object.freeze([
     cabRecordSize: 0x2b0,
     blockSweepBound: 0x3b,
     cabBankSub: 0xa4,
+    cabBankReadMeaning: 'reply-layout-undecoded',
     effectIds: FM9_EFFECT_ID_TABLE,
   }),
 ] as const);
@@ -115,6 +143,14 @@ const PROFILE_BY_MODEL: ReadonlyMap<number, Gen3WalkProfile> = new Map(GEN3_WALK
 /** The profile of a gen-3 model byte, or `undefined` for any other model. */
 export function gen3WalkProfile(model: number | undefined | null): Gen3WalkProfile | undefined {
   return typeof model === 'number' ? PROFILE_BY_MODEL.get(model) : undefined;
+}
+
+/**
+ * What the walk's cab/IR bank emission actually returns on `model`, or `undefined` for an unknown
+ * model. FM3 (`0x11`) answers a preset header; III/FM9 remain unverified raw records.
+ */
+export function gen3CabBankReadMeaning(model: number): Gen3CabBankReadMeaning | undefined {
+  return gen3WalkProfile(model)?.cabBankReadMeaning;
 }
 
 /**
@@ -163,25 +199,13 @@ function buildSubQuery(model: number, sub: number, a: number, b: number, c: numb
   if (!Number.isInteger(a) || a < 0 || a > 0x3fff) throw new Error(`gen3 self-describe: a ${a} is not a 14-bit field`);
   if (!Number.isInteger(b) || b < 0 || b > 0x3fff) throw new Error(`gen3 self-describe: b ${b} is not a 14-bit field`);
   if (!Number.isInteger(c) || c < 0 || c > MAX_C_WORD) throw new Error(`gen3 self-describe: c ${c} is not a 28-bit word`);
-  const body = [
-    sub & 0x7f,
-    (sub >> 7) & 0x7f,
-    a & 0x7f,
-    (a >> 7) & 0x7f,
-    b & 0x7f,
-    (b >> 7) & 0x7f,
-    c & 0x7f,
-    (c >> 7) & 0x7f,
-    (c >> 14) & 0x7f,
-    (c >> 21) & 0x7f,
-    0, // c bits 28..31 (0 for every 28-bit c; the packer sends them as one raw byte)
-    0,
-    0, // the header's +0x10 word
-    0,
-    0, // n: no payload
-  ];
-  const core = [0xf0, 0x00, 0x01, 0x74, model & 0x7f, 0x01, ...body];
-  return Uint8Array.from([...core, fractalChecksum(core), 0xf7]);
+  // The shared func-1 container encodes the header above (sub/a/b/c map onto
+  // sub-op / effectId / paramId / value), the `f5` and `n` words are zero, and
+  // `c` rides the same 5 LSB-first septets — with bits 28..31 (always 0 here)
+  // in the fifth septet.
+  return Uint8Array.from(
+    buildFunc1Request({ model, subOp: sub, effectId: a, paramId: b, value: c }),
+  );
 }
 
 /**
@@ -213,9 +237,26 @@ export function buildPresetNameQuery(model: number, slotWord: number): Uint8Arra
  * models; the reply layout is NOT decoded, so callers treat the payload as raw bytes (see
  * `decodeCabBankRecordReply`). The bank itself is not on the wire: tag the reply with the bank
  * that was asked for.
+ *
+ * FM3 REALITY (U2 round 2): `cabBankSub` is `0x9F`, and fw13.00-beta-3 has exactly ONE `0x9F`
+ * handler — the preset-header read (`0x130` payload, slot = `c`). The frame below is still the
+ * one the reference editor emits (pinned by the existing cache-walk tests), but an FM3 answer is
+ * a preset header, not a 0x220 cab record. `profile.cabBankReadMeaning` marks this; a consumer
+ * must not interpret an FM3 reply as a cab record. The 0x9F preset-header codec itself lives in
+ * `gen3/common/presetHeader.ts`.
+ *
+ * The gate tripwire below is retained defensively: if a future edit ever gates a cab-bank sub in
+ * `GEN3_NAMESPACE_CAB_BANK_WALK`, the FM3 walk fails loudly instead of silently emitting a gated
+ * op. (After U2 resolved C-01, `0x9F` itself is no longer on `GEN3_GATED_SUBOPS`.)
  */
 export function buildCabBankQuery(model: number, index: number): Uint8Array {
   const profile = gen3WalkProfile(model);
   if (!profile) throw new Error(`gen3 self-describe: model 0x${model.toString(16)} has no cab/IR bank read`);
+  if (isGen3SubOpGated(profile.cabBankSub, GEN3_NAMESPACE_CAB_BANK_WALK)) {
+    throw new Error(
+      `gen3 self-describe: cab/IR bank sub 0x${profile.cabBankSub.toString(16)} is gated in the ` +
+        `cab-bank walk namespace (model 0x${model.toString(16)})`,
+    );
+  }
   return buildSubQuery(model, profile.cabBankSub, 0, 0, index);
 }

@@ -1,0 +1,702 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fractalaudio.local/schemas/capability-registry.schema.json",
+  "title": "Fractal multi-device capability registry",
+  "description": "Machine-readable, evidence-scoped description of what a Fractal device (at a named firmware version) can do over its external SysEx protocol. Intended to become the single authoritative source consumed by forgefx-midi, ForgeFX and AXIS. Designed by W-CORE 2026-11-29 from the five first-pass device discoveries; see ARCHITECTURE.md for the model and COVERAGE-MATRIX.md for the grading rules.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["registryVersion", "generatedAt", "evidenceLadder", "facets", "devices"],
+  "properties": {
+    "registryVersion": { "type": "string", "description": "Semver of this registry document." },
+    "generatedAt": { "type": "string", "description": "ISO date of generation." },
+    "generatedBy": { "type": "string" },
+    "$comment": { "type": "string" },
+
+    "evidenceLadder": { "$ref": "#/$defs/evidenceLadder" },
+    "facets": { "$ref": "#/$defs/facetTable" },
+
+    "sharedCore": { "$ref": "#/$defs/sharedCore" },
+
+    "devices": {
+      "type": "object",
+      "description": "Keyed by device slug. Keys are stable identifiers, not display names.",
+      "minProperties": 1,
+      "propertyNames": { "enum": ["fm3", "fm9", "axe-fx-iii", "am4", "vp4"] },
+      "additionalProperties": { "$ref": "#/$defs/deviceEntry" }
+    },
+
+    "crossDeviceOperations": {
+      "type": "array",
+      "description": "Operations that are only meaningful across devices (e.g. broadcast discovery). Each still names its per-device availability.",
+      "items": { "$ref": "#/$defs/operation" }
+    }
+  },
+
+  "$defs": {
+    "evidenceClass": {
+      "type": "string",
+      "enum": [
+        "Physical-device-validated",
+        "Offline-validated",
+        "Dynamically-observed(offline)",
+        "Statically-identified",
+        "Documented",
+        "Editor-only",
+        "Hypothesis",
+        "Blocked/Unresolved",
+        "Not-applicable"
+      ],
+      "description": "Rank order is meaningful: Physical(6) > Offline-validated(5) > Dynamically-observed(4) > Statically-identified(3) > Documented(2) > Editor-only(2, product-specific) > Hypothesis(1) > Blocked(0). 'Editor-only' is deliberately weaker than 'Documented' for protocol purposes: an editor string is not device behaviour."
+    },
+
+    "evidenceLadder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["order", "note"],
+      "properties": {
+        "order": { "type": "array", "items": { "type": "string" } },
+        "note": { "type": "string" }
+      }
+    },
+
+    "facetTable": {
+      "type": "array",
+      "description": "The facets tracked independently per operation. A facet graded 'Blocked/Unresolved' is an explicit unknown, never a zero.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["facet", "definition"],
+        "properties": {
+          "facet": { "$ref": "#/$defs/facetName" },
+          "definition": { "type": "string" }
+        }
+      }
+    },
+
+    "facetName": {
+      "type": "string",
+      "enum": [
+        "discovery",
+        "wire-format",
+        "codec",
+        "semantic",
+        "api",
+        "offline-test",
+        "editor-evidence",
+        "firmware-evidence",
+        "captured-behaviour",
+        "physical-qualification",
+        "transfer-state-machine"
+      ]
+    },
+
+    "fact": {
+      "type": "object",
+      "description": "A single tagged fact. Absent facts are represented as an 'unknown' node, never by omitting the field.",
+      "additionalProperties": false,
+      "required": ["v", "e", "pv", "src"],
+      "properties": {
+        "v": { "description": "The value. May be any JSON for structured facts." },
+        "hex": { "type": "string", "description": "Hex rendering of a numeric value, where the protocol quotes it in hex (e.g. a model byte)." },
+        "e": { "$ref": "#/$defs/evidenceClass" },
+        "pv": { "type": "boolean", "description": "physical_validated — true only when this exact field was exercised on this device's own hardware. Never inherited from a sibling device." },
+        "src": { "type": "string", "description": "Citation into the per-device discovery pack or the gen3 spec." },
+        "scope": { "type": "string", "description": "Build/operation scope this fact is valid for." }
+      }
+    },
+
+    "unknown": {
+      "type": "object",
+      "description": "An explicit unknown. Absence of a field is NOT allowed to mean 'no'; this node is how 'we do not know' is spelled. 'confirmed-unsupported' is a different node.",
+      "additionalProperties": false,
+      "required": ["state", "what", "closingEvidence"],
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": ["unknown", "discovery-blocked"],
+          "description": "unknown = no artifact on disk can decide it. discovery-blocked = the artifact that would decide it is missing (e.g. III host image, FM9 MCU image)."
+        },
+        "what": { "type": "string" },
+        "closingEvidence": { "type": "string", "description": "The cheapest artifact/capture that would resolve it." },
+        "hazardIfGuessed": { "type": "string" }
+      }
+    },
+
+    "availability": {
+      "type": "string",
+      "enum": [
+        "supported",
+        "confirmed-unsupported",
+        "unknown",
+        "discovery-blocked",
+        "not-applicable"
+      ],
+      "description": "MUST distinguish unknown from confirmed-unsupported. 'confirmed-unsupported' is always build-scoped and citation-bearing; a build-scoped absence is never a family-level 'does not exist' (FM3 0x67-0x69 absent on fw13s, live on FM9/III)."
+    },
+
+    "direction": {
+      "type": "string",
+      "enum": ["host->device", "device->host", "both", "unknown"]
+    },
+
+    "topology": {
+      "description": "Discriminated union. 'rows' is unrepresentable for a linear device, so a VP4/AM4 cannot acquire a grid by default.",
+      "oneOf": [
+        { "$ref": "#/$defs/gridTopology" },
+        { "$ref": "#/$defs/linearTopology" },
+        { "$ref": "#/$defs/noTopology" }
+      ]
+    },
+
+    "gridTopology": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "rows", "cols", "cellEncoding", "statusPayloadBytes", "statusFrameBytes", "evidence"],
+      "properties": {
+        "kind": { "const": "grid" },
+        "rows": { "type": "integer", "minimum": 1 },
+        "cols": { "type": "integer", "minimum": 1 },
+        "cellOrdering": { "type": "string" },
+        "cellEncoding": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state"],
+          "properties": {
+            "state": { "type": "string", "enum": ["validated", "contested", "unknown"] },
+            "layout": { "type": ["string", "null"], "description": "null when the encoding is unknown — the state field carries that." },
+            "evidence": { "$ref": "#/$defs/evidenceClass" }
+          }
+        },
+        "statusPayloadBytes": { "type": "integer" },
+        "statusFrameBytes": { "type": "integer" },
+        "evidence": { "$ref": "#/$defs/evidenceClass" },
+        "physicalValidated": { "type": "boolean" }
+      }
+    },
+
+    "linearTopology": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "slots", "evidence"],
+      "properties": {
+        "kind": { "const": "linear" },
+        "slots": { "type": "integer", "minimum": 1 },
+        "instancesPerSlot": { "type": "integer" },
+        "routingOptions": { "type": "string", "description": "e.g. 'serial chain, optional parallel tap on slots 2-4'" },
+        "evidence": { "$ref": "#/$defs/evidenceClass" },
+        "physicalValidated": { "type": "boolean" },
+        "note": { "type": "string" }
+      }
+    },
+
+    "noTopology": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "evidence"],
+      "properties": {
+        "kind": { "const": "none" },
+        "evidence": { "$ref": "#/$defs/evidenceClass" },
+        "note": { "type": "string" }
+      }
+    },
+
+    "parameterPlane": {
+      "type": "object",
+      "description": "The fn 0x01 addressing contract. This is the layer that differs most between devices and must never be inherited.",
+      "additionalProperties": false,
+      "required": ["shape", "fields", "readWriteSelector", "valueCodec", "evidence"],
+      "properties": {
+        "shape": {
+          "type": "string",
+          "enum": ["gen3-subop", "am4-action-header", "vp4-length-header"],
+          "description": "gen3-subop = 14-bit sub-op then eid/pid pairs. am4-action-header = 5 fixed fields with an action selector. vp4-length-header = 5 fixed fields where len==0 means read."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "wireBytes", "widthBits", "meaning", "evidence"],
+            "properties": {
+              "name": { "type": "string" },
+              "wireBytes": { "type": "string" },
+              "widthBits": { "type": "integer" },
+              "meaning": { "type": "string" },
+              "evidence": { "$ref": "#/$defs/evidenceClass" }
+            }
+          }
+        },
+        "subOpNamespace": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "present": { "type": "boolean" },
+            "deviceAnswered": { "type": "array", "items": { "type": "string" } },
+            "editorClaimed": { "type": "array", "items": { "type": "string" } },
+            "count": { "type": ["integer", "null"] }
+          }
+        },
+        "readWriteSelector": { "type": "string" },
+        "valueCodec": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "state"],
+          "properties": {
+            "name": { "type": "string", "enum": ["f32-5septet", "sliding-8to7", "7bit-groups", "open"] },
+            "state": { "type": "string", "enum": ["validated", "static", "open"] },
+            "detail": { "type": "string" }
+          }
+        },
+        "pseudoBlocks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/pseudoBlock" }
+        },
+        "evidence": { "$ref": "#/$defs/evidenceClass" }
+      }
+    },
+
+    "pseudoBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["selector", "selectors", "evidence"],
+      "properties": {
+        "selector": { "type": "string", "description": "How the pseudo-block is addressed (e.g. 'pidLow==0xCE' on AM4, 'eid==0xCE' on VP4)." },
+        "selectors": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "sub-selector -> meaning, e.g. { '0x0A': 'preset switch', '0x0D': 'scene switch' }"
+        },
+        "guard": { "type": "string", "description": "e.g. 'action==1' or 'tc==1'" },
+        "evidence": { "$ref": "#/$defs/evidenceClass" }
+      }
+    },
+
+    "transportProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["containerProfile", "media", "evidence"],
+      "properties": {
+        "containerProfile": {
+          "type": "string",
+          "enum": ["P650", "P490", "unknown"],
+          "description": "P650 = 650-byte frames, 640 septets, 5-septets-to-4-bytes LSB word packing, 8-septet header with a WORD count, CRC-32 trailer (FM3, FM9). P490 = 490-byte frames, 480 septets, continuous 7-bit MSB bitstream, 5-septet header with a BYTE count, no CRC-32 identified (III, AM4, VP4). This is a PACKING profile, not a CPU fact."
+        },
+        "containerDetail": { "$ref": "#/$defs/fact" },
+        "media": { "type": "array", "items": { "type": "string" }, "description": "usb-cdc-serial | usb-midi | din-midi" },
+        "oneRequestInFlight": { "$ref": "#/$defs/fact" },
+        "pacingMs": { "$ref": "#/$defs/fact" },
+        "timeoutMs": { "$ref": "#/$defs/fact" },
+        "unsolicitedTraffic": { "$ref": "#/$defs/fact" },
+        "evidence": { "$ref": "#/$defs/evidenceClass" }
+      }
+    },
+
+    "blockCatalogue": {
+      "type": "object",
+      "description": "Blocks + instance counts. Instance counts are an addressing fact, not a hardware inventory claim.",
+      "additionalProperties": false,
+      "required": ["evidence"],
+      "properties": {
+        "familyRosterShared": { "type": "boolean", "description": "true when the gen-3 family firstIds apply unchanged." },
+        "perDeviceTableEarned": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["v", "e", "src"],
+          "properties": {
+            "v": { "type": "boolean", "description": "false = the device's effect-ID table is an alias of another device's table (an unearned claim), not a device-specific table." },
+            "e": { "$ref": "#/$defs/evidenceClass" },
+            "src": { "type": "string" }
+          }
+        },
+        "instanceCounts": {
+          "oneOf": [
+            { "type": "object", "additionalProperties": { "type": ["integer", "null"] }, "$comment": "Integer counts only. Free-text notes belong in blocks.restrictions or blocks.src." },
+            { "$ref": "#/$defs/unknown" }
+          ],
+          "description": "null per block = unknown; callers must refuse instance-addressed writes rather than guess."
+        },
+        "deviceOnlyBlocks": { "type": "array", "items": { "type": "string" } },
+        "blocksWithoutEffectId": { "type": "array", "items": { "type": "string" }, "description": "Correctly-null firstIds (e.g. III NAM / Dynamic Distortion) — absence is data, not a gap." },
+        "rosterAlternative": { "type": "string", "description": "Devices with no effect-ID roster (AM4: block identity IS pidLow)." },
+        "evidence": { "$ref": "#/$defs/evidenceClass" }
+      }
+    },
+
+    "catalogueRef": {
+      "type": "object",
+      "description": "A REFERENCE to a parameter catalogue, never the catalogue inline.",
+      "additionalProperties": false,
+      "required": ["ref", "counts", "evidence"],
+      "properties": {
+        "ref": { "type": "string", "description": "File path or package subpath, e.g. 'catalog/fm3.json', 'src/gen3/vp4/params.ts'." },
+        "counts": { "type": "object", "additionalProperties": true },
+        "definitionsFromDevice": { "type": "boolean", "description": "true when the definition/enum surface was captured from the device rather than mined from an editor cache." },
+        "knownCorrections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["claim", "correction", "evidence"],
+            "properties": {
+              "claim": { "type": "string" },
+              "correction": { "type": "string" },
+              "evidence": { "$ref": "#/$defs/evidenceClass" }
+            }
+          }
+        },
+        "evidence": { "$ref": "#/$defs/evidenceClass" }
+      }
+    },
+
+    "telemetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ops", "pushesEdits", "evidence"],
+      "properties": {
+        "ops": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/telemetryOp" },
+          "description": "Keyed by namespace-qualified op id (e.g. 'func:0x01/sub:0x20')."
+        },
+        "validatedSubOps": { "type": "array", "items": { "type": "string" } },
+        "cpuField": { "$ref": "#/$defs/fact" },
+        "tempoWrite": { "$ref": "#/$defs/fact" },
+        "storeAck": { "$ref": "#/$defs/fact" },
+        "pushesEdits": { "$ref": "#/$defs/fact" },
+        "monitorPids": { "$ref": "#/$defs/fact" },
+        "evidence": { "$ref": "#/$defs/evidenceClass" }
+      }
+    },
+
+    "telemetryOp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "evidence"],
+      "properties": {
+        "state": { "type": "string", "enum": ["present-validated", "present-editor", "no-evidence", "confirmed-absent"] },
+        "detail": { "type": ["string", "null"] },
+        "physicalValidated": { "type": "boolean" },
+        "evidence": { "$ref": "#/$defs/evidenceClass" }
+      }
+    },
+
+    "presetCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["evidence"],
+      "properties": {
+        "presetSlots": { "$ref": "#/$defs/fact" },
+        "scenes": { "$ref": "#/$defs/fact" },
+        "channels": { "$ref": "#/$defs/fact" },
+        "bankSelect": { "$ref": "#/$defs/fact" },
+        "presetSwitchPath": { "$ref": "#/$defs/fact" },
+        "sceneSwitchPath": { "$ref": "#/$defs/fact" },
+        "routing": { "$ref": "#/$defs/fact" },
+        "presetBodyEncoding": { "$ref": "#/$defs/fact" },
+        "evidence": { "$ref": "#/$defs/evidenceClass" }
+      }
+    },
+
+    "storageTransfer": {
+      "type": "object",
+      "description": "Dump/restore/upload shape. The transfer ENGINE is shared; its parameters are not.",
+      "additionalProperties": false,
+      "required": ["evidence"],
+      "properties": {
+        "presetDump": { "$ref": "#/$defs/fact" },
+        "rawPatch": { "$ref": "#/$defs/fact" },
+        "dumpHeaderPayload": { "$ref": "#/$defs/fact" },
+        "cabRecordStride": { "$ref": "#/$defs/fact" },
+        "cabMetadataSubOp": { "$ref": "#/$defs/fact" },
+        "transferTriads": {
+          "type": "array",
+          "description": "Function triples that share one begin/block/end handler set on this device.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["begin", "block", "end", "payloadKind"],
+            "properties": {
+              "begin": { "type": "string" },
+              "block": { "type": "string" },
+              "end": { "type": "string" },
+              "payloadKind": { "type": "string" },
+              "evidence": { "$ref": "#/$defs/evidenceClass" }
+            }
+          }
+        },
+        "containerCodec": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string", "enum": ["pack5to4-lsb", "pack8to7-msb", "unknown"] },
+            "blockSeptets": { "type": "integer" },
+            "integrity": { "type": "string" }
+          }
+        },
+        "evidence": { "$ref": "#/$defs/evidenceClass" }
+      }
+    },
+
+    "operation": {
+      "type": "object",
+      "description": "One protocol operation, keyed by namespace-qualified id. A func-only key is provably ambiguous (13 documented namespace collisions) and wrong across devices (9 same-ID-different-semantics cases) — never use one.",
+      "additionalProperties": false,
+      "required": ["id", "namespace", "direction", "availability", "facets"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^(func:0x[0-9A-F]{2}(/sub:(0x[0-9A-F]{2}|[a-z-]+)|/broadcast)?|func:unmapped/\\*|param:\\*|transfer:\\*)$" },
+        "namespace": { "type": "string", "enum": ["external_top", "func1_sub", "monitor_addr", "parameter_plane", "pseudo_block", "internal_ipc", "firmware_container", "transfer"] },
+        "title": { "type": "string" },
+        "func": { "type": ["string", "null"], "description": "Top-level function id, or null for plane-level operations (param:*)." },
+        "subOp": { "type": ["string", "null"] },
+        "subOpWire": { "type": ["string", "null"], "description": "e.g. '1B 01' for logical sub-op 0x9B — the two-septet split is mandatory for >=0x80." },
+        "direction": { "$ref": "#/$defs/direction" },
+        "operationClass": { "type": "string" },
+        "availability": { "$ref": "#/$defs/availability" },
+        "unsupportedBasis": { "type": "string", "description": "Required when availability is confirmed-unsupported: the build-scoped artifact proving absence." },
+        "firmwareApplicability": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["build", "status"],
+            "properties": {
+              "build": { "type": "string" },
+              "status": { "type": "string", "enum": ["analyzed", "predicted", "captured", "unknown", "absent"] }
+            }
+          }
+        },
+        "facets": {
+          "type": "object",
+          "description": "Only facets with real evidence for THIS device. An omitted facet means 'not assessed', never 'zero'.",
+          "additionalProperties": false,
+          "properties": {
+            "discovery": { "$ref": "#/$defs/facetGrade" },
+            "wire-format": { "$ref": "#/$defs/facetGrade" },
+            "codec": { "$ref": "#/$defs/facetGrade" },
+            "semantic": { "$ref": "#/$defs/facetGrade" },
+            "api": { "$ref": "#/$defs/facetGrade" },
+            "offline-test": { "$ref": "#/$defs/facetGrade" },
+            "editor-evidence": { "$ref": "#/$defs/facetGrade" },
+            "firmware-evidence": { "$ref": "#/$defs/facetGrade" },
+            "captured-behaviour": { "$ref": "#/$defs/facetGrade" },
+            "physical-qualification": { "$ref": "#/$defs/facetGrade" },
+            "transfer-state-machine": { "$ref": "#/$defs/facetGrade" }
+          }
+        },
+        "implementation": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "state": { "type": "string", "enum": ["implemented-and-qualified", "implemented-but-incomplete", "implemented-but-incorrect", "recognized-not-enabled", "recognized-but-not-enabled", "blocked-pending-evidence", "absent-from-impl-audit", "missing", "not-in-audit"] },
+            "citations": { "type": "array", "items": { "type": "string" } },
+            "gaps": { "type": "string" }
+          }
+        },
+        "requestFrame": { "type": "string", "description": "Human-readable frame shape, e.g. 'F0 00 01 74 11 01 1C 00 <blk lo hi> <pid lo hi> … cs F7'." },
+        "responseShape": { "type": "string" },
+        "restrictions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rule", "evidence"],
+            "properties": {
+              "rule": { "type": "string" },
+              "evidence": { "$ref": "#/$defs/evidenceClass" }
+            }
+          },
+          "description": "Device- or build-specific limits: denylisted, destructive, single-in-flight, must-not-be-polled, encoding trap."
+        },
+        "authorization": { "$ref": "#/$defs/authorization" },
+        "evidence": { "type": "array", "items": { "type": "string" }, "description": "Citations." },
+        "unknowns": { "type": "array", "items": { "$ref": "#/$defs/unknown" } }
+      }
+    },
+
+    "facetGrade": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["class"],
+      "properties": {
+        "class": { "$ref": "#/$defs/evidenceClass" },
+        "basis": { "type": "string" },
+        "sources": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "authorization": {
+      "type": "object",
+      "description": "What a host must be authorised to do before this operation may be emitted. Reads and writes are not the same authorisation.",
+      "additionalProperties": false,
+      "required": ["class"],
+      "properties": {
+        "class": {
+          "type": "string",
+          "enum": [
+            "read-only",
+            "write-requires-device-owner",
+            "write-hardware-gated",
+            "destructive-manual-confirm",
+            "denylisted",
+            "unknown"
+          ]
+        },
+        "humanConfirmation": { "type": "boolean" },
+        "note": { "type": "string" }
+      }
+    },
+
+    "qualificationStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["physicalValidated", "evidence"],
+      "properties": {
+        "physicalValidated": { "type": "boolean" },
+        "physicalScope": { "type": "string", "description": "Exactly which fields/ops were exercised on hardware. Empty/absent means none." },
+        "notValidated": { "type": "string" },
+        "writesQualified": { "type": "boolean", "description": "Separate from reads: a device can have qualified reads and no qualified writes." },
+        "evidence": { "$ref": "#/$defs/evidenceClass" }
+      }
+    },
+
+    "discoveryMetadata": {
+      "type": "object",
+      "description": "Firmware-architecture facts that explain what evidence was obtainable. These are CONTEXT and must never drive a wire decision.",
+      "additionalProperties": false,
+      "required": ["dispatchTableLocated"],
+      "properties": {
+        "hostCpu": { "type": "string" },
+        "dsp": { "type": "string" },
+        "parserLocation": { "type": "string", "description": "Where the external SysEx parser runs on this device." },
+        "dispatchTableLocated": { "type": "boolean" },
+        "dispatchTableAddress": { "type": ["string", "null"] },
+        "evidenceRoute": { "type": "string", "description": "Which artifact+build supplied the static evidence, and what it could not supply." },
+        "builds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["build", "role"],
+            "properties": {
+              "build": { "type": "string" },
+              "role": { "type": "string" },
+              "evidence": { "$ref": "#/$defs/evidenceClass" },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "errorVocabulary": { "$ref": "#/$defs/fact" }
+      }
+    },
+
+    "sharedCore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["components"],
+      "properties": {
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "sharedBy", "counterexample"],
+            "properties": {
+              "name": { "type": "string" },
+              "sharedBy": { "type": "array", "items": { "type": "string" } },
+              "counterexample": { "type": "string", "description": "A device where this component demonstrably differs — the guard against over-generalising." }
+            }
+          }
+        }
+      }
+    },
+
+    "deviceEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "displayName",
+        "modelByte",
+        "generationVerdict",
+        "discovery",
+        "transport",
+        "parameterPlane",
+        "topology",
+        "blocks",
+        "catalogue",
+        "telemetry",
+        "presets",
+        "storage",
+        "operations",
+        "restrictions",
+        "globalSettings",
+        "qualification",
+        "unknowns"
+      ],
+      "properties": {
+        "displayName": { "type": "string" },
+        "modelByte": { "$ref": "#/$defs/fact" },
+        "generationVerdict": { "$ref": "#/$defs/fact" },
+        "discovery": { "$ref": "#/$defs/discoveryMetadata" },
+        "transport": { "$ref": "#/$defs/transportProfile" },
+        "parameterPlane": { "$ref": "#/$defs/parameterPlane" },
+        "topology": { "$ref": "#/$defs/topology" },
+        "blocks": { "$ref": "#/$defs/blockCatalogue" },
+        "catalogue": { "$ref": "#/$defs/catalogueRef" },
+        "telemetry": { "$ref": "#/$defs/telemetry" },
+        "presets": { "$ref": "#/$defs/presetCapabilities" },
+        "storage": { "$ref": "#/$defs/storageTransfer" },
+        "operations": {
+          "type": "object",
+          "description": "Keyed by namespace-qualified operation id. The complete operation universe FOR THIS DEVICE — never another device's universe padded in.",
+          "propertyNames": { "type": "string", "pattern": "^(func:0x[0-9A-F]{2}(/sub:(0x[0-9A-F]{2}|[a-z-]+)|/broadcast)?|func:unmapped/\\*|param:\\*|transfer:\\*)$" },
+          "additionalProperties": { "$ref": "#/$defs/operation" }
+        },
+        "restrictions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "rule", "evidence"],
+            "properties": {
+              "id": { "type": "string" },
+              "rule": { "type": "string" },
+              "kind": { "type": "string", "enum": ["denylist", "encoding-trap", "hardware-gate", "timing", "error-model", "semantic"] },
+              "evidence": { "$ref": "#/$defs/evidenceClass" }
+            }
+          }
+        },
+        "globalSettings": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state"],
+          "properties": {
+            "state": { "type": "string", "enum": ["mapped", "partial", "unknown"] },
+            "ref": { "type": "string", "description": "Where the global/settings surface is described (op ids or doc anchor)." },
+            "note": { "type": "string" }
+          }
+        },
+        "qualification": { "$ref": "#/$defs/qualificationStatus" },
+        "capabilityBindings": {
+          "type": "array",
+          "description": "Product capabilities (what a UI may offer) as distinct from operations (what a frame does). One operation can serve several capabilities; a capability can be absent while its operation exists.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["capabilityId", "capability", "access", "evidence"],
+            "properties": {
+              "capabilityId": { "type": "string" },
+              "capability": { "type": "string" },
+              "access": { "type": "string", "enum": ["read", "write", "read-write", "action"] },
+              "operationIds": { "type": "array", "items": { "type": "string" } },
+              "state": { "type": "string", "enum": ["available", "unknown", "unavailable"] },
+              "physicalValidated": { "type": "boolean" },
+              "evidence": { "$ref": "#/$defs/evidenceClass" }
+            }
+          }
+        },
+        "unknowns": { "type": "array", "items": { "$ref": "#/$defs/unknown" } }
+      }
+    }
+  }
+}

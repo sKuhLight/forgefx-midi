@@ -29,6 +29,7 @@ import { resolveEffectId, parseGen3SetValueEcho, ROUTING_OP_CONNECT, ROUTING_OP_
 import { parseLocationCode } from '../../am4/index.js';
 import type { ModernCatalog } from './catalog.js';
 import { makeGuard } from './guard.js';
+import { assertInstanceAddressable, UnknownInstanceCountError } from './roster.js';
 
 /**
  * Hard ceiling on total wall-clock for one gen-3 apply_preset wire burst.
@@ -45,6 +46,13 @@ const GEN3_APPLY_BUDGET_MS = (() => {
 
 export interface WriterShape {
   id: string;
+  /**
+   * Topology discriminator (W-CORE C6). `'grid'` devices (III/FM3/FM9) may
+   * enter the cell/routing helpers; `'linear'` devices (VP4, AM4) must not —
+   * they have a serial chain with no row dimension. Defaults to `'grid'` when
+   * a `grid` is present and `'linear'` otherwise.
+   */
+  slot_model?: 'grid' | 'linear';
   /** Grid dimensions for grid-shaped devices; undefined for serial (VP4). */
   grid?: { rows: number; cols: number };
   /** Serial slot count for AM4-shape devices (VP4 = 4); undefined for grid. */
@@ -88,9 +96,31 @@ export function makeWriter(opts: {
   const { codec, catalog, shape, deviceLabel, connectionLabel, betaWarning, getResponseTimeoutMs } = opts;
   const { resolveBlockOrThrow, resolveParamOrThrow } = catalog;
   const BETA_WARNING = betaWarning;
+  // Topology guard (W-CORE C6/C13): a linear device has no grid, so any grid
+  // code path must refuse loudly rather than silently defaulting to 6 rows.
+  const slotModel: 'grid' | 'linear' = shape.slot_model ?? (shape.grid !== undefined ? 'grid' : 'linear');
   const channelValues: Readonly<Record<string, number>> = Object.freeze(
     Object.fromEntries(shape.channel_names.map((c, i) => [c.toUpperCase(), i])),
   );
+
+  /**
+   * C9 instance gate. An instance-addressed WRITE on a device whose per-family
+   * instance count is unknown (FM9 today: `blocks.instanceCounts === null`)
+   * must refuse BEFORE a frame exists: the effect id would be derived from the
+   * FM3-shaped placeholder roster, i.e. a guess about which blocks the device
+   * even has. Instance 1 (the family's first id) stays usable. Known counts are
+   * left to the effect-id resolver, so FM3/III bytes are unchanged.
+   */
+  function gateInstance(operation: string, blockRef: string, instance: number | undefined): void {
+    try {
+      assertInstanceAddressable(`${deviceLabel} ${operation}`, codec.modelByte, blockRef, instance);
+    } catch (err) {
+      if (err instanceof UnknownInstanceCountError) {
+        throw new DispatchError('capability_not_supported', deviceLabel, err.message);
+      }
+      throw err;
+    }
+  }
 
   /**
    * Refuse a device-state write on a write-gated device. The gen-3 param/block
@@ -336,6 +366,7 @@ export function makeWriter(opts: {
       instance?: number,
     ): Promise<WriteResult> {
       gateWrite('set_param');
+      gateInstance('set_param', blockSlugIn, instance);
       const { effectId } = resolveBlockOrThrow(blockSlugIn, deviceLabel, instance);
       const { param } = resolveParamOrThrow(blockSlugIn, name, deviceLabel);
       const kind = catalog.blocks[blockSlugIn]?.params[name]?.wire_kind;
@@ -434,6 +465,17 @@ export function makeWriter(opts: {
       slot: SlotRef,
       change: BlockChange,
     ): Promise<WriteResult> {
+      // Topology before capability: a linear device can never be placed by
+      // row/column, so this is a programming error even for a gated device.
+      if (slotModel !== 'grid') {
+        throw new DispatchError(
+          'capability_not_supported',
+          deviceLabel,
+          `${shape.id} setBlock: ${deviceLabel} has no grid — its topology is a serial ` +
+            `${shape.slot_count ?? 'N'}-slot chain, so a row/column cell cannot be addressed. ` +
+            'This is the C6/C13 guard, not a 6-row default.',
+        );
+      }
       gateWrite('set_block');
       const grid = shape.grid;
       if (grid === undefined) {
@@ -496,8 +538,10 @@ export function makeWriter(opts: {
         try {
           // instance selects which block of the type (Amp 2 = effect id 59);
           // default 1 keeps single-instance placements byte-identical.
+          gateInstance('set_block', change.block_type, change.instance ?? 1);
           blockId = resolveEffectId(change.block_type, change.instance ?? 1);
         } catch (err) {
+          if (err instanceof DispatchError) throw err;
           throw new DispatchError(
             'unknown_block',
             deviceLabel,
@@ -505,7 +549,7 @@ export function makeWriter(opts: {
           );
         }
       }
-      const bytes = codec.buildSetGridCell({ row: slot.row, col: slot.col, blockId, rows: grid.rows });
+      const bytes = codec.buildSetGridCell({ row: slot.row, col: slot.col, blockId, rows: grid.rows, slotModel });
       const errorReport = await sendAndWatchForError(ctx, bytes);
       // The block insert rides the dual-purpose fn=0x01 (sub=0x32), so the
       // connection-level edit classifier can't flag it by function byte alone;
@@ -543,8 +587,10 @@ export function makeWriter(opts: {
       gateWrite('set_bypass');
       let effectId: number;
       try {
+        gateInstance('set_bypass', block, instance ?? 1);
         effectId = resolveEffectId(block, instance ?? 1);
       } catch (err) {
+        if (err instanceof DispatchError) throw err;
         throw new DispatchError(
           'unknown_block',
           deviceLabel,
@@ -585,6 +631,16 @@ export function makeWriter(opts: {
       options?: ApplyPresetOptions,
     ): Promise<ApplyResult> {
       gateWrite('apply_preset');
+      // Topology guard before any frame: a linear device has no cable grid, so
+      // routing edges are a programming error, not a silently droppable list.
+      if (slotModel !== 'grid' && spec.routing !== undefined && spec.routing.length > 0) {
+        throw new DispatchError(
+          'capability_not_supported',
+          deviceLabel,
+          `${shape.id} apply_preset: routing edges were supplied, but ${deviceLabel} has a ` +
+            'serial slot chain and no cable grid (C6/C13). Refusing before emitting anything.',
+        );
+      }
       const writes: WriteResult[] = [];
       // `anyFailed` = a write was REJECTED (0x64) or errored — a real failure
       // that makes the apply not-ok. `anyUnconfirmed` = a write was sent and not
@@ -704,7 +760,7 @@ export function makeWriter(opts: {
             const op = edge.connect === false ? ROUTING_OP_DISCONNECT : ROUTING_OP_CONNECT;
             let routeBytes: number[];
             try {
-              routeBytes = codec.buildSetGridRouting({ srcRow: src.row, srcCol: src.col, destRow: dst.row, rows: applyGrid.rows, op });
+              routeBytes = codec.buildSetGridRouting({ srcRow: src.row, srcCol: src.col, destRow: dst.row, rows: applyGrid.rows, op, slotModel });
             } catch (err) {
               writes.push({
                 op: 'routing',
@@ -774,6 +830,7 @@ export function makeWriter(opts: {
         if (nestedCount > 0) {
           let effectId: number;
           try {
+            gateInstance('apply_preset', blockSlugLocal, slotSpec.instance);
             ({ effectId } = resolveBlockOrThrow(blockSlugLocal, deviceLabel, slotSpec.instance));
           } catch (err) {
             writes.push({
@@ -1094,7 +1151,10 @@ export function makeWriter(opts: {
       }
       let bytes: number[];
       try {
-        bytes = codec.buildSetPresetName(name);
+        // fn=0x01 sub=0x28 preset-name write: the gen-3 name path. Top-level
+        // fn=0x09 is a table default on this family (the device answers error 5),
+        // so the II-ported `buildSetPresetName` must not be used here (D-12).
+        bytes = codec.buildRenamePreset(name);
       } catch (err) {
         throw new DispatchError(
           'value_out_of_range',
@@ -1109,7 +1169,7 @@ export function makeWriter(opts: {
           target: 'preset',
           acked: false,
           warning:
-            `${deviceLabel} rejected rename (0x09 SET_PRESET_NAME envelope) via 0x64 ` +
+            `${deviceLabel} rejected rename (fn=0x01 sub=0x28 preset-name write) via 0x64 ` +
             `MULTIPURPOSE_RESPONSE: ${formatErrorCode(errorReport)}. ` + BETA_WARNING,
         };
       }
@@ -1119,9 +1179,9 @@ export function makeWriter(opts: {
         acked: true,
         display_value: name,
         warning:
-          `🟡 ${shape.id} rename: sent the 0x09 SET_PRESET_NAME envelope. Device emitted no ` +
-          `rejection but may have ignored the write; confirm via the front-panel preset title. ` +
-          `Working-buffer scope only; persist with save_preset. ` + BETA_WARNING,
+          `🟡 ${shape.id} rename: sent the fn=0x01 sub=0x28 preset-name write (32-byte name ` +
+          `tail). Device emitted no rejection but may have ignored the write; confirm via the ` +
+          `front-panel preset title. Working-buffer scope only; persist with save_preset. ` + BETA_WARNING,
       };
     },
 

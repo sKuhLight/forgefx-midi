@@ -78,13 +78,24 @@ import { runAxe3ModifierTests, AXE3_MOD_CASE_COUNT } from './gen3/axe-fx-iii/mod
 import { runAxe3EffectIdsTests, AXE3_EFFECT_IDS_CASE_COUNT } from './gen3/axe-fx-iii/effect-ids.test.js';
 import { runVp4SetParamTests, VP4_SETPARAM_CASE_COUNT } from './gen3/vp4/setparam.test.js';
 import { runVp4StructureBlobTests, VP4_STRUCTUREBLOB_CASE_COUNT } from './gen3/vp4/structureblob.test.js';
+import { runVp4CorrectnessTests, VP4_CORRECTNESS_CASE_COUNT } from './gen3/vp4/correctness.test.js';
+import { runVp4AdapterReadTests, VP4_ADAPTER_READS_CASE_COUNT } from './gen3/vp4/adapter-reads.test.js';
 import { runDiscreteOverlayTests, DISCRETE_OVERLAY_CASE_COUNT } from './gen3/discrete-overlay.test.js';
 import { runGen3TypeNameTests, GEN3_TYPENAME_CASE_COUNT } from './gen3/axe-fx-iii/typename.test.js';
+import { runGen3ChannelPathTests, GEN3_CHANNEL_PATH_CASE_COUNT } from './gen3/axe-fx-iii/channel-path.test.js';
 import { runAm4InternalFromDisplayTests, AM4_INTERNAL_FROM_DISPLAY_CASE_COUNT } from './am4/internalfromdisplay.test.js';
 import { runAxeFxIIApplicabilityTests, AXEFX2_APPLICABILITY_CASE_COUNT } from './gen2/axe-fx-ii/applicability.test.js';
 import { runSharedDisplayScaleTests, SHARED_DISPLAYSCALE_CASE_COUNT } from './shared/displayscale.test.js';
 import { runSysExAssemblerTests, SYSEX_ASSEMBLER_CASE_COUNT } from './shared/sysexassembler.test.js';
 import { runDevicesSmokeTests, DEVICES_SMOKE_CASE_COUNT } from './devices-smoke.test.js';
+import { runRegistryTests, REGISTRY_CASE_COUNT } from './core/registry/registry.test.js';
+import { runRegistrySchemaTests, REGISTRY_SCHEMA_CASE_COUNT } from './core/registry/schema.test.js';
+import { runNoFm3LeakTests, NO_FM3_LEAK_CASE_COUNT } from './core/registry/no-fm3-leak.test.js';
+import { runImportGraphTests, IMPORT_GRAPH_CASE_COUNT } from './core/registry/import-graph.test.js';
+import { runCoverageRegressionTests, COVERAGE_REGRESSION_CASE_COUNT } from './core/registry/coverage-regression.test.js';
+import { runGovernanceGateTests, GOVERNANCE_GATES_CASE_COUNT } from './core/registry/governance-gates.test.js';
+import { runPlaneGateTests, PLANE_GATE_CASE_COUNT } from './gen3/common/plane-gate.test.js';
+import { runOperationKeysTests, OPERATION_KEYS_CASE_COUNT } from './gen3/common/command-keys.test.js';
 import { runRecords, RECORDS_CASE_COUNT } from './cache/records.test.js';
 import { runAssign, runAssignLive, ASSIGN_CASE_COUNT, ASSIGN_LIVE_CASE_COUNT } from './cache/assign.test.js';
 import { runBuildProfile, BUILDPROFILE_CASE_COUNT } from './cache/buildprofile.test.js';
@@ -97,6 +108,7 @@ import { runLiveWalkBounds, LIVEWALK_BOUNDS_CASE_COUNT } from './cache/livewalk-
 import { runLiveWalkHints, LIVEWALK_HINTS_CASE_COUNT } from './cache/livewalk-hints.test.js';
 import { runFullWalk, FULLWALK_CASE_COUNT } from './cache/fullwalk.test.js';
 import { runKnobRule, KNOBRULE_CASE_COUNT } from './cache/knobrule.test.js';
+import { runRecordFromRow, RECORD_FROM_ROW_CASE_COUNT } from './cache/record-from-row.test.js';
 import { runWalkReplay, WALKREPLAY_CASE_COUNT } from './cache/walkreplay.test.js';
 import { runFingerprint, FINGERPRINT_CASE_COUNT } from './cache/fingerprint.test.js';
 import { runCatalogBridge, CATALOG_BRIDGE_CASE_COUNT } from './cache/catalog-bridge.test.js';
@@ -148,6 +160,111 @@ import { runPresetSynthTrailingTests, PRESET_SYNTH_TRAILING_CASE_COUNT } from '.
 import { runGen3WalkModel, GEN3_WALK_MODEL_CASE_COUNT } from './cache/gen3-walk-model.test.js';
 import { runSpecialTables, SPECIAL_TABLES_CASE_COUNT } from './cache/special-tables.test.js';
 import { runAm4DefinitionWalk, AM4_DEFINITION_WALK_CASE_COUNT } from './am4/definition-walk.test.js';
+import {
+  runGen3CommonContainerTests,
+  GEN3_COMMON_CONTAINER_CASE_COUNT,
+} from './gen3/common/func1-container.test.js';
+import {
+  runGen3TelemetryReadsTests,
+  GEN3_TELEMETRY_READS_CASE_COUNT,
+} from './gen3/common/telemetry-reads.test.js';
+import {
+  runGen3StatusRecordTests,
+  GEN3_STATUS_RECORD_CASE_COUNT,
+} from './gen3/common/status-record.test.js';
+import {
+  runTopologyReadTests,
+  TOPOLOGY_READ_CASE_COUNT,
+} from './gen3/common/topology-read.test.js';
+import {
+  runFm9InstanceWriteTests,
+  FM9_INSTANCE_WRITE_CASE_COUNT,
+} from './gen3/fm9/instance-write.test.js';
+import {
+  runGen3Func1ConsolidationTests,
+  GEN3_FUNC1_CONSOLIDATION_CASE_COUNT,
+} from './gen3/common/func1-consolidation.test.js';
+import {
+  runGen3LocalReadsTests,
+  GEN3_LOCAL_READS_CASE_COUNT,
+} from './gen3/common/local-reads.test.js';
+import {
+  runGen3BlockReadsTests,
+  GEN3_BLOCK_READS_CASE_COUNT,
+} from './gen3/common/block-reads.test.js';
+import {
+  runGen3SubOpNamespaceGatingTests,
+  GEN3_SUBOP_NAMESPACE_GATING_CASE_COUNT,
+} from './gen3/common/subop-namespace-gating.test.js';
+import {
+  runGen3PresetHeaderTests,
+  GEN3_PRESET_HEADER_CASE_COUNT,
+} from './gen3/common/preset-header.test.js';
+import {
+  runGen3TransferSessionTests,
+  GEN3_TRANSFER_SESSION_CASE_COUNT,
+} from './gen3/common/transfer-session.test.js';
+import {
+  runGen3TransferEngineTests,
+  GEN3_TRANSFER_ENGINE_CASE_COUNT,
+} from './gen3/common/transfer.test.js';
+import {
+  runGen3TransferProfileTests,
+  GEN3_TRANSFER_PROFILE_CASE_COUNT,
+} from './gen3/common/transfer-profile.test.js';
+import {
+  runCodecBrandsTests,
+  CODEC_BRANDS_CASE_COUNT,
+} from './gen3/common/codec-brands.test.js';
+import {
+  runGen3FuncCapabilitiesTests,
+  GEN3_FUNC_CAPABILITIES_CASE_COUNT,
+} from './gen3/common/func-capabilities.test.js';
+import {
+  runModelRequiredTests,
+  MODEL_REQUIRED_CASE_COUNT,
+} from './gen3/common/model-required.test.js';
+import {
+  runGen3StatusDumpTests,
+  GEN3_STATUS_DUMP_CASE_COUNT,
+} from './gen3/axe-fx-iii/status-dump.test.js';
+import {
+  runGen3WriterRenameTests,
+  GEN3_WRITER_RENAME_CASE_COUNT,
+} from './devices/gen3/writer-rename.test.js';
+import {
+  runUserCabDumpTests,
+  USER_CAB_DUMP_CASE_COUNT,
+} from './gen3/user-cab-dump.test.js';
+import {
+  runGen3TypedWritesTests,
+  GEN3_TYPED_WRITES_CASE_COUNT,
+} from './gen3/common/typed-writes.test.js';
+import {
+  runGen3FuncWritesTests,
+  GEN3_FUNC_WRITES_CASE_COUNT,
+} from './gen3/common/func-writes.test.js';
+import {
+  runGen3SystemReadsTests,
+  GEN3_SYSTEM_READS_CASE_COUNT,
+} from './gen3/common/system-reads.test.js';
+import {
+  runGen3TypedReadsTests,
+  GEN3_TYPED_READS_CASE_COUNT,
+} from './gen3/common/typed-reads.test.js';
+import {
+  runSupportStatusTests,
+  SUPPORT_STATUS_CASE_COUNT,
+} from './catalog/support-status.test.js';
+import {
+  runEditorSupplementaryTests,
+  EDITOR_SUPPLEMENTARY_CASE_COUNT,
+} from './catalog/editor-supplementary.test.js';
+import { runParamAddressTests, PARAM_ADDRESS_CASE_COUNT } from './gen3/param-address.test.js';
+import {
+  runVp4DisplayContractTests,
+  VP4_DISPLAY_CONTRACTS_CASE_COUNT,
+} from './gen3/vp4/display-contracts.test.js';
 
 const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   {
@@ -232,14 +349,25 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `axe-fx-iii/effect-ids (${AXE3_EFFECT_IDS_CASE_COUNT} cases)`, run: runAxe3EffectIdsTests },
   { name: `vp4/setparam (${VP4_SETPARAM_CASE_COUNT} goldens)`, run: runVp4SetParamTests },
   { name: `vp4/structureblob (${VP4_STRUCTUREBLOB_CASE_COUNT} goldens)`, run: runVp4StructureBlobTests },
+  { name: `vp4/correctness (${VP4_CORRECTNESS_CASE_COUNT} cases: linear topology, grid refusal, device-true enums, catalog quarantine)`, run: runVp4CorrectnessTests },
+  { name: `vp4/adapter-reads (${VP4_ADAPTER_READS_CASE_COUNT} cases: structure-blob read, fn-0x01 read envelope + definition walk at model 0x14, preset-dump framing; writes untouched)`, run: runVp4AdapterReadTests },
   { name: `gen3/discrete-overlay (${DISCRETE_OVERLAY_CASE_COUNT} cases)`, run: runDiscreteOverlayTests },
   { name: `gen3/typename (${GEN3_TYPENAME_CASE_COUNT} goldens)`, run: runGen3TypeNameTests },
+  { name: `gen3/channel-path (${GEN3_CHANNEL_PATH_CASE_COUNT} cases: 0x16 gated, func 0x0B is the channel write)`, run: runGen3ChannelPathTests },
   { name: `gen3/params-ranges-agree (${PARAMS_RANGES_AGREE_CASE_COUNT} cases)`, run: runParamsRangesAgreeTests },
   { name: `gen3/enum-overlay-device-truth (${ENUM_OVERLAY_DEVICE_TRUTH_CASE_COUNT} cases)`, run: runEnumOverlayDeviceTruthTests },
   { name: `am4/internalFromDisplay (${AM4_INTERNAL_FROM_DISPLAY_CASE_COUNT} cases)`, run: runAm4InternalFromDisplayTests },
   { name: `axe-fx-ii/applicability (${AXEFX2_APPLICABILITY_CASE_COUNT} cases)`, run: runAxeFxIIApplicabilityTests },
   { name: `shared/displayScale (${SHARED_DISPLAYSCALE_CASE_COUNT} cases)`, run: runSharedDisplayScaleTests },
   { name: `shared/sysexAssembler (${SYSEX_ASSEMBLER_CASE_COUNT} inbound-fragment cases)`, run: runSysExAssemblerTests },
+  { name: `core/registry (${REGISTRY_CASE_COUNT} cases: profiles, throw-on-unknown, topology union, availability)`, run: runRegistryTests },
+  { name: `core/registry/schema (${REGISTRY_SCHEMA_CASE_COUNT} cases: JSON-Schema validation + generation drift)`, run: runRegistrySchemaTests },
+  { name: `core/registry/no-fm3-leak (${NO_FM3_LEAK_CASE_COUNT} cases: 5 static rules — defaulted model byte, 4-row grid, FM3 catalogue import, FM3 wire fit, bare 0x11 compare)`, run: runNoFm3LeakTests },
+  { name: `core/registry/import-graph (${IMPORT_GRAPH_CASE_COUNT} cases: no gen3<->am4 imports, registry references catalogues only)`, run: runImportGraphTests },
+  { name: `core/registry/coverage-regression (${COVERAGE_REGRESSION_CASE_COUNT} cases: ledger recompute + floor + unsupported bases + implementation anchors + registry agreement + gap pins)`, run: runCoverageRegressionTests },
+  { name: `core/registry/governance-gates (${GOVERNANCE_GATES_CASE_COUNT} cases: C8/C3/C4/C5/C15/C16 suites registered, fixtures pinned)`, run: runGovernanceGateTests },
+  { name: `gen3/common plane gate (${PLANE_GATE_CASE_COUNT} cases: AM4 0x15 refused on the gen-3 fn-1 path, shared transfer plane intact)`, run: runPlaneGateTests },
+  { name: `gen3/common command keys (${OPERATION_KEYS_CASE_COUNT} cases: 13 namespace collisions + 9 device divergences, qualified keys)`, run: runOperationKeysTests },
   { name: `devices/smoke (${DEVICES_SMOKE_CASE_COUNT} descriptors, from dist)`, run: runDevicesSmokeTests },
   { name: `cache/records (${RECORDS_CASE_COUNT} cases)`, run: runRecords },
   { name: `cache/assign (${ASSIGN_CASE_COUNT} oracle cases)`, run: runAssign },
@@ -254,6 +382,7 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `cache/livewalk-hints (${LIVEWALK_HINTS_CASE_COUNT} cases)`, run: runLiveWalkHints },
   { name: `cache/fullwalk (${FULLWALK_CASE_COUNT} cases)`, run: runFullWalk },
   { name: `cache/knobrule (${KNOBRULE_CASE_COUNT} cases)`, run: runKnobRule },
+  { name: `cache/record-from-row (${RECORD_FROM_ROW_CASE_COUNT} cases, catalog rows + real FM3 walk)`, run: runRecordFromRow },
   { name: `cache/walkreplay (${WALKREPLAY_CASE_COUNT} device captures)`, run: runWalkReplay },
   { name: `cache/fingerprint (${FINGERPRINT_CASE_COUNT} cases)`, run: runFingerprint },
   { name: `cache/catalog-bridge (${CATALOG_BRIDGE_CASE_COUNT} cases, FM3 catalog vs fw 12.0 walk profile)`, run: runCatalogBridge },
@@ -304,6 +433,36 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `cache/gen3-walk-model (${GEN3_WALK_MODEL_CASE_COUNT} cases)`, run: runGen3WalkModel },
   { name: `cache/special-tables (${SPECIAL_TABLES_CASE_COUNT} cases)`, run: runSpecialTables },
   { name: `am4/definition-walk (${AM4_DEFINITION_WALK_CASE_COUNT} read-only cases)`, run: runAm4DefinitionWalk },
+  { name: `gen3/common container (${GEN3_COMMON_CONTAINER_CASE_COUNT} cases: encodeSubOp14, func-1 round-trip, septet stream)`, run: runGen3CommonContainerTests },
+  { name: `gen3/common telemetry reads (${GEN3_TELEMETRY_READS_CASE_COUNT} HW-validated cases: 0x20/0x21/0x4C/0x4D/0x9B/0x79)`, run: runGen3TelemetryReadsTests },
+  { name: `gen3/common status record (${GEN3_STATUS_RECORD_CASE_COUNT} cases: single 0x2E poll, 496/640 length-driven grid, CPU @ +0x0C)`, run: runGen3StatusRecordTests },
+  { name: `gen3/common topology read (${TOPOLOGY_READ_CASE_COUNT} cases: C6 — registry topology gate, FM3 golden 12x4, FM9 contested, III unknown, VP4/AM4 refuse)`, run: runTopologyReadTests },
+  { name: `gen3/fm9 instance write (${FM9_INSTANCE_WRITE_CASE_COUNT} cases: C9 — table identity, model instance count, unknown-count write gate, no FM3 maxima)`, run: runFm9InstanceWriteTests },
+  { name: `gen3/common func-1 consolidation (${GEN3_FUNC1_CONSOLIDATION_CASE_COUNT} pre-refactor byte goldens + container equivalence)`, run: runGen3Func1ConsolidationTests },
+  { name: `gen3/common local reads (${GEN3_LOCAL_READS_CASE_COUNT} cases: 0x29/0x2A/0x2C/0x2D/0x31/0x7C builders + parsers)`, run: runGen3LocalReadsTests },
+  {
+    name: `gen3/common block reads + 0x64 ack (${GEN3_BLOCK_READS_CASE_COUNT} cases: 0x01/0x39/local accessors + result codes)`,
+    run: runGen3BlockReadsTests,
+  },
+  { name: `gen3/common sub-op namespace gating (${GEN3_SUBOP_NAMESPACE_GATING_CASE_COUNT} cases: 0x9F ungated after U2, gate lookup, cab-bank walk)`, run: runGen3SubOpNamespaceGatingTests },
+  { name: `gen3/common preset header (${GEN3_PRESET_HEADER_CASE_COUNT} cases: 0x9F builder, field layout, handler errors, 0x130 geometry)`, run: runGen3PresetHeaderTests },
+  { name: `gen3/common transfer session (${GEN3_TRANSFER_SESSION_CASE_COUNT} cases: 0x69-0x6D read-only peeks, status-5 convention)`, run: runGen3TransferSessionTests },
+  { name: `gen3/common transfer engine (${GEN3_TRANSFER_ENGINE_CASE_COUNT} cases: begin/chunk/commit, 0x64 acks, abort/timeout, gating, real-fixture round-trip)`, run: runGen3TransferEngineTests },
+  { name: `gen3/common transfer profile (${GEN3_TRANSFER_PROFILE_CASE_COUNT} cases: C5 profile parameters, FM3 byte identity, AM4/VP4 triad plans, no triad literal)`, run: runGen3TransferProfileTests },
+  { name: `gen3/common codec brands + P490 (${CODEC_BRANDS_CASE_COUNT} cases: four branded roles, P490 AM4-fixture round-trip, cross-profile rejection, independent C4 selectors, VP4-F7 open, wire hashes)`, run: runCodecBrandsTests },
+  { name: `gen3/common func capabilities (${GEN3_FUNC_CAPABILITIES_CASE_COUNT} cases: 0x5A-0x5C/0x67-0x69 unsupported on FM3, III/FM9 unclaimed)`, run: runGen3FuncCapabilitiesTests },
+  { name: `gen3/common model required (${MODEL_REQUIRED_CASE_COUNT} cases: no default model byte, unknown throws, grep gate)`, run: runModelRequiredTests },
+  { name: `axe-fx-iii/status dump (${GEN3_STATUS_DUMP_CASE_COUNT} cases: 0x13 model-byte parse)`, run: runGen3StatusDumpTests },
+  { name: `gen3/writer rename (${GEN3_WRITER_RENAME_CASE_COUNT} cases: sub 0x28 opcode)`, run: runGen3WriterRenameTests },
+  { name: `gen3/userCabDump (${USER_CAB_DUMP_CASE_COUNT} cases: 0x19 trigger + 0x7A/0x7B/0x7C parse/build, fixture lossless round-trip)`, run: runUserCabDumpTests },
+  { name: `gen3/common typed writes (${GEN3_TYPED_WRITES_CASE_COUNT} cases: 0x00/0x0A-0x0F/0x12/0x52/0x70/0x81 builders + func-1/0x64 ack parsers)`, run: runGen3TypedWritesTests },
+  { name: `gen3/common func writes (${GEN3_FUNC_WRITES_CASE_COUNT} cases: 0x04 re-emit + 0x14 tempo SET, FM3 refusal, LSB-first BPM)`, run: runGen3FuncWritesTests },
+  { name: `gen3/common system reads (${GEN3_SYSTEM_READS_CASE_COUNT} cases: 0x47 identity request/reply, payload split unknown, 0x0F gate)`, run: runGen3SystemReadsTests },
+  { name: `gen3/common typed reads (${GEN3_TYPED_READS_CASE_COUNT} cases: sub 0x00 read half, len-0 echo, D-04 string rejected)`, run: runGen3TypedReadsTests },
+  { name: `catalog/support-status (${SUPPORT_STATUS_CASE_COUNT} cases: derived label == render(support), no device-wide wording, evidence paths, AM4 scoped / VP4 uncalibrated / II+gen1 pinned)`, run: runSupportStatusTests },
+  { name: `catalog/editor-supplementary (${EDITOR_SUPPLEMENTARY_CASE_COUNT} cases: tier-C has no wire id, no PARAMS leak, enum vocab untouched, FM9 tier-B provenance, JSON mirrors source)`, run: runEditorSupplementaryTests },
+  { name: `gen3/param-address (${PARAM_ADDRESS_CASE_COUNT} cases: 22 FM3 + 30 III duplicate-address aliases, canonical/reverse guard, undeclared-collision refusal, integrity sweep)`, run: runParamAddressTests },
+  { name: `gen3/vp4/display-contracts (${VP4_DISPLAY_CONTRACTS_CASE_COUNT} cases: 1,267 params calibrated-or-unqualified, labels/widgets recovered, 6 meter controls / 9 dB ranges, JSON mirrors source)`, run: runVp4DisplayContractTests },
 ];
 
 let failures = 0;

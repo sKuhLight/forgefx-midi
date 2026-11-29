@@ -45,7 +45,7 @@ import { FM3_PARAMS_BY_FAMILY } from '../gen3/fm3/params.js';
 import { FM3_RANGES } from '../gen3/fm3/ranges.generated.js';
 import { FM9_PARAMS_BY_FAMILY } from '../gen3/fm9/params.js';
 import { FM9_RANGES } from '../gen3/fm9/ranges.generated.js';
-import { VP4_PARAMS_BY_FAMILY } from '../gen3/vp4/params.js';
+import { VP4_PARAMS_BY_FAMILY } from '../gen3/vp4/catalogSurface.js';
 import { resolveEnumValues } from '../gen3/axe-fx-iii/enumOverlay.js';
 import { gen3TaperIsLog } from '../devices/gen3/taper.js';
 import { AXE3_ENUM_OVERRIDES } from '../gen3/axe-fx-iii/index.js';

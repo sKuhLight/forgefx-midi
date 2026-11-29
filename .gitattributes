@@ -1,0 +1,28 @@
+# Line-ending contract (PACKAGE 28).
+#
+# The repository is canonical LF everywhere: the index, the working tree on
+# every OS, and therefore every content hash pinned by a test (see
+# test/core/registry/coverage-regression.test.ts and schema.test.ts) are
+# computed over LF bytes. Do not rely on core.autocrlf for this — a personal
+# `core.autocrlf=true` must not change the bytes a hash is taken over.
+#
+# Text files are normalised to LF in the index and checked out as LF on all
+# platforms (Windows included). Adding a new text format? Add its pattern here.
+* text=auto eol=lf
+
+*.ts text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sh text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.txt text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+LICENSE text eol=lf
+NOTICE text eol=lf
+
+# SysEx captures are raw device bytes: never normalise, never diff as text.
+*.syx binary

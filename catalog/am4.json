@@ -2,8 +2,626 @@
   "schema_version": 1,
   "device": "am4",
   "model_byte": "0x15",
-  "support_status": "hardware-verified",
+  "support_status": "hardware-verified (parameter addressing + the fn 0x1F block read are hardware-qualified by the founder rig at fw 2.00, 53/53 chunks across 17 blocks; writes (SET/SET_NORM/INCR/DECR/TOGGLE and discrete enum selects) are not hardware-qualified — capture shapes only, no scored write receipt; display calibration is editor-derived, not hardware-qualified — it comes from the AM4-Edit cache with a ~28-param capture-annotated subset; the firmware dispatch action namespace 0x02-0x1B is undecoded)",
+  "support": {
+    "schema": "fractal-support/1",
+    "device": "am4",
+    "firmware_basis": [
+      "2.00 (founder-rig read/write/save/switch probes)",
+      "2.02 (firmware image)",
+      "unrecorded (third-party AM4-Edit USB captures)"
+    ],
+    "capabilities": {
+      "envelope.checksum": {
+        "state": "wire-verified",
+        "statement": "envelope + XOR/0x7F checksum are byte-exact in three third-party AM4-Edit captures and across the fw 2.02 firmware envelope",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:am4-edit-pcaps-2026-07-02",
+            "scope": "three fn 0x01 pcaps (1,780 / 966 / 2,104 frames); firmware not recorded",
+            "date": "2026-07-02"
+          },
+          {
+            "category": "firmware-derived-facts",
+            "artifact": "capture:AM4_firmware_v2p02.syx",
+            "scope": "1 + N×480-septet + 1 envelope, every checksum valid",
+            "firmware": "2.02"
+          }
+        ]
+      },
+      "parameter.addressing": {
+        "state": "wire-verified",
+        "statement": "`(pidLow,pidHigh)` addressing is hardware-qualified by the founder-rig reads and the fn 0x1F per-block atomic read, 53/53 chunks across 17 blocks; the other catalogue rows are AM4-Edit cache addresses, not individually probed",
+        "evidence": [
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:HW-AM4-FN1F-2026-05-22",
+            "scope": "session 122 amp probe + all-blocks probe, 53/53 chunks across 17 audio blocks",
+            "date": "2026-05-22",
+            "firmware": "2.00"
+          },
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "src/devices/am4/shared/readOps.ts",
+            "scope": "fn 0x1F triple reassembly + channel-blocked chunk layout"
+          },
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/am4/params.ts",
+            "scope": "the catalogue rows: AM4-Edit cache `(pidLow,pidHigh)` addresses"
+          }
+        ]
+      },
+      "parameter.read": {
+        "state": "wire-verified",
+        "statement": "short/long reads (HW-044), READ_PRESET_NAME (HW-070) and the fn 0x1F GET_ALL_PARAMS triple (0x74/0x75/0x76) are hardware-qualified; the tuner read was observed on 2026-07-05",
+        "evidence": [
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:am4-founder-hw-probes-2026-04-19..2026-07-05",
+            "scope": "HW-044 general param read, HW-070 preset-name read, fn 0x1F block reads, tuner read",
+            "firmware": "2.00"
+          },
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "src/am4/readFrame.ts",
+            "scope": "read response framing + edited-bit decode"
+          },
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "docs/AM4-LIVE-POLLS.md",
+            "scope": "live poll shapes and what is still unmapped"
+          }
+        ]
+      },
+      "parameter.write.continuous": {
+        "state": "capture-verified",
+        "statement": "SET / SET_NORM / INCR / DECR / TOGGLE frame shapes are byte-exact in AM4-Edit captures and in founder-rig write probes, but no write receipt is scored — writes are not hardware-qualified",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:am4-edit-pcaps-2026-07-02",
+            "scope": "AM4-Edit fn 0x01 param writes",
+            "date": "2026-07-02"
+          },
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:am4-founder-write-probes-2026-06-03",
+            "scope": "SET_NORM / INCR / DECR / TOGGLE probes; receipts not archived as a findings file",
+            "date": "2026-06-03",
+            "firmware": "2.00"
+          },
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/am4/setParam.ts",
+            "scope": "encoder + fixed-point internals covered by goldens"
+          }
+        ]
+      },
+      "parameter.write.discrete": {
+        "state": "capture-verified",
+        "statement": "enum writes are confirmed only for the captured registers (amp.type 201 = '1987X Treble'); not every enum selector was exercised",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:am4-edit-pcaps-2026-07-02",
+            "scope": "amp.type discrete write observed in the AM4-Edit capture",
+            "date": "2026-07-02"
+          },
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/am4/params.ts",
+            "scope": "enum rosters the captured values resolve against"
+          }
+        ]
+      },
+      "parameter.display-calibration": {
+        "state": "editor-derived",
+        "statement": "units, display min/max and enum rosters come from the AM4-Edit cache; about 28 capture-annotated params carry hardware-observed values, the rest are name-inferred, and in GLOBAL only USBLEVEL1 and TAP_TEMPO_MODE are hardware-verified",
+        "evidence": [
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/am4/params.ts",
+            "scope": "the 908-row cache-derived catalogue (unit / displayMin / displayMax / enumValues)"
+          },
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/am4/cacheEnums.ts",
+            "scope": "17 type rosters from the same cache"
+          },
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "capture:am4-params-capture-annotations",
+            "scope": "~28 annotation sites inside src/am4/params.ts that record hardware-observed values"
+          }
+        ]
+      },
+      "block.placement": {
+        "state": "wire-verified",
+        "statement": "slot placement uses action 0xCE with pidHigh 0x0F+slot and was observed on hardware (factory A1 = DRV/AMP/DLY/REV)",
+        "evidence": [
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "src/am4/blockLayout.ts",
+            "scope": "slot register + block layout tables"
+          },
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:am4-founder-block-layout-probe",
+            "scope": "factory A1 placement observed on the founder unit",
+            "firmware": "2.00"
+          }
+        ]
+      },
+      "scene.switch": {
+        "state": "wire-verified",
+        "statement": "scene select 0xCE/0x0D is byte-exact in the AM4-Edit captures and on the founder unit",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:am4-edit-pcaps-2026-07-02",
+            "scope": "scene select frames",
+            "date": "2026-07-02"
+          }
+        ]
+      },
+      "preset.switch": {
+        "state": "wire-verified",
+        "statement": "location select 0xCE/0x0A (float32 index) is byte-exact in the AM4-Edit captures",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:am4-edit-pcaps-2026-07-02",
+            "scope": "preset switch frames",
+            "date": "2026-07-02"
+          }
+        ]
+      },
+      "preset.save": {
+        "state": "wire-verified",
+        "statement": "store action 0x1B (u32 index) is byte-exact in the founder Z04 save capture",
+        "evidence": [
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:am4-founder-save-z04",
+            "scope": "save action 0x1B with a u32 location index",
+            "firmware": "2.00"
+          }
+        ]
+      },
+      "preset.dump.framing": {
+        "state": "wire-verified",
+        "statement": "the 12,352-byte 0x77/0x78/0x79 framing round-trips offline and the fn 0x03 dump request answers byte-exactly (stored-location H1, 2026-06-10); same-location replay is the hardware-verified restore primitive",
+        "evidence": [
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:am4-fn03-dump-2026-06-10",
+            "scope": "fn 0x03 request answered byte-exactly for stored location H1",
+            "date": "2026-06-10"
+          },
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/am4/presetDump.ts",
+            "scope": "12,352-byte framing encode/decode round-trip"
+          }
+        ]
+      },
+      "preset.body.decode": {
+        "state": "offline-tested",
+        "statement": "the deterministic record chain decodes offline; the protocol module keeps the body opaque by design and the container decoder is layered on top",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/am4/presetBinary.ts",
+            "scope": "record-chain container decoder"
+          }
+        ]
+      },
+      "cab.name-read": {
+        "state": "wire-verified",
+        "statement": "action 0x12 with pidLow 0x3E / pidHigh 0x0C and a u32 slot selects a cab name",
+        "evidence": [
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "src/am4/params.ts",
+            "scope": "cab-name register constants"
+          }
+        ]
+      },
+      "telemetry.meters": {
+        "state": "blocked",
+        "statement": "GET_METER is wire-confirmed dead; gain monitors are capture-correlated candidates without decoded semantics",
+        "evidence": [
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "docs/AM4-LIVE-POLLS.md",
+            "scope": "diagnostic decoder labels; GET_METER dead"
+          },
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/am4/liveDecode.ts",
+            "scope": "candidate payload decoders, unbound"
+          }
+        ]
+      },
+      "telemetry.tuner": {
+        "state": "wire-verified",
+        "statement": "block 0x23 absolute float32 is self-consistent on a capture taken 2026-07-05",
+        "evidence": [
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:am4-tuner-2026-07-05",
+            "scope": "note/cents consistency on a real frame",
+            "date": "2026-07-05",
+            "firmware": "2.00"
+          }
+        ]
+      },
+      "firmware.envelope": {
+        "state": "offline-tested",
+        "statement": "the fw 2.01/2.02 envelope is 1 + N×480-septet + 1 with every checksum valid",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/am4/firmware.ts",
+            "scope": "firmware envelope encode/decode"
+          },
+          {
+            "category": "firmware-derived-facts",
+            "artifact": "capture:AM4_firmware_v2p02.syx",
+            "scope": "decoded image",
+            "firmware": "2.02"
+          }
+        ]
+      },
+      "firmware.image.decode": {
+        "state": "offline-tested",
+        "statement": "the continuous 7→8 MSB-first unpack reproduces image sha256 a2becee5…b8, re-run 2026-11-29",
+        "evidence": [
+          {
+            "category": "firmware-derived-facts",
+            "artifact": "capture:AM4_firmware_v2p02.syx",
+            "scope": "3,005,940-byte decoded stream, MSTR/RPRC present",
+            "firmware": "2.02"
+          }
+        ]
+      },
+      "dispatch.table": {
+        "state": "firmware-derived",
+        "statement": "the 127×u32 dispatch table sits at 0x7FFE3280 with 45 distinct targets and 3 explicit rejects",
+        "evidence": [
+          {
+            "category": "firmware-derived-facts",
+            "artifact": "capture:AM4_firmware_v2p02.syx",
+            "scope": "dispatch table read statically out of the image",
+            "firmware": "2.02"
+          }
+        ]
+      },
+      "dispatch.action-semantics": {
+        "state": "blocked",
+        "statement": "only action == 1 is branched, and only on pidLow 0xCE; the action namespace 0x02-0x1B has no branch table",
+        "evidence": [
+          {
+            "category": "firmware-derived-facts",
+            "artifact": "capture:AM4_firmware_v2p02.syx",
+            "scope": "dispatch body: no branch table over 0x02-0x1B",
+            "firmware": "2.02"
+          }
+        ]
+      },
+      "editor.metadata": {
+        "state": "editor-derived",
+        "statement": "the AM4-Edit Mar 2026 build is in-repo; the Sep 2026 build recovered 7 ids and 11 label changes",
+        "evidence": [
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/am4/editorControlLabels.ts",
+            "scope": "Mar 2026 editor control labels"
+          },
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/am4/editorLayouts.generated.ts",
+            "scope": "generated editor layouts"
+          }
+        ]
+      }
+    },
+    "headline": {
+      "tier_from": "parameter.addressing",
+      "verified_states": [
+        "wire-verified",
+        "capture-verified"
+      ],
+      "caveats": [
+        "parameter addressing + the fn 0x1F block read are hardware-qualified by the founder rig at fw 2.00, 53/53 chunks across 17 blocks",
+        "writes (SET/SET_NORM/INCR/DECR/TOGGLE and discrete enum selects) are not hardware-qualified — capture shapes only, no scored write receipt",
+        "display calibration is editor-derived, not hardware-qualified — it comes from the AM4-Edit cache with a ~28-param capture-annotated subset",
+        "the firmware dispatch action namespace 0x02-0x1B is undecoded"
+      ]
+    }
+  },
+  "editor_supplementary": {
+    "schema": "fractal-editor-supplementary/1",
+    "evidence_class": "editor-derived",
+    "wire_ids": "none",
+    "controls": [
+      {
+        "editorId": "CHORUS_BASS",
+        "label": "Low",
+        "family": "CHORUS",
+        "kind": "param",
+        "widgetKind": "knob / sliderExpert",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv)",
+        "note": "Already ships as a layout control with paramId null (src/am4/editorLayouts.generated.ts) but has no wire catalogue row in KNOWN_PARAMS. Editor-only control. The only recovery routes are the hardware definition walk (action 0x0D, pidHigh 0x07DC/0x07EB) or a newer AM4-Edit effectDefinitions cache; until either lands this stays supplementary with no paramId.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CHORUS_TREBLE",
+        "label": "High",
+        "family": "CHORUS",
+        "kind": "param",
+        "widgetKind": "knob / sliderExpert",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv)",
+        "note": "Already ships as a layout control with paramId null (src/am4/editorLayouts.generated.ts) but has no wire catalogue row in KNOWN_PARAMS. The EQ caption belongs to one chorus variant; keep one canonical label ('High'). Editor-only control. The only recovery routes are the hardware definition walk (action 0x0D, pidHigh 0x07DC/0x07EB) or a newer AM4-Edit effectDefinitions cache; until either lands this stays supplementary with no paramId.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CHORUS_DELAYRANGE",
+        "label": "Delay Range",
+        "family": "CHORUS",
+        "kind": "param",
+        "widgetKind": "sliderExpert",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv)",
+        "note": "Absent from the repo's editor data and the wire catalogue. Editor-only control. The only recovery routes are the hardware definition walk (action 0x0D, pidHigh 0x07DC/0x07EB) or a newer AM4-Edit effectDefinitions cache; until either lands this stays supplementary with no paramId.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "GLOBAL_HOMEPAGE_STYLE",
+        "label": "Home Page Style",
+        "family": "GLOBAL",
+        "kind": "param",
+        "widgetKind": "dropdown1",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv)",
+        "note": "Absent from the repo's editor data and the wire catalogue. Editor-only control. The only recovery routes are the hardware definition walk (action 0x0D, pidHigh 0x07DC/0x07EB) or a newer AM4-Edit effectDefinitions cache; until either lands this stays supplementary with no paramId.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "GLOBAL_FS_1_2",
+        "label": "Tap 1+2",
+        "family": "GLOBAL",
+        "kind": "param",
+        "widgetKind": "dropdown1p5",
+        "firmwareGate": {
+          "gtet": "2,01"
+        },
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv)",
+        "note": "Already ships as a layout control with paramId null (src/am4/editorLayouts.generated.ts) but has no wire catalogue row in KNOWN_PARAMS. Editor-only control. The only recovery routes are the hardware definition walk (action 0x0D, pidHigh 0x07DC/0x07EB) or a newer AM4-Edit effectDefinitions cache; until either lands this stays supplementary with no paramId.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "GLOBAL_FS_2_3",
+        "label": "Tap 2+3",
+        "family": "GLOBAL",
+        "kind": "param",
+        "widgetKind": "dropdown1p5",
+        "firmwareGate": {
+          "gtet": "2,01"
+        },
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv)",
+        "note": "Already ships as a layout control with paramId null (src/am4/editorLayouts.generated.ts) but has no wire catalogue row in KNOWN_PARAMS. Editor-only control. The only recovery routes are the hardware definition walk (action 0x0D, pidHigh 0x07DC/0x07EB) or a newer AM4-Edit effectDefinitions cache; until either lands this stays supplementary with no paramId.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "GLOBAL_FS_3_4",
+        "label": "Tap 3+4",
+        "family": "GLOBAL",
+        "kind": "param",
+        "widgetKind": "dropdown1p5",
+        "firmwareGate": {
+          "gtet": "2,01"
+        },
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv)",
+        "note": "Already ships as a layout control with paramId null (src/am4/editorLayouts.generated.ts) but has no wire catalogue row in KNOWN_PARAMS. Editor-only control. The only recovery routes are the hardware definition walk (action 0x0D, pidHigh 0x07DC/0x07EB) or a newer AM4-Edit effectDefinitions cache; until either lands this stays supplementary with no paramId.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CHORUS_MODE",
+        "label": "Dimension Mode",
+        "family": "CHORUS",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "Sep build caption replaces \"Mode\" (editorControlLabels.ts). Label only: no wire id, unit or range changes.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CHORUS_LFOPHASE",
+        "label": "LFO Phase",
+        "family": "CHORUS",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "Sep build caption replaces \"Mod Phase\". Label only.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CHORUS_RATE2",
+        "label": "LFO 2 Rate",
+        "family": "CHORUS",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "Sep build caption replaces \"Rate Right\". Label only.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CHORUS_WIDTH",
+        "label": "Width",
+        "family": "CHORUS",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "Sep build caption replaces \"Right\\nTime Ratio\" (the Mar build embedded a line break). Label only.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "COMP_ATTACK",
+        "label": "Attack Time",
+        "family": "COMP",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "Sep build caption replaces \"Attack\". Label only.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "DISTORT_BYPASS",
+        "label": "Amp Section",
+        "family": "DISTORT",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "Sep build supplies a semantic caption where the Mar build was empty. This is not the block bypass: keep BLOCK_BYPASS = \"Bypass\".",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CABINET_ZOOM",
+        "label": "ZOOM",
+        "family": "CABINET",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "Sep build supplies a caption where the Mar build was empty (first-XML-hit artefact). Label only.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CABINET_DYNACAB_TYPE1",
+        "label": "Cab",
+        "family": "CABINET",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "The wire catalogue already carries this label (src/am4/params.ts displayLabel Cab/Mic); landing it in the generated label table is an editorControlLabels regeneration, not a params.ts edit.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CABINET_DYNACAB_TYPE2",
+        "label": "Cab",
+        "family": "CABINET",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "The wire catalogue already carries this label (src/am4/params.ts displayLabel Cab/Mic); landing it in the generated label table is an editorControlLabels regeneration, not a params.ts edit.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CABINET_DYNACAB_MIC1",
+        "label": "Mic",
+        "family": "CABINET",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "The wire catalogue already carries this label (src/am4/params.ts displayLabel Cab/Mic); landing it in the generated label table is an editorControlLabels regeneration, not a params.ts edit.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      },
+      {
+        "editorId": "CABINET_DYNACAB_MIC2",
+        "label": "Mic",
+        "family": "CABINET",
+        "kind": "label-refinement",
+        "source": "AM4-Edit v1.00.09 (build Sep  8 2026, am4_layout_labels.tsv) vs the Mar 2026 editorControlLabels.ts in this package",
+        "note": "The wire catalogue already carries this label (src/am4/params.ts displayLabel Cab/Mic); landing it in the generated label table is an editorControlLabels regeneration, not a params.ts edit.",
+        "evidenceClass": "editor-derived",
+        "wirePid": null,
+        "wire": {
+          "state": "unresolved",
+          "reason": "AM4 addressing is (pidLow = block type, pidHigh = parameter index) and this control has no editor pidHigh or AM4-Edit cache record; the numeric neighbourhood of the family is not evidence, so no wire id may be written."
+        }
+      }
+    ],
+    "note": "Editor-derived display metadata only: no control here has a wire paramId and none is present in PARAMS. Do not use this section for wire addressing, set-by-name, enum resolution or display calibration."
+  },
   "source": "forgefx-midi/src/am4 — AM4-Edit metadata cache + hardware observation",
+  "notes": [
+    "editor_supplementary carries 18 tier-C editor items (7 controls + 11 label refinements) from AM4-Edit v1.00.09. None has a wire (pidLow, pidHigh): they are deliberately absent from KNOWN_PARAMS / paramNames."
+  ],
   "data": {
     "KNOWN_PARAMS": {
       "amp.balance": {

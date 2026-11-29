@@ -3,6 +3,155 @@
   "device": "axe-fx-gen1",
   "model_byte": "0x01",
   "support_status": "community-beta (decoded byte-exactly from the published gen-1 SysEx spec; not hardware-verified; params with scaling \"pending\" require raw wire values)",
+  "support": {
+    "schema": "fractal-support/1",
+    "device": "axe-fx-gen1",
+    "firmware_basis": [],
+    "capabilities": {
+      "envelope.checksum": {
+        "state": "offline-tested",
+        "statement": "the envelope + checksum are decoded from the published gen-1 SysEx document, not from a unit",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/gen1/patchDump.ts",
+            "scope": "patch-dump framing from the published spec"
+          }
+        ]
+      },
+      "parameter.addressing": {
+        "state": "offline-tested",
+        "statement": "paramId addressing is decoded byte-exactly from the published gen-1 SysEx document and its 0..255 conversion table",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/gen1/params.ts",
+            "scope": "published table + conversion table"
+          }
+        ]
+      },
+      "parameter.read": {
+        "state": "offline-tested",
+        "statement": "read requests are decoded from the published spec only",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/gen1/readParam.ts",
+            "scope": "read request/response codec"
+          }
+        ]
+      },
+      "parameter.write.continuous": {
+        "state": "offline-tested",
+        "statement": "set-parameter requests are decoded from the published spec only",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/gen1/setParam.ts",
+            "scope": "set-parameter codec + goldens"
+          }
+        ]
+      },
+      "parameter.write.discrete": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "parameter.display-calibration": {
+        "state": "unverified",
+        "statement": "params whose scaling is \"pending\" require raw wire values; the display curve is unknown",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/gen1/params.ts",
+            "scope": "scaling: \"pending\" rows"
+          }
+        ]
+      },
+      "block.placement": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "scene.switch": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "preset.switch": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "preset.save": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "preset.dump.framing": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "preset.body.decode": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "cab.name-read": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "telemetry.meters": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "telemetry.tuner": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "firmware.envelope": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "firmware.image.decode": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "dispatch.table": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "dispatch.action-semantics": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "editor.metadata": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      }
+    },
+    "headline": {
+      "tier_from": "parameter.addressing",
+      "verified_states": [
+        "wire-verified",
+        "capture-verified"
+      ],
+      "caveats": [
+        "decoded byte-exactly from the published gen-1 SysEx spec",
+        "not hardware-verified",
+        "params with scaling \"pending\" require raw wire values"
+      ]
+    }
+  },
   "source": "forgefx-midi/src/gen1 — published \"Axe-FX Ultra System Exclusive Messages\" doc + its 0..255 conversion table",
   "data": {
     "KNOWN_PARAMS": {

@@ -14,7 +14,10 @@
  *      (devs-gift-of-tone.params.expected.json; the decoded `value` of the
  *      typecode-0x52 knob params was refreshed to their linear 0..10 display,
  *      and that of the log-taper params to their true log display value; the `unit` token of
- *      the params reconciled to the device range row was refreshed, values untouched);
+ *      the params reconciled to the device range row was refreshed, values untouched;
+ *      the FM9 DELAY/FUZZ blocks gained the two tier-B editor-name rows —
+ *      DELAY_DRYDIFFUSE pid 90 and FUZZ_OVERSAMPLE pid 43 — when those joins
+ *      landed, so their unnamed cache slots are now decoded by name);
  *   2. the cross-device `modelsFromBlocks` projections must agree exactly
  *      (amp 'Herbie CH3', drive 'T808 OD', delay 'Stereo BBD', …).
  */

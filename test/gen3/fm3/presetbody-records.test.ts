@@ -134,11 +134,17 @@ export function runPresetBodyRecordTests(): void {
   assert(sc67p[0]!.raw[0] === 0x8000 && sc67p[0]!.values[0] === 50, `scene value 0x8000 must read 50%, got ${sc67p[0]!.values[0]}`);
   assert(sc67p[0]!.raw[7] === 0xffff && sc67p[0]!.values[7] === 100, `scene value 0xffff must read 100%, got ${sc67p[0]!.values[7]}`);
 
-  // ── 2. a model with no CONTROLLERS layout emits no scene controllers ──
-  assert(
-    decodeGen3Body(b67, 0x15).scene_controllers === undefined,
-    'a model without the CONTROLLERS layout must not invent scene controllers',
-  );
+  // ── 2. an uncalibrated model is REFUSED, never decoded as an FM3 body ──
+  // PACKAGE 12: this used to assert "no scene controllers" for model 0x15, which
+  // required silently falling back to the FM3 profile (the defect). With the
+  // fallback removed, the honest outcome is a throw.
+  let uncalibratedThrew = false;
+  try {
+    decodeGen3Body(b67, 0x15);
+  } catch {
+    uncalibratedThrew = true;
+  }
+  assert(uncalibratedThrew, 'a model without a body calibration must be refused (no FM3 fallback)');
 
   // ── 3. the Scene MIDI record (eid 190): gated on the grid, 560 bytes ──
   const b96 = bodyOf(join(FIXTURES, 'preset-96.syx'), MODEL_FM3);

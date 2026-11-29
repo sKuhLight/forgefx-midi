@@ -30,12 +30,12 @@
  *
  * Enum vocabularies (resolveEnumValues lookup):
  *   - `src/gen3/axe-fx-iii/enumOverlay.ts` provides a runtime-joined enum
- *     vocabulary layer combining AM4-verified shared tables (LFO
- *     waveforms, tempo divisions, filter slopes, channel pickers),
- *     universal Fractal binary toggles (OFF/ON, ENGAGED/BYPASSED), and
- *     hand-curated III-specific entries. Each vocabulary tier carries
- *     a `provenance` tag (`'am4-shared'` / `'fractal-convention'` /
- *     `'iii-spec'`). Hardware-verification of III enum values is
+ *     vocabulary layer combining audited shared tables (LFO waveforms,
+ *     tempo divisions, filter slopes, effect-type ordinals), universal
+ *     Fractal binary toggles (OFF/ON, ENGAGED/BYPASSED), and hand-curated
+ *     III-specific entries. Each vocabulary tier carries a `provenance` tag
+ *     (`'shared-vocabulary'` / `'fractal-convention'` / `'iii-spec'` /
+ *     `'device-true'`). Hardware-verification of III enum values is
  *     user-driven via GitHub issue.
  *
  * Calibration sources (per-family inferred count):

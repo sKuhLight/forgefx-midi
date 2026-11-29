@@ -582,7 +582,7 @@ export interface AuthorIrFullResult {
 export function authorGen3PresetFromIRFull(
   scaffoldDumpBytes: Uint8Array,
   ir: SynthPreset,
-  modelId: number = MODEL_FM3,
+  modelId: number,
 ): AuthorIrFullResult {
   if (!hasSynthModel(modelId)) {
     throw new Error(

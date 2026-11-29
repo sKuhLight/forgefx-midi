@@ -2,7 +2,227 @@
   "schema_version": 1,
   "device": "fm9",
   "model_byte": "0x12",
-  "support_status": "community-beta (decoded from FM9-Edit cache + community captures)",
+  "support_status": "community-beta (captured on the 2026-07-17 rig at fw 12.0: model-byte echo, fn 0x01 continuous set/get, channel reads and the live 0x2E grid; writes are implemented but none are hardware-qualified; ranges, enums and rosters come from the FM9-Edit 76p0 effectDefinitions cache; the firmware dispatch table has 37 of 53 slots unresolved)",
+  "support": {
+    "schema": "fractal-support/1",
+    "device": "fm9",
+    "firmware_basis": [
+      "12.0 (definition/enum/roster capture)",
+      "2026-07-17 rig captures"
+    ],
+    "capabilities": {
+      "envelope.checksum": {
+        "state": "wire-verified",
+        "statement": "the model-byte echo and fn 0x13 framing were captured on the 2026-07-17 rig at fw 12.0",
+        "evidence": [
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:fm9-rig-2026-07-17",
+            "scope": "model-byte echo + fn 0x13 framing",
+            "date": "2026-07-17",
+            "firmware": "12.0"
+          }
+        ]
+      },
+      "parameter.addressing": {
+        "state": "capture-verified",
+        "statement": "fn 0x01 continuous set/get and channel reads were exercised on the 2026-07-17 rig, but no end-to-end addressing qualification is scored and writes are 0 hardware-qualified",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:fm9-rig-2026-07-17",
+            "scope": "fn 0x01 continuous set/get + channel reads",
+            "date": "2026-07-17",
+            "firmware": "12.0"
+          },
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "src/gen3/fm9/params.ts",
+            "scope": "model-true paramIds (never reused from the III)"
+          }
+        ]
+      },
+      "parameter.read": {
+        "state": "capture-verified",
+        "statement": "fn 0x01 reads and the live 0x2E grid returned responses on the rig; per-family sub-op payload semantics remain unvalidated",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:fm9-rig-2026-07-17",
+            "scope": "fn 0x01 reads + 0x2E grid, 10 responses",
+            "date": "2026-07-17",
+            "firmware": "12.0"
+          }
+        ]
+      },
+      "parameter.write.continuous": {
+        "state": "capture-verified",
+        "statement": "continuous SET frames were exercised in the 2026-07-17 rig captures; no scored write receipt exists",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:fm9-rig-2026-07-17",
+            "scope": "continuous SET",
+            "date": "2026-07-17",
+            "firmware": "12.0"
+          }
+        ]
+      },
+      "parameter.write.discrete": {
+        "state": "offline-tested",
+        "statement": "discrete writes are golden-tested offline only",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/gen3/fm9/discreteOverlay.ts",
+            "scope": "discrete set codec + goldens"
+          }
+        ]
+      },
+      "parameter.display-calibration": {
+        "state": "editor-derived",
+        "statement": "ranges, enum vocabularies and rosters come from the FM9-Edit 76p0 effectDefinitions cache",
+        "evidence": [
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/fm9/ranges.generated.ts",
+            "scope": "display ranges from the 76p0 cache"
+          },
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/fm9/enumOverrides.generated.ts",
+            "scope": "device-true enum vocabulary from the 76p0 cache"
+          }
+        ]
+      },
+      "block.placement": {
+        "state": "capture-verified",
+        "statement": "the live 0x2E grid read returned 10 responses on the rig; the cell-word layout is still unvalidated",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:fm9-rig-2026-07-17",
+            "scope": "0x2E live grid, 10 responses",
+            "date": "2026-07-17",
+            "firmware": "12.0"
+          }
+        ]
+      },
+      "scene.switch": {
+        "state": "wire-verified",
+        "statement": "the fn 0x0C scene round-trip is implemented-and-qualified",
+        "evidence": [
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:fm9-rig-2026-07-17",
+            "scope": "fn 0x0C scene round-trip",
+            "date": "2026-07-17",
+            "firmware": "12.0"
+          }
+        ]
+      },
+      "preset.switch": {
+        "state": "capture-verified",
+        "statement": "bank select CC0/MSB was captured; no SysEx preset-switch frame was exercised",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:fm9-rig-2026-07-17",
+            "scope": "bank select CC0/MSB",
+            "date": "2026-07-17",
+            "firmware": "12.0"
+          }
+        ]
+      },
+      "preset.save": {
+        "state": "unverified",
+        "statement": "the store ACK is not validated on the FM9",
+        "evidence": []
+      },
+      "preset.dump.framing": {
+        "state": "capture-verified",
+        "statement": "the preset-dump read shape was captured; the store ACK was not",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:fm9-rig-2026-07-17",
+            "scope": "preset-dump read shape",
+            "date": "2026-07-17",
+            "firmware": "12.0"
+          }
+        ]
+      },
+      "preset.body.decode": {
+        "state": "offline-tested",
+        "statement": "the cross-model 'Devs Gift Of Tone' pair calibrated body decode offline — single-preset evidence",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "test/gen3/modern-family/blockparams-cross.test.ts",
+            "scope": "FM9 + III body goldens"
+          }
+        ]
+      },
+      "cab.name-read": {
+        "state": "unverified",
+        "statement": "the 0x9F/0xA4 cab reply is not validated on the FM9",
+        "evidence": []
+      },
+      "telemetry.meters": {
+        "state": "unverified",
+        "statement": "the 0x19/0x20/0x21/0x4C/0x4D/0x9B values are not validated on the FM9",
+        "evidence": []
+      },
+      "telemetry.tuner": {
+        "state": "unverified",
+        "statement": "no FM9 tuner frame is cited as captured",
+        "evidence": []
+      },
+      "firmware.envelope": {
+        "state": "unverified",
+        "statement": "no FM9 firmware image was decoded in the campaign",
+        "evidence": []
+      },
+      "firmware.image.decode": {
+        "state": "unverified",
+        "statement": "no FM9 firmware image was decoded in the campaign",
+        "evidence": []
+      },
+      "dispatch.table": {
+        "state": "unverified",
+        "statement": "37 of 53 dispatch slots are unresolved — no dispatch table is claimed",
+        "evidence": []
+      },
+      "dispatch.action-semantics": {
+        "state": "unverified",
+        "statement": "dispatch action semantics were not audited",
+        "evidence": []
+      },
+      "editor.metadata": {
+        "state": "editor-derived",
+        "statement": "ranges, enums, rosters and cab IR names come from the FM9-Edit 76p0 effectDefinitions cache",
+        "evidence": [
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/fm9/params.ts",
+            "scope": "model-true parameter catalogue"
+          }
+        ]
+      }
+    },
+    "headline": {
+      "tier_from": "parameter.addressing",
+      "verified_states": [
+        "wire-verified"
+      ],
+      "caveats": [
+        "captured on the 2026-07-17 rig at fw 12.0: model-byte echo, fn 0x01 continuous set/get, channel reads and the live 0x2E grid",
+        "writes are implemented but none are hardware-qualified",
+        "ranges, enums and rosters come from the FM9-Edit 76p0 effectDefinitions cache",
+        "the firmware dispatch table has 37 of 53 slots unresolved"
+      ]
+    }
+  },
   "source": "forgefx-midi/src/gen3/fm9 — derived from FM9-Edit's own data + effectDefinitions cache; paramIds are FM9-true, NOT reused from the Axe-Fx III",
   "notes": [
     "Gen-3 block effect IDs are family-shared: the block table lives in axe-fx-iii.json (AXE_FX_III_BLOCKS). paramIds are DEVICE-SPECIFIC — never reuse another gen-3 device's paramIds; always use this file's params for this device.",
@@ -1085,6 +1305,27 @@
         "name": "CHORUS_SCENEIGNORE",
         "displayLabel": "Scene Ignore",
         "unit": "enum"
+      },
+      {
+        "family": "CHORUS",
+        "paramId": 29,
+        "name": "CHORUS_DELAYRANGE",
+        "displayLabel": "Delay Range",
+        "unit": "unverified"
+      },
+      {
+        "family": "CHORUS",
+        "paramId": 30,
+        "name": "CHORUS_BASS",
+        "displayLabel": "Low",
+        "unit": "unverified"
+      },
+      {
+        "family": "CHORUS",
+        "paramId": 31,
+        "name": "CHORUS_TREBLE",
+        "displayLabel": "High",
+        "unit": "unverified"
       },
       {
         "family": "COMP",
@@ -3099,6 +3340,13 @@
         "name": "DELAY_SVFTYPE",
         "displayLabel": "Filter Type",
         "unit": "enum"
+      },
+      {
+        "family": "DELAY",
+        "paramId": 90,
+        "name": "DELAY_DRYDIFFUSE",
+        "displayLabel": "Dry Diffusion",
+        "unit": "unverified"
       },
       {
         "family": "DISTORT",
@@ -5412,6 +5660,13 @@
         "name": "FUZZ_DRIVE2",
         "displayLabel": "Drive",
         "unit": "numeric"
+      },
+      {
+        "family": "FUZZ",
+        "paramId": 43,
+        "name": "FUZZ_OVERSAMPLE",
+        "displayLabel": "Oversampling",
+        "unit": "enum"
       },
       {
         "family": "GATE",
@@ -7976,6 +8231,48 @@
         "paramId": 16,
         "name": "MIXER_BYPASS",
         "unit": "enum"
+      },
+      {
+        "family": "MIXER",
+        "paramId": 17,
+        "name": "MIXER_DELAY1",
+        "displayLabel": "Row 1 Delay",
+        "unit": "unverified"
+      },
+      {
+        "family": "MIXER",
+        "paramId": 18,
+        "name": "MIXER_DELAY2",
+        "displayLabel": "Row 2 Delay",
+        "unit": "unverified"
+      },
+      {
+        "family": "MIXER",
+        "paramId": 19,
+        "name": "MIXER_DELAY3",
+        "displayLabel": "Row 3 Delay",
+        "unit": "unverified"
+      },
+      {
+        "family": "MIXER",
+        "paramId": 20,
+        "name": "MIXER_DELAY4",
+        "displayLabel": "Row 4 Delay",
+        "unit": "unverified"
+      },
+      {
+        "family": "MIXER",
+        "paramId": 21,
+        "name": "MIXER_DELAY5",
+        "displayLabel": "Row 5 Delay",
+        "unit": "unverified"
+      },
+      {
+        "family": "MIXER",
+        "paramId": 22,
+        "name": "MIXER_DELAY6",
+        "displayLabel": "Row 6 Delay",
+        "unit": "unverified"
       },
       {
         "family": "MOD",

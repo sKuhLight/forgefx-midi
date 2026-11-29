@@ -253,6 +253,12 @@ interface Gen3SynthModel {
 /** Verified per-model synthesis bundle; throws for uncalibrated models (VP4/AM4).
  *  Lazily assembled so the module-level geometry consts are defined first. */
 function getSynthModel(modelId: number): Gen3SynthModel {
+  if (typeof modelId !== 'number' || !Number.isInteger(modelId)) {
+    throw new Error(
+      `gen-3 preset synthesis: a model byte is REQUIRED (got ${String(modelId)}) — ` +
+        'there is no default device (W-CORE C2/R11)',
+    );
+  }
   switch (modelId) {
     case MODEL_FM3:
       return {
@@ -795,8 +801,9 @@ export function buildCatalogBlock(
 }
 
 /** Default scaffold (prelude + trailing) from the generated tables for `modelId`
- *  (used when no dump is supplied); defaults to FM3. */
-export function defaultScaffold(modelId: number = MODEL_FM3): { prelude: Uint8Array; trailing: Uint8Array } {
+ *  (used when no dump is supplied). `modelId` is REQUIRED: the old FM3 default is
+ *  gone (W-CORE C2/R11), so a caller must name the device it is scaffolding. */
+export function defaultScaffold(modelId: number): { prelude: Uint8Array; trailing: Uint8Array } {
   const model = getSynthModel(modelId);
   return {
     prelude: Uint8Array.from(model.scaffoldPrelude),
@@ -806,7 +813,7 @@ export function defaultScaffold(modelId: number = MODEL_FM3): { prelude: Uint8Ar
 
 /** Size (bytes) of the model's FIXED trailing region — everything after the block
  *  chain. Measured per model (FM3/III 3832, FM9 736), never derived from a block list. */
-export function scaffoldTrailingSize(modelId: number = MODEL_FM3): number {
+export function scaffoldTrailingSize(modelId: number): number {
   return getSynthModel(modelId).scaffoldTrailing.length;
 }
 
@@ -817,6 +824,6 @@ export function scaffoldTrailingSize(modelId: number = MODEL_FM3): number {
  * base — its raw-patch header + SysEx framing are carried, while its scene names,
  * grid and entire block chain are replaced from the IR.
  */
-export function defaultScaffoldSyx(modelId: number = MODEL_FM3): Uint8Array {
+export function defaultScaffoldSyx(modelId: number): Uint8Array {
   return Uint8Array.from(getSynthModel(modelId).scaffoldSyx);
 }

@@ -25,16 +25,20 @@
  * `test/gen3/axe-fx-iii/setparam.test.ts`) and
  * `scripts/verify-axe-fx-ii-encoding.ts`.
  */
+import { asSeptet14Le, type Septet14Le } from './codecBrands.js';
 
 /**
  * Encode a 14-bit value as a 2-byte septet pair (low 7 bits, then high
  * 7 bits — little-endian). Throws on non-integer or out-of-range input.
+ *
+ * The return type carries the C3 `Septet14Le` brand so this pair cannot be
+ * passed where a 5-septet value field or a container block is expected.
  */
-export function encode14(n: number): [number, number] {
+export function encode14(n: number): Septet14Le {
   if (!Number.isInteger(n) || n < 0 || n > 0x3fff) {
     throw new Error(`encode14: ${n} out of range (0..16383)`);
   }
-  return [n & 0x7f, (n >> 7) & 0x7f];
+  return asSeptet14Le(n & 0x7f, (n >> 7) & 0x7f, 'encode14');
 }
 
 /** Decode a 2-byte septet pair (low 7 bits then high 7 bits) into a 14-bit integer. */

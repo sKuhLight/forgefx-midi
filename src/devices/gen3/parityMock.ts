@@ -31,8 +31,8 @@ import {
   packValue16,
   FN_BLOCK_BULK_READ,
   FN_MULTIPURPOSE_RESPONSE,
-  AXE_FX_III_MODEL_ID,
 } from '../../gen3/axe-fx-iii/index.js';
+import { requireDeviceModel } from '../../gen3/common/model.js';
 import { encode16to3, huffmanCompress, computeRawPatchCrc } from './presetHuffman.js';
 
 const SYSEX_START = 0xf0;
@@ -111,6 +111,13 @@ function buildGridLayoutResponse(modelByte: number, placedEffectIds: readonly nu
  * Build the 0x74/0x75/0x76 burst the device emits in answer to an fn=0x1F poll
  * for `effectId`. One 0x75 body section carries `MOCK_ITEM_COUNT` mid-scale
  * values, one `packValue16` triple each, in positional paramId order.
+ *
+ * HEAD SHAPE (D-09, reconciled): the 0x74 broadcast head is 12 bytes —
+ * `F0 00 01 74 <model> 74 <blockId:2x7> <itemCount:2x7> <cs> F7`. There is NO
+ * flag byte; the captured FM9 frame is
+ * `F0 00 01 74 12 74 42 00 24 02 07 F7` (byte 10 is the XOR-7 checksum).
+ * This mock previously emitted a 13-byte head with a spurious flag byte while
+ * `simResponders.buildBroadcastBurst` emitted the correct form.
  */
 function buildBroadcastBurst(
   modelByte: number,
@@ -120,7 +127,6 @@ function buildBroadcastBurst(
   const head = envelope(modelByte, FN_BROADCAST_HEAD, [
     encode14Lo(effectId), encode14Hi(effectId),
     encode14Lo(MOCK_ITEM_COUNT), encode14Hi(MOCK_ITEM_COUNT),
-    0x00, // flag
   ]);
 
   const bodyValues: number[] = [];
@@ -211,8 +217,8 @@ function buildStoredPresetDump(modelByte: number, presetName = 'Mock Preset'): n
 }
 
 export interface Gen3ParityMockOptions {
-  /** SysEx model byte (III 0x10, FM3 0x11, FM9 0x12). Defaults to the III. */
-  modelByte?: number;
+  /** SysEx model byte (III 0x10, FM3 0x11, FM9 0x12). REQUIRED — no default device. */
+  modelByte: number;
   /**
    * Effect IDs the synthetic preset has "placed". A poll for one of these
    * answers with a broadcast burst; any other effect ID answers with a
@@ -235,8 +241,8 @@ export interface Gen3ParityMockOptions {
  * bulk-read poll and answers with the device's burst (placed block) or NACK
  * (unplaced block); returns no inbound frames for anything else.
  */
-export function makeGen3BroadcastMockResponder(opts: Gen3ParityMockOptions = {}): MockResponder {
-  const modelByte = opts.modelByte ?? AXE_FX_III_MODEL_ID;
+export function makeGen3BroadcastMockResponder(opts: Gen3ParityMockOptions): MockResponder {
+  const modelByte = requireDeviceModel(opts.modelByte, 'makeGen3BroadcastMockResponder');
   const placed = new Set(opts.placedEffectIds ?? [58, 66, 70]);
 
   return (outgoing: number[]): number[][] => {

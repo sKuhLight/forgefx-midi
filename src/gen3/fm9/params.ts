@@ -10,11 +10,19 @@
  * Axe-Fx III: reusing III paramIds would mis-address 492/2049
  * (24.0%) of this device's shared-with-III params.
  *
- * Coverage: 2052 wire-addressable params across 47 families.
- * Display calibration: 1926/2052 params carry a display unit
+ * Coverage: 2063 wire-addressable params across 47 families.
+ * Display calibration: 1926/2063 params carry a display unit
  * (inherited from the AM4 symbol-name overlay — the same resolver the III
  * catalog uses; join by name, not paramId). The rest stay 'unverified' and pass
  * the raw 16-bit wire integer through, same as the III's uncalibrated path.
+ *
+ * EDITOR-NAME JOINS (tier B, 11 rows): FM9-Edit v1.03.22's 12.00 pages name
+ * eleven slots the effectDefinitions_12_76p0 cache already carries but has no
+ * name for (CHORUS 29-31, MIXER 17-22, DELAY 90, FUZZ 43). The names/labels are
+ * editor-derived; each slot is device-cache-resolved by exclusive position, NOT
+ * hardware-verified. The provenance registry is `editorJoins.ts`
+ * (FM9_EDITOR_TIER_B_JOINS) and the trailing comment on each joined row marks
+ * it. The out-of-package generator must re-emit these or re-read this file.
  *
  * Device-true reconcile: a row whose device range row (the sibling ranges.generated.ts) is
  * informative carries THAT row's display bounds, and the unit its scale implies, instead of
@@ -176,6 +184,9 @@ export const FM9_PARAMS: readonly Param[] = [
   { family: 'CHORUS', paramId: 26, name: 'CHORUS_DEPTHR', displayLabel: 'Depth', unit: 'percent', displayMin: 0, displayMax: 100 }, // inferred from AM4
   { family: 'CHORUS', paramId: 27, name: 'CHORUS_TEMPO2', displayLabel: 'Tempo', unit: 'enum' }, // inferred from AxeEdit III XML controlType
   { family: 'CHORUS', paramId: 28, name: 'CHORUS_SCENEIGNORE', displayLabel: 'Scene Ignore', unit: 'enum' }, // inferred from Fractal convention
+  { family: 'CHORUS', paramId: 29, name: 'CHORUS_DELAYRANGE', displayLabel: 'Delay Range', unit: 'unverified' }, // editor-name join (FM9-Edit v1.03.22); slot from effectDefinitions_12_76p0 (unnamed cache row) — DEVICE-CACHE-RESOLVED, not hardware-verified
+  { family: 'CHORUS', paramId: 30, name: 'CHORUS_BASS', displayLabel: 'Low', unit: 'unverified' }, // editor-name join (FM9-Edit v1.03.22); slot from effectDefinitions_12_76p0 (unnamed cache row) — DEVICE-CACHE-RESOLVED, not hardware-verified
+  { family: 'CHORUS', paramId: 31, name: 'CHORUS_TREBLE', displayLabel: 'High', unit: 'unverified' }, // editor-name join (FM9-Edit v1.03.22); slot from effectDefinitions_12_76p0 (unnamed cache row) — DEVICE-CACHE-RESOLVED, not hardware-verified. "EQ" is a context-only caption
   { family: 'COMP', paramId: 0, name: 'COMP_THRESH', displayLabel: 'Threshold', unit: 'db', displayMin: -60, displayMax: 20 }, // inferred from AM4
   { family: 'COMP', paramId: 1, name: 'COMP_RATIO', displayLabel: 'Ratio', unit: 'ratio', displayMin: 1, displayMax: 20, scaling: 'log10' }, // inferred from AM4
   { family: 'COMP', paramId: 2, name: 'COMP_ATTACK', displayLabel: 'Attack Time', unit: 'ms', displayMin: 0.1, displayMax: 100, scaling: 'log10' }, // inferred from AM4
@@ -457,6 +468,7 @@ export const FM9_PARAMS: readonly Param[] = [
   { family: 'DELAY', paramId: 87, name: 'DELAY_STACKFDBK', displayLabel: 'Stack Feedback', unit: 'percent', displayMin: 0, displayMax: 100 }, // inferred from AM4; device-true 87 (III 84 would mis-address)
   { family: 'DELAY', paramId: 88, name: 'DELAY_HOLDFDBK', displayLabel: 'Hold Feedback', unit: 'percent', displayMin: 0, displayMax: 100 }, // inferred from AM4; device-true 88 (III 85 would mis-address)
   { family: 'DELAY', paramId: 89, name: 'DELAY_SVFTYPE', displayLabel: 'Filter Type', unit: 'enum' }, // inferred from AxeEdit III XML controlType; device-true 89 (III 87 would mis-address)
+  { family: 'DELAY', paramId: 90, name: 'DELAY_DRYDIFFUSE', displayLabel: 'Dry Diffusion', unit: 'unverified' }, // editor-name join (FM9-Edit v1.03.22); slot from effectDefinitions_12_76p0 (unnamed cache row) — DEVICE-CACHE-RESOLVED, not hardware-verified. FM9 90, NOT the III's 88 (= DELAY_HOLDFDBK here)
   { family: 'DISTORT', paramId: 1, name: 'DISTORT_LEVEL', displayLabel: 'Amp1 Level', unit: 'db', displayMin: -80, displayMax: 20 }, // inferred from AM4; device-true 1 (III 21 would mis-address)
   { family: 'DISTORT', paramId: 2, name: 'DISTORT_PAN', displayLabel: 'Balance', unit: 'bipolar_percent', displayMin: -100, displayMax: 100 }, // inferred from AM4; device-true 2 (III 22 would mis-address)
   { family: 'DISTORT', paramId: 3, name: 'DISTORT_BYPASSMODE', displayLabel: 'Bypass Mode', unit: 'enum' }, // inferred from AM4; device-true 3 (III 23 would mis-address)
@@ -773,6 +785,7 @@ export const FM9_PARAMS: readonly Param[] = [
   { family: 'FUZZ', paramId: 40, name: 'FUZZ_WICKER', displayLabel: 'Wicker', unit: 'enum' }, // inferred from AxeEdit III XML controlType
   { family: 'FUZZ', paramId: 41, name: 'FUZZ_TONESWITCH', displayLabel: 'Tone', unit: 'enum' }, // inferred from AxeEdit III XML controlType
   { family: 'FUZZ', paramId: 42, name: 'FUZZ_DRIVE2', displayLabel: 'Drive', unit: 'numeric' }, // inferred from AxeEdit III XML controlType
+  { family: 'FUZZ', paramId: 43, name: 'FUZZ_OVERSAMPLE', displayLabel: 'Oversampling', unit: 'enum' }, // editor-name join (FM9-Edit v1.03.22); slot from effectDefinitions_12_76p0 (unnamed 2-ordinal enum row, NORMAL/HIGH already in FM9_ENUM_OVERRIDES) — DEVICE-CACHE-RESOLVED, not hardware-verified
   { family: 'GATE', paramId: 0, name: 'GATE_THRESH', displayLabel: 'Threshold', unit: 'db', displayMin: -100, displayMax: 0 }, // inferred from AM4
   { family: 'GATE', paramId: 1, name: 'GATE_ATTACK', displayLabel: 'Attack Time', unit: 'ms', displayMin: 0.1, displayMax: 1000, scaling: 'log10' }, // device-true range (was: ms 0..1000, log10)
   { family: 'GATE', paramId: 2, name: 'GATE_HOLD', displayLabel: 'Hold Time', unit: 'ms', displayMin: 1, displayMax: 1000, scaling: 'log10' }, // device-true range (was: ms 0..1000, log10)
@@ -1136,6 +1149,12 @@ export const FM9_PARAMS: readonly Param[] = [
   { family: 'MIXER', paramId: 14, name: 'MIXER_MODE', displayLabel: 'Mono/Stereo', unit: 'enum' }, // inferred from AxeEdit III XML controlType
   { family: 'MIXER', paramId: 15, name: 'MIXER_BYPASSMODE', unit: 'enum' }, // inferred from Fractal convention
   { family: 'MIXER', paramId: 16, name: 'MIXER_BYPASS', unit: 'enum' }, // inferred from Fractal convention
+  { family: 'MIXER', paramId: 17, name: 'MIXER_DELAY1', displayLabel: 'Row 1 Delay', unit: 'unverified' }, // editor-name join (FM9-Edit v1.03.22); slot from effectDefinitions_12_76p0 (unnamed cache row, samples) — DEVICE-CACHE-RESOLVED, not hardware-verified
+  { family: 'MIXER', paramId: 18, name: 'MIXER_DELAY2', displayLabel: 'Row 2 Delay', unit: 'unverified' }, // editor-name join (FM9-Edit v1.03.22); slot from effectDefinitions_12_76p0 (unnamed cache row, samples) — DEVICE-CACHE-RESOLVED, not hardware-verified
+  { family: 'MIXER', paramId: 19, name: 'MIXER_DELAY3', displayLabel: 'Row 3 Delay', unit: 'unverified' }, // editor-name join (FM9-Edit v1.03.22); slot from effectDefinitions_12_76p0 (unnamed cache row, samples) — DEVICE-CACHE-RESOLVED, not hardware-verified
+  { family: 'MIXER', paramId: 20, name: 'MIXER_DELAY4', displayLabel: 'Row 4 Delay', unit: 'unverified' }, // editor-name join (FM9-Edit v1.03.22); slot from effectDefinitions_12_76p0 (unnamed cache row, samples) — DEVICE-CACHE-RESOLVED, not hardware-verified
+  { family: 'MIXER', paramId: 21, name: 'MIXER_DELAY5', displayLabel: 'Row 5 Delay', unit: 'unverified' }, // editor-name join (FM9-Edit v1.03.22); slot from effectDefinitions_12_76p0 (unnamed cache row, samples) — DEVICE-CACHE-RESOLVED, not hardware-verified
+  { family: 'MIXER', paramId: 22, name: 'MIXER_DELAY6', displayLabel: 'Row 6 Delay', unit: 'unverified' }, // editor-name join (FM9-Edit v1.03.22); slot from effectDefinitions_12_76p0 (unnamed cache row, samples) — DEVICE-CACHE-RESOLVED, not hardware-verified
   { family: 'MOD', paramId: 0, name: 'MOD_CTRLID', displayLabel: 'Modifier 1', unit: 'unverified' },
   { family: 'MOD', paramId: 1, name: 'MOD_MIN', displayLabel: 'Min', unit: 'numeric' }, // inferred from AxeEdit III XML controlType
   { family: 'MOD', paramId: 2, name: 'MOD_MAX', displayLabel: 'Max', unit: 'numeric' }, // inferred from AxeEdit III XML controlType

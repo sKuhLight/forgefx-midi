@@ -1,4 +1,13 @@
 export { FM9_PARAMS, FM9_PARAMS_BY_FAMILY, FM9_FAMILIES } from './params.js';
+// Editor-name joins onto unnamed device-cache slots (tier B: resolved id, NOT
+// hardware-verified) — the provenance registry for the 11 joined FM9_PARAMS rows.
+export {
+  FM9_EDITOR_TIER_B_JOINS,
+  FM9_EDITOR_TIER_B_NAMES,
+  fm9EditorTierBJoin,
+  type EditorJoinedParam,
+  type EditorJoinEvidenceClass,
+} from './editorJoins.js';
 // Discrete-ordinal classification overlay (param firmware symbol -> maxOrdinal).
 // Params the enum/range paths classify continuous but the device treats as
 // ORDINALS; routed DISCRETE (sub 09 00) so the device stores the right value.
@@ -27,6 +36,7 @@ export {
 } from './ranges.generated.js';
 export {
   FM9_EFFECT_ID_TABLE,
+  FM9_EFFECT_ID_TABLE_EVIDENCE,
   FM9_EFFECT_IDS,
   FM9_FAMILY_BY_EFFECT_ID,
   fm9EffectId,

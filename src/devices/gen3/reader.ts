@@ -37,6 +37,7 @@ import type {
   ParamQuery,
   PresetSnapshot,
   PresetSnapshotSlot,
+  PresetStructureRead,
   SceneSpec,
   GetPresetOptions,
   PresetBinaryDump,
@@ -133,13 +134,16 @@ async function collectBlockBulkRead(
     );
   }
   const bulk = codec.assembleGen3BlockBulkRead(frames);
-  if (bulk.values.length < bulk.itemCount) {
+  if (!bulk.complete) {
+    const detail = bulk.values.length < bulk.itemCount
+      ? `only ${bulk.values.length} arrived (a 0x75 body frame was lost)`
+      : `${bulk.values.length} arrived (extra/duplicated 0x75 pages)`;
     throw new DispatchError(
       'no_ack',
       deviceLabel,
-      `get_param: truncated state-broadcast burst from ${deviceLabel} for effect ID ${effectId}: ` +
-        `the 0x74 head advertised ${bulk.itemCount} params but only ${bulk.values.length} arrived ` +
-        `(a 0x75 body frame was lost). Refusing to report a partial dump as a complete read; retry.`,
+      `get_param: incomplete state-broadcast burst from ${deviceLabel} for effect ID ${effectId}: ` +
+        `the 0x74 head advertised ${bulk.itemCount} params but ${detail}. ` +
+        `Refusing to report a partial/over-long dump as a complete read; retry.`,
     );
   }
   return bulk;
@@ -326,9 +330,10 @@ async function collectGridLayout(
 /**
  * Convert a live sub=0x2E grid reply into the same `Gen3GridCellView[]` shape as
  * the stored-dump grid (`whole_preset.grid`), labeling blocks with the SAME
- * `effectName` convention. The cable bitmask is carried raw in `route_flag`;
- * `from_rows` (edge direction) is intentionally NOT emitted — its decode is
- * community-beta and unvalidated, and a wrong edge is worse than none.
+ * `effectName` convention. The live record carries NO cable bitmask (the
+ * catalogued cell word is effectId + shunt marker only), so `route_flag` is 0
+ * on this path; `from_rows` (edge direction) is therefore not emitted either —
+ * a wrong edge is worse than none.
  */
 export function liveGridView(frame: number[], modelByte: number): Gen3GridCellView[] {
   return parseGen3GridLayout(frame, modelByte).map((c) =>
@@ -341,7 +346,7 @@ export function liveGridView(frame: number[], modelByte: number): Gen3GridCellVi
           effect_id: 1023 + (c.shuntIndex ?? 0),
           row: c.row,
           col: c.col,
-          route_flag: c.cableInputMask,
+          route_flag: c.cableInputMask ?? 0,
           name: `Shunt ${c.shuntIndex ?? 0}`,
           is_shunt: true,
         }
@@ -349,7 +354,7 @@ export function liveGridView(frame: number[], modelByte: number): Gen3GridCellVi
           effect_id: c.effectId ?? 0,
           row: c.row,
           col: c.col,
-          route_flag: c.cableInputMask,
+          route_flag: c.cableInputMask ?? 0,
           name: effectName(c.effectId ?? -1) ?? `eid_${c.effectId}`,
         },
   );
@@ -467,6 +472,18 @@ export function makeReader(opts: {
    * mis-derive a 4-channel dump as flat). Defaults false → legacy ÷4 rule.
    */
   deviceTrueCatalog?: boolean;
+  /**
+   * Device-specific PRESET STRUCTURE read driver. When supplied, the reader
+   * gains `readPresetStructure(ctx)`; when omitted the method is absent (the
+   * descriptor never advertises a read the device cannot do). The driver owns
+   * the register knowledge; the reader only supplies the device label and the
+   * response window it already uses for every other read.
+   */
+  structureRead?: (
+    ctx: DispatchCtx,
+    timeoutMs: number,
+    deviceLabel: string,
+  ) => Promise<PresetStructureRead>;
 }): DeviceReader {
   const { codec, catalog, deviceLabel, getResponseTimeoutMs, channelNames } = opts;
   const deviceTrueCatalog = opts.deviceTrueCatalog ?? false;
@@ -975,5 +992,13 @@ export function makeReader(opts: {
       };
     },
   };
+  // Device-specific structure read (VP4 eid206 pid0 tc=0x1f). Absent unless
+  // the config supplies a driver, so a descriptor never advertises a read its
+  // device cannot perform. Read-only on both sides: the driver sends one fixed
+  // GET and parses the reply.
+  if (opts.structureRead !== undefined) {
+    const structureRead = opts.structureRead;
+    reader.readPresetStructure = (ctx) => structureRead(ctx, getResponseTimeoutMs, deviceLabel);
+  }
   return reader;
 }

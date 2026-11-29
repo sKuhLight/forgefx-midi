@@ -8,7 +8,11 @@
  * test ever fails, the codec drifted from byte-level wire reality, NOT
  * just from internal expectations.
  */
-import { packFloat32LE, unpackFloat32LE, packValue, unpackValue } from '../../src/shared/packValue.js';
+import { packFloat32LE, unpackFloat32LE } from '../../src/shared/packValue.js';
+// C3 migration: the generic value round-trip uses the branded VALUE-plane
+// codec (`ValuePayloadSeptets`), which is the same sliding-window law as
+// `packValue` for a 4-byte payload. Byte assertions are unchanged.
+import { packSliding8to7, unpackSliding8to7 } from '../../src/shared/codecs.js';
 import { fractalChecksum } from '../../src/shared/checksum.js';
 
 interface Sample {
@@ -58,8 +62,8 @@ export function runPackValueTests(): void {
   // packValueChunked use case for preset names without exercising the
   // chunked path itself).
   const raw = new Uint8Array([0x01, 0x02, 0x03, 0x04]);
-  const wire = packValue(raw);
-  const back = unpackValue(wire, raw.length);
+  const wire = packSliding8to7(raw);
+  const back = unpackSliding8to7(wire, raw.length);
   for (let i = 0; i < raw.length; i++) {
     if (back[i] !== raw[i]) {
       throw new Error(`packValue/unpackValue round-trip drift at index ${i}`);

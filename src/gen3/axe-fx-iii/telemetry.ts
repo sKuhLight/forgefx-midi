@@ -30,6 +30,8 @@
 import { fractalChecksum } from '../../shared/checksum.js';
 import { decodeSeptetStream } from '../../shared/septetStream.js';
 import { decode5SeptetFloat32, encode5SeptetFloat32 } from './setParam.js';
+import { buildFunc1Request } from '../common/container.js';
+import { buildStatusRecordPoll } from '../common/statusRecord.js';
 
 const SYSEX_START = 0xf0;
 const SYSEX_END = 0xf7;
@@ -54,6 +56,11 @@ export const TUNER_FIELD_SUB = 0x02;
 export const TEMPO_EFFECT_ID = 0x02;
 export const TEMPO_PARAM_ID = 0x20;
 
+/**
+ * Gen-3 envelope for the NON-func-1 channels this module owns (the `fn 0x12`
+ * display/page pair). Func-1 frames use `buildFunc1Request` — the shared
+ * container carries their 15-byte header and sub-op encoding (D-08).
+ */
 function envelope(fn: number, payload: readonly number[], modelByte: number): number[] {
   const body = [SYSEX_START, ...FRACTAL_MFR_PREFIX, modelByte, fn, ...payload];
   return [...body, fractalChecksum(body), SYSEX_END];
@@ -71,7 +78,7 @@ export function buildTunerPageClose(modelByte: number): number[] {
 }
 /** Poll the detected fundamental (fn 0x01 sub 0x19 field 0x23/0x02). */
 export function buildTunerPoll(modelByte: number): number[] {
-  return envelope(FN_PARAMETER, [SUB_STATE_READ, 0x00, TUNER_FIELD_ADDR, 0x00, TUNER_FIELD_SUB, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0], modelByte);
+  return buildFunc1Request({ model: modelByte, subOp: SUB_STATE_READ, effectId: TUNER_FIELD_ADDR, paramId: TUNER_FIELD_SUB });
 }
 /** True for a tuner state-read reply (any gen-3 model byte). */
 export function isTunerResponse(frame: readonly number[]): boolean {
@@ -107,7 +114,7 @@ export const METER_CEIL_DB = 6;
 
 /** Poll one leveling meter (tiny 23-byte read — safe at UI rates on fast links). */
 export function buildOutputMeterPoll(meter: Pick<Gen3OutputMeter, 'addr' | 'sub'>, modelByte: number): number[] {
-  return envelope(FN_PARAMETER, [SUB_STATE_READ, 0x00, meter.addr, 0x00, meter.sub, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], modelByte);
+  return buildFunc1Request({ model: modelByte, subOp: SUB_STATE_READ, effectId: meter.addr, paramId: meter.sub });
 }
 /** True for the reply to `buildOutputMeterPoll(meter, …)`. */
 export function isOutputMeterResponse(frame: readonly number[], meter: Pick<Gen3OutputMeter, 'addr' | 'sub'>): boolean {
@@ -133,9 +140,14 @@ export function meterRmsToDb(rms: number, floorDb = METER_FLOOR_DB, ceilDb = MET
 // is a NORMALIZED 0..1 float (`parseBlockMonitorNorm`), mapped to dB by the device's monitor table
 // (`fm3MonitorDb`/`fm9MonitorDb`/`axe3MonitorDb`). Model-generic across gen-3 (III/FM3/FM9/VP4).
 export function buildBlockMonitorPoll(effectId: number, monitorPid: number, modelByte: number): number[] {
-  const e14 = [effectId & 0x7f, (effectId >> 7) & 0x7f];
-  const p14 = [monitorPid & 0x7f, (monitorPid >> 7) & 0x7f];
-  return envelope(FN_PARAMETER, [SUB_STATE_READ, 0x00, ...e14, ...p14, 0, 0, 0, 0, 0, 0, 0, 0, 0], modelByte);
+  // The legacy header wrote the low 14 bits of each id; mask the same way so an
+  // id above the field width keeps producing the identical frame.
+  return buildFunc1Request({
+    model: modelByte,
+    subOp: SUB_STATE_READ,
+    effectId: effectId & 0x3fff,
+    paramId: monitorPid & 0x3fff,
+  });
 }
 /** True for the reply to `buildBlockMonitorPoll(effectId, monitorPid, …)` (echoes eid+pid at 8-11). */
 export function isBlockMonitorResponse(frame: readonly number[], effectId: number, monitorPid: number): boolean {
@@ -316,9 +328,13 @@ const CPU_PACKED_BYTES = Math.ceil(CPU_PAYLOAD_BYTES * 8 / 7);
 /** FM3 model byte — the only model with observed sub 0x2E replies. */
 const MODEL_BYTE_FM3 = 0x11;
 
-/** Poll preset status and the routing grid (poll sparingly). */
+/**
+ * Poll the status/grid record (preset status, CPU, names, routing grid).
+ * Poll sparingly. The poll has exactly ONE author — `gen3/common/statusRecord`
+ * — so it cannot drift from `buildRequestGridLayout` (audit defect D-13).
+ */
 export function buildCpuPoll(modelByte: number): number[] {
-  return envelope(FN_PARAMETER, [SUB_SYSTEM_STATUS, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], modelByte);
+  return buildStatusRecordPoll(modelByte);
 }
 /** True for a preset-status reply with a complete declared payload.
  *  Reply layout: `F0 00 01 74 <model> 01 2E` + 14-bit sub/field words, the

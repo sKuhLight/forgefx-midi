@@ -3,8 +3,8 @@
  *
  * Gates the parts the consumer-repo `verify-fractal-gen3-family.ts` does
  * NOT reach from inside the codec package:
- *   - the codec factory emits the right model byte + checksum for ALL four
- *     model bytes, including VP4 (0x14) which is otherwise ungated;
+ *   - the codec factory emits the right model byte + checksum on the gen-3
+ *     sub-op plane (III/FM3/FM9), and refuses VP4 there (its own fn-1 plane);
  *   - the FM3/FM9/VP4 catalogs load and carry DEVICE-TRUE paramIds (not the
  *     III's), with the known spot-checks the integration relies on.
  */
@@ -22,6 +22,7 @@ import { VP4_PARAMS, VP4_PARAMS_BY_FAMILY } from '../../../src/gen3/vp4/index.js
 import { FM3_ENUM_OVERRIDES } from '../../../src/gen3/fm3/index.js';
 import { FM9_ENUM_OVERRIDES } from '../../../src/gen3/fm9/index.js';
 import { AXE3_ENUM_OVERRIDES } from '../../../src/gen3/axe-fx-iii/index.js';
+import { makeGen3BroadcastMockResponder } from '../../../src/devices/gen3/parityMock.js';
 
 function assert(cond: boolean, msg: string): void {
   if (!cond) throw new Error(msg);
@@ -52,12 +53,16 @@ function pid(
 
 const cases: Array<() => void> = [];
 
-// 1. Codec factory model byte + checksum across ALL four model bytes.
+// 1. Codec factory model byte + checksum on the gen-3 sub-op plane.
+//
+// VP4 (0x14) is NOT in this list: its fn-1 frame is the length-header plane
+// (five fields, no sub-op) and the raw gen-3 codec refuses it by plane
+// (PlaneMismatchError, C13). The VP4 write frames are covered by
+// test/gen3/vp4/setparam.test.ts through the VP4-true builders.
 for (const [name, mb] of [
   ['III', 0x10],
   ['FM3', 0x11],
   ['FM9', 0x12],
-  ['VP4', 0x14],
 ] as const) {
   const codec = createModernFractalCodec(mb);
   const frames: Array<[string, number[]]> = [
@@ -66,12 +71,34 @@ for (const [name, mb] of [
     ['buildStorePreset', codec.buildStorePreset(5)],
     ['buildSetScene', codec.buildSetScene(0)],
     ['buildSetSceneNative', codec.buildSetSceneNative(0)],
-    ['buildSetChannelNative', codec.buildSetChannelNative(58, 1)],
+    ['buildSetChannel', codec.buildSetChannel(58, 1)],
   ];
   for (const [op, frame] of frames) {
     cases.push(() => assert(wellFormed(frame, mb), `${name} ${op}: model 0x${mb.toString(16)} + checksum`));
   }
 }
+
+// 1a. The gen-3 sub-op codec refuses VP4 before emitting a byte (C13): the
+//     VP4 fn-1 contract is `(eid, pid, tc, field3, len)` and the gen-3
+//     container would misfield it. The VP4 descriptor supplies its own builders.
+//     (Top-level-fn builders such as fn 0x0A bypass are NOT container frames and
+//     stay family-wide; the VP4 descriptor overrides them with VP4-true ones.)
+cases.push(() => {
+  const vp4 = createModernFractalCodec(0x14);
+  for (const [op, build] of [
+    ['buildSetParameter', () => vp4.buildSetParameter(66, 2, 100)],
+    ['buildSetParameterContinuous', () => vp4.buildSetParameterContinuous(66, 2, 0.5)],
+    ['buildGetParameter', () => vp4.buildGetParameter(66, 2)],
+  ] as const) {
+    let threw = false;
+    try {
+      build();
+    } catch (err) {
+      threw = /vp4-length-header/.test((err as Error).message);
+    }
+    assert(threw, `createModernFractalCodec(0x14).${op} must refuse the gen-3 sub-op plane`);
+  }
+});
 
 // 1b. buildStorePreset byte-exact against the captured store frames
 //     (fn=0x01 sub=0x26, presetNum septet @ bytes 12-13 LSB-first). Fixtures
@@ -230,7 +257,7 @@ cases.push(() => {
   const codec = createModernFractalCodec(0x12);
   // Two paged 0x75 sections (4 + 2 = 6 values) concatenate positionally so
   // record index i == paramId i across the page boundary. record[5] = 524.
-  const head = mkBroadcastFrame(0x12, 0x74, [66, 0, 6, 0, 0x07]);
+  const head = mkBroadcastFrame(0x12, 0x74, [66, 0, 6, 0]); // 12 B, no flag byte
   const body0 = mkBroadcastFrame(0x12, 0x75, [0x00, 0x02,
     ...packValue16(10), ...packValue16(20), ...packValue16(30), ...packValue16(40)]);
   const body1 = mkBroadcastFrame(0x12, 0x75, [0x01, 0x02,
@@ -241,7 +268,43 @@ cases.push(() => {
   assert(got.itemCount === 6, `bulk-read itemCount ${got.itemCount}`);
   assert(JSON.stringify(got.values) === JSON.stringify([10, 20, 30, 40, 50, 524]),
     `positional values ${JSON.stringify(got.values)}`);
+  // D-09: the advertised itemCount is cross-checked, not trusted. 12-byte head,
+  // no flag byte.
+  assert(head.length === 12, `0x74 head must be 12 bytes, got ${head.length}`);
+  assert(got.complete === true, 'a full burst must report complete');
 });
+
+// D-09 (second facet): a truncated or over-long burst must NOT be reported as
+// complete — the head's itemCount is the reference, both directions.
+cases.push(() => {
+  const codec = createModernFractalCodec(0x12);
+  const head = mkBroadcastFrame(0x12, 0x74, [66, 0, 6, 0]); // 12 B, no flag byte
+  const shortBody = mkBroadcastFrame(0x12, 0x75, [0x00, 0x02, ...packValue16(10), ...packValue16(20)]);
+  const short = codec.assembleGen3BlockBulkRead([head, shortBody]);
+  assert(short.itemCount === 6 && short.values.length === 2 && short.complete === false,
+    'a lost 0x75 body must report complete=false');
+
+  const longBody = mkBroadcastFrame(0x12, 0x75, [0x00, 0x02,
+    ...packValue16(1), ...packValue16(2), ...packValue16(3),
+    ...packValue16(4), ...packValue16(5), ...packValue16(6), ...packValue16(7)]);
+  const long = codec.assembleGen3BlockBulkRead([head, longBody]);
+  assert(long.values.length === 7 && long.complete === false,
+    'extra/duplicated 0x75 pages must report complete=false');
+});
+// D-09: BOTH simulators emit the captured 12-byte 0x74 head (no flag byte).
+cases.push(() => {
+  const codec = createModernFractalCodec(0x12);
+  const respond = makeGen3BroadcastMockResponder({ modelByte: 0x12, placedEffectIds: [66] });
+  const frames = respond(codec.buildBlockBulkReadPoll(66));
+  const head = frames.find((f) => f[5] === 0x74);
+  assert(head !== undefined, 'parity mock must answer a placed block with a 0x74 head');
+  assert(head.length === 12, `parity mock 0x74 head must be 12 bytes, got ${head.length}`);
+  assert(head[6] === 66 && head[7] === 0, `parity mock head blockId ${head[6]}/${head[7]}`);
+  assert(head[10] === checksum([...head.slice(0, 10), 0, 0]), 'byte 10 is the checksum, not a flag');
+  const assembled = codec.assembleGen3BlockBulkRead(frames);
+  assert(assembled.blockId === 66 && assembled.complete === true, 'mock burst assembles completely');
+});
+
 cases.push(() => {
   const codec = createModernFractalCodec(0x12);
   // A burst with no head must throw (we never invent a blockId).

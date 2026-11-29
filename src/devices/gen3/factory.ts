@@ -30,10 +30,12 @@
 import type {
   DeviceDescriptor,
   PresetSpec,
+  PresetStructureRead,
   CanonicalTermMap,
   SupportTier,
   CompatibleTypesQuery,
   CompatibleTypesResult,
+  DispatchCtx,
 } from '../../core/protocol-generic/types.js';
 import { listConceptKeysForDevice } from '../../core/protocol-generic/concept-keys.js';
 import {
@@ -71,6 +73,7 @@ const ROUNDTRIP_DISCRETE_BY_MODEL: Readonly<Record<number, Readonly<Record<strin
   0x12: FM9_ROUNDTRIP_DISCRETE, // FM9
 };
 import { createModernCatalog, type AxeFxIIIParam, type DeviceRangeTable } from './catalog.js';
+import type { ParamAddressDevice } from '../../gen3/common/paramAddress.js';
 import { makeReader } from './reader.js';
 import { makeWriter } from './writer.js';
 
@@ -157,8 +160,10 @@ export interface FractalModernConfig {
    * 'standard' (Axe-Fx III per the v1.4 spec: bank = CC0<<7 | CC32).
    * Set 'msb' for devices that read the bank from CC0/MSB and ignore CC32 —
    * without it, any preset above 127 lands in bank 0. FM9: hardware-confirmed
-   * 2026-06-06. FM3: fw 12.00 field-confirmed to IGNORE CC32 (2026-06-12),
-   * despite the v1.4 spec naming the FM3 'standard'. See buildSwitchPresetPC.
+   * 2026-06-06. Set 'pc-high' for the FM3 (fw 12.00, hardware-confirmed
+   * 2026-07-16): recall = (PC<<7) | CC0 — CC0 carries the low 7 bits and the
+   * Program Change the high 7 bits, CC32 ignored. 'msb' mislands FM3 presets
+   * >=128, so the FM3 is neither 'standard' nor 'msb'. See buildSwitchPresetPC.
    */
   bank_select?: import('../../gen3/axe-fx-iii/index.js').Gen3BankSelectMode;
   /**
@@ -208,6 +213,19 @@ export interface FractalModernConfig {
   agent_guidance: Readonly<Record<string, string>>;
   example_spec: PresetSpec;
   block_params_summary: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Device-specific PRESET STRUCTURE read driver (one register → preset name,
+   * scene names, current scene, serial chain). Only a device whose structure
+   * register is decoded supplies one; it becomes `reader.readPresetStructure`.
+   * READ-ONLY by contract: the driver sends one fixed GET and parses the
+   * reply. VP4 sets it (`readVp4PresetStructure`); III/FM3/FM9 do not — their
+   * layout comes from the stored-dump decode instead.
+   */
+  structure_read?: (
+    ctx: DispatchCtx,
+    timeoutMs: number,
+    deviceLabel: string,
+  ) => Promise<PresetStructureRead>;
 }
 
 export function createModernFractalDescriptor(config: FractalModernConfig): DeviceDescriptor {
@@ -215,9 +233,13 @@ export function createModernFractalDescriptor(config: FractalModernConfig): Devi
   // VP4 (model 0x14) diverges from the III fn=0x01 frame: no sub-action, a `tc`
   // sub-opcode, and a swapped-septet float. Override the write builders with the
   // VP4-true ones (decoded byte-exact from community captures, fractal-midi/gen3/vp4).
-  // Reads still use the shared scaffolding. set_param stays GATED (the value
-  // calibration + discrete/continuous distinction are undecoded), so the param
-  // builders below are wired-ready but not yet reachable.
+  // Reads do NOT use the gen-3 fn-1 container: VP4 is its own length-header plane
+  // and its reads go through src/devices/gen3/vp4Reads.ts (structure blob + the
+  // zero-payload fn-0x01 read envelope). The continuous set_param builder below IS
+  // reachable (writer.setParam) and is allowlisted as community-beta, but the
+  // VP4-F7 5-septet float bit order is OPEN, so values are raw/uncalibrated and
+  // must not be presented as qualified. Discrete set_param refuses (no captured
+  // enum path).
   if (config.model_byte === VP4_MODEL_ID) {
     codec = {
       ...codec,
@@ -249,6 +271,9 @@ export function createModernFractalDescriptor(config: FractalModernConfig): Devi
     blocks: AXE_FX_III_BLOCKS,
     paramsByFamily: config.params_by_family,
     resolveEffectId,
+    // Which device's declared canonical/legacy alias table governs name
+    // resolution (FM3 22 + III 30 FLANGER groups; FM9/VP4 have none).
+    deviceId: config.id as ParamAddressDevice,
     dropEmptyMappedBlocks: config.device_true_roster ?? false,
     deviceEnumOverrides: config.enum_overrides,
     sharedEnumRosters: config.grid !== undefined ? GEN3_READ_ROSTERS : config.enum_fallbacks,
@@ -382,12 +407,16 @@ export function createModernFractalDescriptor(config: FractalModernConfig): Devi
       // (the maxPid stride floor is unsound on a mined-superset catalog like
       // the III's) — see reader.ts strideOf.
       deviceTrueCatalog: config.device_true_roster ?? false,
+      // Device-specific structure read (VP4 only today). Omitted elsewhere, so
+      // III/FM3/FM9 readers keep exactly the surface they had.
+      structureRead: config.structure_read,
     }),
     writer: makeWriter({
       codec,
       catalog,
       shape: {
         id: config.id,
+        slot_model: isGrid ? 'grid' : 'linear',
         grid: config.grid,
         slot_count: config.slot_count,
         scene_count: config.scene_count,

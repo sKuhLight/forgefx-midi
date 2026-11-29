@@ -10,7 +10,15 @@
  *     `wordCount` (21 bits), all little-endian septets.
  *   - `0x5B` chunk, 1,290-byte frame: 2-byte word count (256) + 256 words as
  *     5 septets each (LSB-first; the fifth septet is `word >>> 28`).
- *   - `0x5C` footer: XOR32 of every record word as 5 septets.
+ *   - `0x5C` footer: XOR32 of every record word as 5 septets. This is the COMMIT
+ *     frame — the record overwrite is irreversible.
+ *
+ * The payload codec lives in ONE place, `shared/largeRecord.ts`; this module
+ * only wraps it in the gen-3 file-transfer envelope. The III codec's retired
+ * `buildSceneBlob*` aliases use the same codec, so the contract cannot drift.
+ *
+ * MODEL SCOPE: the family is absent from the FM3 (`0x11`) function table (error
+ * 5), so every builder gates the model byte.
  *
  * This module is framing only. It has no FullRes profile, no `0xB0` marker, no
  * key schedule, no record assembly and no send/apply sequence. The FullRes
@@ -23,27 +31,35 @@
  */
 
 import { buildFractalFrame } from './frame.js';
+import {
+  LARGE_RECORD_CHUNK_PAYLOAD_LEN,
+  LARGE_RECORD_CHUNK_WORDS,
+  LARGE_RECORD_FOOTER_PAYLOAD_LEN,
+  LARGE_RECORD_FUNCS,
+  LARGE_RECORD_HEADER_PAYLOAD_LEN,
+  LARGE_RECORD_SCRATCHPAD,
+  LARGE_RECORD_USER_CAB_DEST,
+  assertLargeRecordGroupSupported,
+  encodeLargeRecordFooterPayload,
+  encodeLargeRecordHeaderPayload,
+  largeRecordFrameCount,
+  xor32Words,
+  type LargeRecordHeader,
+} from '../../shared/largeRecord.js';
+import { pack5Septet32 } from '../../shared/septet32.js';
 
-export const CAB_GROUP_FUNCS = Object.freeze({
-  header: 0x5a,
-  chunk: 0x5b,
-  footer: 0x5c,
-});
+export const CAB_GROUP_FUNCS = LARGE_RECORD_FUNCS;
 
-export const CAB_GROUP_HEADER_PAYLOAD_LEN = 6;
-export const CAB_GROUP_CHUNK_WORDS = 256;
-export const CAB_GROUP_CHUNK_PAYLOAD_LEN = 2 + CAB_GROUP_CHUNK_WORDS * 5;
-export const CAB_GROUP_FOOTER_PAYLOAD_LEN = 5;
+export const CAB_GROUP_HEADER_PAYLOAD_LEN = LARGE_RECORD_HEADER_PAYLOAD_LEN;
+export const CAB_GROUP_CHUNK_WORDS = LARGE_RECORD_CHUNK_WORDS;
+export const CAB_GROUP_CHUNK_PAYLOAD_LEN = LARGE_RECORD_CHUNK_PAYLOAD_LEN;
+export const CAB_GROUP_FOOTER_PAYLOAD_LEN = LARGE_RECORD_FOOTER_PAYLOAD_LEN;
 /** `0x800 >> 10` — the user-cab bank's destination field. */
-export const CAB_GROUP_USER_CAB_DEST = 2;
+export const CAB_GROUP_USER_CAB_DEST = LARGE_RECORD_USER_CAB_DEST;
 /** Scratchpad / standalone sentinel (`0x7F`, `0x3FFF`). */
-export const CAB_GROUP_SCRATCHPAD = Object.freeze({ destination: 0x7f, index: 0x3fff });
+export const CAB_GROUP_SCRATCHPAD = LARGE_RECORD_SCRATCHPAD;
 
-export interface CabGroupHeader {
-  readonly destination: number;
-  readonly index: number;
-  readonly wordCount: number;
-}
+export type CabGroupHeader = LargeRecordHeader;
 
 export interface CabGroupSlot {
   readonly destination: number;
@@ -64,27 +80,20 @@ export function cabGroupSlot(slot: number): CabGroupSlot {
 
 /** Frames in a group: header + ceil(wordCount/256) chunks + footer. */
 export function cabGroupFrameCount(wordCount: number): number {
-  assertUint(wordCount, 0x1f_ffff, 'cabGroupFrameCount');
-  return 2 + Math.ceil(wordCount / CAB_GROUP_CHUNK_WORDS);
+  return largeRecordFrameCount(wordCount);
 }
 
 /** Build the `0x5A` header. */
 export function buildCabGroupHeader(header: CabGroupHeader, modelId: number): Uint8Array {
-  assertUint(header.destination, 0x7f, 'buildCabGroupHeader destination');
-  assertUint(header.index, 0x3fff, 'buildCabGroupHeader index');
-  assertUint(header.wordCount, 0x1f_ffff, 'buildCabGroupHeader wordCount');
-  return buildFractalFrame(modelId, CAB_GROUP_FUNCS.header, Uint8Array.from([
-    header.destination,
-    header.index & 0x7f,
-    (header.index >> 7) & 0x7f,
-    header.wordCount & 0x7f,
-    (header.wordCount >> 7) & 0x7f,
-    (header.wordCount >> 14) & 0x7f,
-  ]));
+  assertLargeRecordGroupSupported(modelId, 'buildCabGroupHeader');
+  return buildFractalFrame(modelId, CAB_GROUP_FUNCS.header, Uint8Array.from(
+    encodeLargeRecordHeaderPayload(header),
+  ));
 }
 
 /** Build one `0x5B` chunk; the reference writer always emits 256 words. */
 export function buildCabGroupChunk(words: readonly number[], modelId: number): Uint8Array {
+  assertLargeRecordGroupSupported(modelId, 'buildCabGroupChunk');
   if (words.length !== CAB_GROUP_CHUNK_WORDS) {
     throw new Error(
       `buildCabGroupChunk: ${words.length} words, expected exactly ${CAB_GROUP_CHUNK_WORDS}`,
@@ -98,31 +107,19 @@ export function buildCabGroupChunk(words: readonly number[], modelId: number): U
     if (!Number.isInteger(word) || word < 0 || word > 0xffffffff) {
       throw new Error(`buildCabGroupChunk: word ${i} is not a uint32`);
     }
-    const off = 2 + i * 5;
-    payload[off] = word & 0x7f;
-    payload[off + 1] = (word >>> 7) & 0x7f;
-    payload[off + 2] = (word >>> 14) & 0x7f;
-    payload[off + 3] = (word >>> 21) & 0x7f;
-    payload[off + 4] = (word >>> 28) & 0x0f;
+    payload.set(pack5Septet32(word), 2 + i * 5);
   }
   return buildFractalFrame(modelId, CAB_GROUP_FUNCS.chunk, payload);
 }
 
 /** XOR32 over every record word (the `0x5C` footer value). */
-export function xor32Words(words: readonly number[]): number {
-  let xor = 0;
-  for (const word of words) xor = (xor ^ word) >>> 0;
-  return xor;
-}
+export { xor32Words };
 
-/** Build the `0x5C` footer. */
+/** Build the `0x5C` footer (the COMMIT frame). */
 export function buildCabGroupFooter(xor32: number, modelId: number): Uint8Array {
+  assertLargeRecordGroupSupported(modelId, 'buildCabGroupFooter');
   assertUint(xor32, 0xffffffff, 'buildCabGroupFooter');
-  return buildFractalFrame(modelId, CAB_GROUP_FUNCS.footer, Uint8Array.from([
-    xor32 & 0x7f,
-    (xor32 >>> 7) & 0x7f,
-    (xor32 >>> 14) & 0x7f,
-    (xor32 >>> 21) & 0x7f,
-    (xor32 >>> 28) & 0x0f,
-  ]));
+  return buildFractalFrame(modelId, CAB_GROUP_FUNCS.footer, Uint8Array.from(
+    encodeLargeRecordFooterPayload(xor32),
+  ));
 }

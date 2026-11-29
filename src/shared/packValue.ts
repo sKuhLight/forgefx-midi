@@ -11,9 +11,15 @@
  *
  * Verified round-trip on all 10 captured (param, value) samples — see
  * scripts/verify-pack.ts.
+ *
+ * C3 ROLE: this is the VALUE-plane codec. Its output is branded
+ * `ValuePayloadSeptets`, NOT `ContainerSeptets` — package 1 conflated it with
+ * the gen-3 continuous stream (`septetStream.ts`, the CONTAINER packer). The
+ * brand is compile-time only; the bytes are unchanged.
  */
+import { asValuePayloadSeptets, type ValuePayloadSeptets } from './codecBrands.js';
 
-export function packValue(raw: Uint8Array): Uint8Array {
+export function packValue(raw: Uint8Array): ValuePayloadSeptets {
   const out = new Uint8Array(raw.length + 1);
   let carry = 0;
   for (let i = 0; i < raw.length; i++) {
@@ -23,7 +29,7 @@ export function packValue(raw: Uint8Array): Uint8Array {
     carry = ((~(0x7f << k) & b) << (7 - k)) & 0x7f;
   }
   out[raw.length] = carry;
-  return out;
+  return asValuePayloadSeptets(out, 'packValue');
 }
 
 export function unpackValue(wire: Uint8Array, rawLen: number): Uint8Array {
@@ -40,7 +46,7 @@ export function unpackValue(wire: Uint8Array, rawLen: number): Uint8Array {
 }
 
 /** Pack a 32-bit IEEE 754 float (little-endian) into 5 wire septets. */
-export function packFloat32LE(value: number): Uint8Array {
+export function packFloat32LE(value: number): ValuePayloadSeptets {
   const buf = new ArrayBuffer(4);
   new DataView(buf).setFloat32(0, value, true);
   return packValue(new Uint8Array(buf));
@@ -57,7 +63,7 @@ export function packFloat32LE(value: number): Uint8Array {
  * SAVE_TO_SLOT) are unaffected. Needed for 36-byte preset-name payloads
  * decoded ; confirmed byte-exact against the captured rename.
  */
-export function packValueChunked(raw: Uint8Array): Uint8Array {
+export function packValueChunked(raw: Uint8Array): ValuePayloadSeptets {
   const CHUNK = 7;
   // Full 7-byte chunks → 8 packed bytes each; trailing partial chunk of
   // length R → R+1 packed bytes.
@@ -72,7 +78,7 @@ export function packValueChunked(raw: Uint8Array): Uint8Array {
     out.set(chunkPacked, outPos);
     outPos += chunkPacked.length;
   }
-  return out;
+  return asValuePayloadSeptets(out, 'packValueChunked');
 }
 
 /**

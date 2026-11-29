@@ -1,49 +1,79 @@
 {
   "schema_version": 1,
-  "description": "Generated parameter/block/enum catalog for Fractal Audio devices. One file per device; keys under \"data\" mirror the same-named TypeScript exports in forgefx-midi. See docs/CATALOG-SCHEMA.md. GENERATED — do not edit.",
+  "support_schema": "fractal-support/1",
+  "editor_supplementary_schema": "fractal-editor-supplementary/1",
+  "description": "Generated parameter/block/enum catalog for Fractal Audio devices. One file per device; keys under \"data\" mirror the same-named TypeScript exports in forgefx-midi. `support_status` is derived from each device file's structured `support` object — see docs/CATALOG-SCHEMA.md. `editor_supplementary` (where present) is editor-only display metadata with no wire paramId. GENERATED — do not edit.",
   "license": "Apache-2.0 (see LICENSE and NOTICE at the package root)",
   "devices": [
     {
       "device": "am4",
       "file": "am4.json",
       "model_byte": "0x15",
-      "support_status": "hardware-verified"
+      "support_status": "hardware-verified (parameter addressing + the fn 0x1F block read are hardware-qualified by the founder rig at fw 2.00, 53/53 chunks across 17 blocks; writes (SET/SET_NORM/INCR/DECR/TOGGLE and discrete enum selects) are not hardware-qualified — capture shapes only, no scored write receipt; display calibration is editor-derived, not hardware-qualified — it comes from the AM4-Edit cache with a ~28-param capture-annotated subset; the firmware dispatch action namespace 0x02-0x1B is undecoded)",
+      "editor_supplementary": {
+        "controls": 18,
+        "type_tables": 0
+      }
     },
     {
       "device": "axe-fx-ii",
       "file": "axe-fx-ii.json",
       "model_byte": "0x07",
-      "support_status": "hardware-verified (XL+, firmware Quantum 8.02)"
+      "support_status": "hardware-verified (XL+, firmware Quantum 8.02)",
+      "editor_supplementary": {
+        "controls": 0,
+        "type_tables": 0
+      }
     },
     {
       "device": "axe-fx-iii",
       "file": "axe-fx-iii.json",
       "model_byte": "0x10",
-      "support_status": "community-beta (decoded; hardware confirmations from community captures)"
+      "support_status": "community-beta (decoded fw 32.6: the model byte and fn 0x01 continuous set/get were exercised in the 2026-06-17 owner test; no live grid read was captured; block placement, scene/preset switch and storage checks are unvalidated; ranges, enums and rosters come from the Axe-Edit III 32.6 effectDefinitions cache; the firmware dispatch table is undecoded)",
+      "editor_supplementary": {
+        "controls": 36,
+        "type_tables": 0
+      }
     },
     {
       "device": "fm3",
       "file": "fm3.json",
       "model_byte": "0x11",
-      "support_status": "community-beta (device-true catalog; discrete set-by-name and striped read hardware-confirmed on FM3 by a community collaborator)"
+      "support_status": "hardware-verified (fw 13.0: model byte, framing, fn 0x01 reads and the fn 0x1F atomic read are hardware-qualified; discrete set-by-name and striped reads were hardware-confirmed by a community collaborator; writes are implemented and golden-tested but none are hardware-qualified; ranges, rosters and enum labels are derived from the FM3 editor UI configuration and are hardware-anchored only)",
+      "editor_supplementary": {
+        "controls": 0,
+        "type_tables": 0
+      }
     },
     {
       "device": "fm9",
       "file": "fm9.json",
       "model_byte": "0x12",
-      "support_status": "community-beta (decoded from FM9-Edit cache + community captures)"
+      "support_status": "community-beta (captured on the 2026-07-17 rig at fw 12.0: model-byte echo, fn 0x01 continuous set/get, channel reads and the live 0x2E grid; writes are implemented but none are hardware-qualified; ranges, enums and rosters come from the FM9-Edit 76p0 effectDefinitions cache; the firmware dispatch table has 37 of 53 slots unresolved)",
+      "editor_supplementary": {
+        "controls": 0,
+        "type_tables": 0
+      }
     },
     {
       "device": "vp4",
       "file": "vp4.json",
       "model_byte": "0x14",
-      "support_status": "community-beta (reads + continuous-knob writes decoded from community captures; display calibration pending — wire values pass through as raw 0..65534)"
+      "support_status": "community-beta (reads + continuous-knob writes decoded from a fw 4.03 community capture; no VP4 write was sent by this library and the gen-3 0x2E grid read is an error-5 slot on VP4; display calibration absent — 0 of 1267 params calibrated; wire values pass through as raw 0..65534; VP4-F7 5-septet float bit order unresolved (0.515625 vs 1.0))",
+      "editor_supplementary": {
+        "controls": 1,
+        "type_tables": 9
+      }
     },
     {
       "device": "axe-fx-gen1",
       "file": "axe-fx-gen1.json",
       "model_byte": "0x01",
-      "support_status": "community-beta (decoded byte-exactly from the published gen-1 SysEx spec; not hardware-verified; params with scaling \"pending\" require raw wire values)"
+      "support_status": "community-beta (decoded byte-exactly from the published gen-1 SysEx spec; not hardware-verified; params with scaling \"pending\" require raw wire values)",
+      "editor_supplementary": {
+        "controls": 0,
+        "type_tables": 0
+      }
     }
   ]
 }

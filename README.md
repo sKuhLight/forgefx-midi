@@ -27,6 +27,7 @@ npm test        # tsx test/run-all.ts (golden test suites)
 | `forgefx-midi/gen1` | Axe-Fx Standard/Ultra codec |
 | `forgefx-midi/gen2/axe-fx-ii` | Axe-Fx II codec |
 | `forgefx-midi/gen3/axe-fx-iii` | Axe-Fx III codec |
+| `forgefx-midi/gen3/common` | shared gen-3 func-1 container (`encodeSubOp14`, request/reply codec) + HW-validated telemetry reads (0x20/0x21/0x4C/0x4D/0x9B/0x79) |
 | `forgefx-midi/gen3/fm3` | FM3 codec (params, meters, FC, modifiers) |
 | `forgefx-midi/gen3/fm9` | FM9 codec |
 | `forgefx-midi/gen3/vp4` | VP4 codec |
@@ -34,7 +35,7 @@ npm test        # tsx test/run-all.ts (golden test suites)
 | `forgefx-midi/core/midi` | MIDI transports (node-midi + serial USB-CDC, both lazy-loaded; SysEx assembler/framer) |
 | `forgefx-midi/devices/gen1` | Axe-Fx Standard/Ultra descriptor (`AXEFXGEN1_DESCRIPTOR`) |
 | `forgefx-midi/devices/gen2` | Axe-Fx II descriptor (`AXEFX2_DESCRIPTOR`) |
-| `forgefx-midi/devices/gen3` | Axe-Fx III / FM3 / FM9 / VP4 descriptors (`AXEFX3_DESCRIPTOR`, `FM3_DESCRIPTOR`, `FM9_DESCRIPTOR`, `VP4_DESCRIPTOR`) |
+| `forgefx-midi/devices/gen3` | Axe-Fx III / FM3 / FM9 / VP4 descriptors (`AXEFX3_DESCRIPTOR`, `FM3_DESCRIPTOR`, `FM9_DESCRIPTOR`, `VP4_DESCRIPTOR`) + the VP4 read-only ops (structure blob via `reader.readPresetStructure`, fn-0x01 read envelope + definition walk at model `0x14`; writes untouched) |
 | `forgefx-midi/devices/am4` | AM4 descriptor (`AM4_DESCRIPTOR`) |
 | `forgefx-midi/catalog/*.json` | device catalogs (7 devices + index) |
 

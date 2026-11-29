@@ -58,6 +58,29 @@ export type { Func1Request, Func1Reply, Func1ReplyMatch } from './container.js';
 
 export { requireDeviceModel } from './model.js';
 
+// C4 — independent container-PROFILE and value-CODEC selectors, both from the
+// device profile. P490/P650 packers are branded as container codecs; a value
+// codec can never be passed to them (or vice versa).
+export {
+  UnknownContainerProfileError,
+  ValueCodecOpenError,
+  containerOf,
+  valueCodecOf,
+  selectCodecs,
+  deviceCodecSelection,
+  containerCodecOf,
+  valueCodecBindingOf,
+  vp4ValueCodecReadings,
+  assertCodecProfileConsistency,
+} from './deviceCodecs.js';
+export type {
+  CodecProfileLike,
+  ContainerCodecBinding,
+  DeviceCodecSelection,
+  ValueCodecBinding,
+  ValueCodecReading,
+} from './deviceCodecs.js';
+
 export {
   MODEL_AXE_FX_III,
   MODEL_FM3,

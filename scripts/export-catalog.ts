@@ -81,6 +81,18 @@ import {
   KNOWN_PARAMS as GEN1_KNOWN_PARAMS,
   AXE_FX_GEN1_BLOCKS,
 } from '../src/gen1/index.js';
+import {
+  AM4_SUPPORT,
+  AXEFX2_SUPPORT,
+  AXEFX3_SUPPORT,
+  FM3_SUPPORT,
+  FM9_SUPPORT,
+  GEN1_SUPPORT,
+  SUPPORT_SCHEMA,
+  VP4_SUPPORT,
+  renderSupportStatus,
+  type SupportStatus,
+} from '../src/support/index.js';
 
 const SCHEMA_VERSION = 1;
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -90,7 +102,18 @@ interface DeviceCatalog {
   schema_version: number;
   device: string;
   model_byte: string;
+  /**
+   * DERIVED from `support` by `renderSupportStatus()` — never hand-written.
+   * Kept as the first-token label documented in docs/CATALOG-SCHEMA.md.
+   */
   support_status: string;
+  /**
+   * Structured evidence (source of truth for `support_status`): one closed
+   * capability set per device, each with an explicit state, a scoped
+   * statement and its evidence references. Additive key; see
+   * docs/CATALOG-SCHEMA.md.
+   */
+  support: SupportStatus;
   source: string;
   notes?: string[];
   data: Record<string, unknown>;
@@ -106,7 +129,8 @@ const CATALOGS: DeviceCatalog[] = [
     schema_version: SCHEMA_VERSION,
     device: 'am4',
     model_byte: '0x15',
-    support_status: 'hardware-verified',
+    support_status: renderSupportStatus(AM4_SUPPORT),
+    support: AM4_SUPPORT,
     source:
       'forgefx-midi/src/am4 — AM4-Edit metadata cache + hardware observation',
     data: {
@@ -139,7 +163,8 @@ const CATALOGS: DeviceCatalog[] = [
     schema_version: SCHEMA_VERSION,
     device: 'axe-fx-ii',
     model_byte: '0x07',
-    support_status: 'hardware-verified (XL+, firmware Quantum 8.02)',
+    support_status: renderSupportStatus(AXEFX2_SUPPORT),
+    support: AXEFX2_SUPPORT,
     source:
       'forgefx-midi/src/gen2/axe-fx-ii — wiki SysEx tables + Axe-Edit __block_layout.xml + ' +
       'editor parameter tables; enum values inline per param (enumValues)',
@@ -153,7 +178,8 @@ const CATALOGS: DeviceCatalog[] = [
     schema_version: SCHEMA_VERSION,
     device: 'axe-fx-iii',
     model_byte: '0x10',
-    support_status: 'community-beta (decoded; hardware confirmations from community captures)',
+    support_status: renderSupportStatus(AXEFX3_SUPPORT),
+    support: AXEFX3_SUPPORT,
     source:
       'forgefx-midi/src/gen3/axe-fx-iii — Axe-Edit III editor data + published v1.4 ' +
       'third-party MIDI spec + community captures + the III editor effectDefinitions cache',
@@ -184,9 +210,8 @@ const CATALOGS: DeviceCatalog[] = [
     schema_version: SCHEMA_VERSION,
     device: 'fm3',
     model_byte: '0x11',
-    support_status:
-      'community-beta (device-true catalog; discrete set-by-name and striped read ' +
-      'hardware-confirmed on FM3 by a community collaborator)',
+    support_status: renderSupportStatus(FM3_SUPPORT),
+    support: FM3_SUPPORT,
     source:
       "forgefx-midi/src/gen3/fm3 — derived from the device editor's UI configuration " +
       'data; paramIds are FM3-true, NOT reused from the Axe-Fx III',
@@ -215,7 +240,8 @@ const CATALOGS: DeviceCatalog[] = [
     schema_version: SCHEMA_VERSION,
     device: 'fm9',
     model_byte: '0x12',
-    support_status: 'community-beta (decoded from FM9-Edit cache + community captures)',
+    support_status: renderSupportStatus(FM9_SUPPORT),
+    support: FM9_SUPPORT,
     source:
       "forgefx-midi/src/gen3/fm9 — derived from FM9-Edit's own data + effectDefinitions cache; " +
       'paramIds are FM9-true, NOT reused from the Axe-Fx III',
@@ -241,9 +267,8 @@ const CATALOGS: DeviceCatalog[] = [
     schema_version: SCHEMA_VERSION,
     device: 'vp4',
     model_byte: '0x14',
-    support_status:
-      'community-beta (reads + continuous-knob writes decoded from community captures; ' +
-      'display calibration pending — wire values pass through as raw 0..65534)',
+    support_status: renderSupportStatus(VP4_SUPPORT),
+    support: VP4_SUPPORT,
     source:
       "forgefx-midi/src/gen3/vp4 — derived from VP4-Edit's own data; paramIds are VP4-true, " +
       'NOT reused from the Axe-Fx III',
@@ -256,9 +281,8 @@ const CATALOGS: DeviceCatalog[] = [
     schema_version: SCHEMA_VERSION,
     device: 'axe-fx-gen1',
     model_byte: '0x01',
-    support_status:
-      'community-beta (decoded byte-exactly from the published gen-1 SysEx spec; ' +
-      'not hardware-verified; params with scaling "pending" require raw wire values)',
+    support_status: renderSupportStatus(GEN1_SUPPORT),
+    support: GEN1_SUPPORT,
     source:
       'forgefx-midi/src/gen1 — published "Axe-FX Ultra System Exclusive Messages" ' +
       'doc + its 0..255 conversion table',
@@ -272,10 +296,13 @@ const CATALOGS: DeviceCatalog[] = [
 function renderIndex(): string {
   return serialize({
     schema_version: SCHEMA_VERSION,
+    support_schema: SUPPORT_SCHEMA,
     description:
       'Generated parameter/block/enum catalog for Fractal Audio devices. ' +
       'One file per device; keys under "data" mirror the same-named TypeScript ' +
-      'exports in forgefx-midi. See docs/CATALOG-SCHEMA.md. GENERATED — do not edit.',
+      'exports in forgefx-midi. `support_status` is derived from each device ' +
+      "file's structured `support` object — see docs/CATALOG-SCHEMA.md. " +
+      'GENERATED — do not edit.',
     license: 'Apache-2.0 (see LICENSE and NOTICE at the package root)',
     devices: CATALOGS.map((c) => ({
       device: c.device,

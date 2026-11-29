@@ -251,6 +251,10 @@ import {
   runGen3TypedReadsTests,
   GEN3_TYPED_READS_CASE_COUNT,
 } from './gen3/common/typed-reads.test.js';
+import {
+  runSupportStatusTests,
+  SUPPORT_STATUS_CASE_COUNT,
+} from './catalog/support-status.test.js';
 
 const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   {
@@ -444,6 +448,7 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `gen3/common func writes (${GEN3_FUNC_WRITES_CASE_COUNT} cases: 0x04 re-emit + 0x14 tempo SET, FM3 refusal, LSB-first BPM)`, run: runGen3FuncWritesTests },
   { name: `gen3/common system reads (${GEN3_SYSTEM_READS_CASE_COUNT} cases: 0x47 identity request/reply, payload split unknown, 0x0F gate)`, run: runGen3SystemReadsTests },
   { name: `gen3/common typed reads (${GEN3_TYPED_READS_CASE_COUNT} cases: sub 0x00 read half, len-0 echo, D-04 string rejected)`, run: runGen3TypedReadsTests },
+  { name: `catalog/support-status (${SUPPORT_STATUS_CASE_COUNT} cases: derived label == render(support), no device-wide wording, evidence paths, AM4 scoped / VP4 uncalibrated / II+gen1 pinned)`, run: runSupportStatusTests },
 ];
 
 let failures = 0;

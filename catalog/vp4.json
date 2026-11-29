@@ -2,7 +2,234 @@
   "schema_version": 1,
   "device": "vp4",
   "model_byte": "0x14",
-  "support_status": "community-beta (reads + continuous-knob writes decoded from community captures; display calibration pending — wire values pass through as raw 0..65534)",
+  "support_status": "community-beta (reads + continuous-knob writes decoded from a fw 4.03 community capture; no VP4 write was sent by this library and the gen-3 0x2E grid read is an error-5 slot on VP4; display calibration absent — 0 of 1267 params calibrated; wire values pass through as raw 0..65534; VP4-F7 5-septet float bit order unresolved (0.515625 vs 1.0))",
+  "support": {
+    "schema": "fractal-support/1",
+    "device": "vp4",
+    "firmware_basis": [
+      "4.03 (community capture sessions)",
+      "4.04 (firmware image)"
+    ],
+    "capabilities": {
+      "envelope.checksum": {
+        "state": "capture-verified",
+        "statement": "the envelope + checksum are consistent across the fw 4.03 VP4-Edit capture sessions and the fw 4.04 firmware envelope",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:vp4-fw-4p03-editor-sessions",
+            "scope": "two pcaps, 392 structure queries",
+            "firmware": "4.03"
+          },
+          {
+            "category": "firmware-derived-facts",
+            "artifact": "capture:VP4_firmware_v4p04.syx",
+            "scope": "1 + N×480-septet + 1 envelope, every checksum valid",
+            "firmware": "4.04"
+          }
+        ]
+      },
+      "parameter.addressing": {
+        "state": "editor-derived",
+        "statement": "the 1,267 paramIds come from VP4-Edit data and were never probed on a unit; the gen-3 0x2E grid read is an error-5 slot on VP4",
+        "evidence": [
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/vp4/params.ts",
+            "scope": "1,267 model-true paramIds from VP4-Edit"
+          },
+          {
+            "category": "community-captures",
+            "artifact": "capture:vp4-fw-4p03-editor-sessions",
+            "scope": "editor query frames; no addressing probe",
+            "firmware": "4.03"
+          }
+        ]
+      },
+      "parameter.read": {
+        "state": "capture-verified",
+        "statement": "only the captured VP4-Edit query frames and the structure blob are read evidence; the gen-3 grid read path is refused by VP4",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:vp4-fw-4p03-editor-sessions",
+            "scope": "VP4-Edit queries + 392 structure queries",
+            "firmware": "4.03"
+          },
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/gen3/vp4/structureBlob.ts",
+            "scope": "structure-blob parse"
+          }
+        ]
+      },
+      "parameter.write.continuous": {
+        "state": "capture-verified",
+        "statement": "continuous-knob write frames were decoded from the fw 4.03 capture but never sent by this library; the VP4-F7 5-septet float bit order is unresolved",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:vp4-fw-4p03-editor-sessions",
+            "scope": "continuous-knob write frames",
+            "firmware": "4.03"
+          },
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/gen3/vp4/setParam.ts",
+            "scope": "set-parameter goldens, no hardware send"
+          }
+        ]
+      },
+      "parameter.write.discrete": {
+        "state": "blocked",
+        "statement": "no discrete-set decode exists for VP4; only continuous knob writes were recovered",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/gen3/vp4/setParam.ts",
+            "scope": "continuous path only"
+          }
+        ]
+      },
+      "parameter.display-calibration": {
+        "state": "unverified",
+        "statement": "0 of 1,267 params are calibrated — no ranges and no scaling words; wire values pass through as raw 0..65534",
+        "evidence": [
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/vp4/params.ts",
+            "scope": "labels present, no displayMin/displayMax/scaling"
+          },
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/vp4/catalogSurface.ts",
+            "scope": "catalogue quarantine surface"
+          }
+        ]
+      },
+      "block.placement": {
+        "state": "capture-verified",
+        "statement": "the serial 4-slot chain was recovered from the structure blob in the fw 4.03 capture; it was never validated against a unit",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:vp4-fw-4p03-editor-sessions",
+            "scope": "structure blob, 392 queries",
+            "firmware": "4.03"
+          }
+        ]
+      },
+      "scene.switch": {
+        "state": "unverified",
+        "statement": "no VP4 scene-switch frame is cited as captured",
+        "evidence": []
+      },
+      "preset.switch": {
+        "state": "unverified",
+        "statement": "no VP4 preset-switch frame is cited as captured",
+        "evidence": []
+      },
+      "preset.save": {
+        "state": "blocked",
+        "statement": "VP4 save/store semantics are not decoded",
+        "evidence": []
+      },
+      "preset.dump.framing": {
+        "state": "unverified",
+        "statement": "the shared gen-3 preset-dump framing accepts model 0x14 but was never validated against a VP4",
+        "evidence": []
+      },
+      "preset.body.decode": {
+        "state": "blocked",
+        "statement": "the VP4 preset body is not decoded",
+        "evidence": []
+      },
+      "cab.name-read": {
+        "state": "blocked",
+        "statement": "VP4 is a serial 4-slot chain with no amp/cab blocks, so there is no cab-name surface",
+        "evidence": []
+      },
+      "telemetry.meters": {
+        "state": "unverified",
+        "statement": "no VP4 meter frame is decoded",
+        "evidence": []
+      },
+      "telemetry.tuner": {
+        "state": "unverified",
+        "statement": "no VP4 tuner frame is decoded",
+        "evidence": []
+      },
+      "firmware.envelope": {
+        "state": "offline-tested",
+        "statement": "the fw 4.04 envelope is 1 + N×480-septet + 1 with every checksum valid",
+        "evidence": [
+          {
+            "category": "firmware-derived-facts",
+            "artifact": "capture:VP4_firmware_v4p04.syx",
+            "scope": "firmware envelope",
+            "firmware": "4.04"
+          }
+        ]
+      },
+      "firmware.image.decode": {
+        "state": "offline-tested",
+        "statement": "the continuous 7→8 MSB-first unpack reproduces image sha256 7740d2d2…72, re-run 2026-11-29",
+        "evidence": [
+          {
+            "category": "firmware-derived-facts",
+            "artifact": "capture:VP4_firmware_v4p04.syx",
+            "scope": "2,341,500-byte decoded stream",
+            "firmware": "4.04"
+          }
+        ]
+      },
+      "dispatch.table": {
+        "state": "firmware-derived",
+        "statement": "127 dispatch slots are read out of the image, 42 of them implemented",
+        "evidence": [
+          {
+            "category": "firmware-derived-facts",
+            "artifact": "capture:VP4_firmware_v4p04.syx",
+            "scope": "dispatch slot table",
+            "firmware": "4.04"
+          }
+        ]
+      },
+      "dispatch.action-semantics": {
+        "state": "blocked",
+        "statement": "the VP4 action namespace is not decoded beyond the implemented slots",
+        "evidence": []
+      },
+      "editor.metadata": {
+        "state": "editor-derived",
+        "statement": "labels, 9 effect-type tables and per-context label alternates come from VP4-Edit data; display-only and unqualified",
+        "evidence": [
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/vp4/params.ts",
+            "scope": "1,031 display labels"
+          },
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/vp4/firmwareModelNames.ts",
+            "scope": "model names from the editor data"
+          }
+        ]
+      }
+    },
+    "headline": {
+      "tier_from": "parameter.addressing",
+      "verified_states": [
+        "wire-verified",
+        "capture-verified"
+      ],
+      "caveats": [
+        "reads + continuous-knob writes decoded from a fw 4.03 community capture; no VP4 write was sent by this library and the gen-3 0x2E grid read is an error-5 slot on VP4",
+        "display calibration absent — 0 of 1267 params calibrated; wire values pass through as raw 0..65534",
+        "VP4-F7 5-septet float bit order unresolved (0.515625 vs 1.0)"
+      ]
+    }
+  },
   "source": "forgefx-midi/src/gen3/vp4 — derived from VP4-Edit's own data; paramIds are VP4-true, NOT reused from the Axe-Fx III",
   "notes": [
     "VP4 is a serial 4-slot chain with no amp/cab blocks."

@@ -22,6 +22,7 @@ const ENTRIES = [
   'src/index.ts',
   'src/cache/index.ts',
   'src/shared/index.ts',
+  'src/support/index.ts',
   'src/convert/index.ts',
   'src/core/index.ts',
   'src/core/protocol/registry/index.ts',

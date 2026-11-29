@@ -103,7 +103,10 @@ falls back to the bundled firmware banks without failing the picker.
 
 ## Axe-Fx III `0x10` — cache-mined 2026-07-06; near-complete
 
-**Support:** community-beta (decoded; community hardware confirmations).
+**Support:** derived from `catalog/axe-fx-iii.json.support.capabilities` — `community-beta`:
+the fw 32.6 owner test exercises the model byte and fn 0x01 continuous set/get, but no
+live grid read, block placement, scene/preset switch or storage check is qualified, and
+the ranges/enums/rosters are editor-derived from the 32.6 effectDefinitions cache.
 **Present:** all 2216 params (48 families); **complete device-true enum vocabulary**
 (`AXE3_ENUM_OVERRIDES`, 591 lists / 43 families, fw 32.6 era — every type roster incl. the 10
 previously-missing families, all modes/LFO/tempo/mic vocab); **device-true display ranges**
@@ -143,7 +146,11 @@ layouts (48); FC + modifier models; per-block monitor table; live editing; **off
 
 ## FM3 `0x11` — the reference device; near-complete
 
-**Support:** community-beta (device-true; discrete set-by-name + striped read hardware-confirmed).
+**Support:** derived from `catalog/fm3.json.support.capabilities` — `hardware-verified`
+scoped to fw 13.0 reads (model byte, framing, fn 0x01 GET, fn 0x1F atomics; discrete
+set-by-name + striped read hardware-confirmed by a community collaborator). Writes are
+implemented and golden-tested but not hardware-qualified, and the ranges/rosters/enums
+are editor-derived from the FM3 editor UI configuration.
 **Present:** 2021 params (47 families); ranges ~91% (1831); **all** type families resolve (8 explicit
 slug rosters + enum-override fallback); rich enum vocab (471 override entries); editor layouts (47);
 FC + modifier; **bundled cab IR names**; monitor table; **only device with offline body calibration**;
@@ -168,7 +175,11 @@ drive-type bug).
 
 ## FM9 `0x12` — cache-mined 2026-07-06; near-complete
 
-**Support:** community-beta (decoded from FM9-Edit cache + community captures).
+**Support:** derived from `catalog/fm9.json.support.capabilities` — `community-beta`:
+the 2026-07-17 rig captures exercise the model-byte echo, fn 0x01 continuous set/get,
+channel reads and the live 0x2E grid, but writes are not hardware-qualified, the
+ranges/enums/rosters are editor-derived from the 76p0 cache, and 37 of 53 firmware
+dispatch slots are unresolved.
 **Present:** 2052 params (47 families); **complete device-true enum vocabulary**
 (`FM9_ENUM_OVERRIDES`, now FAMILY-shaped like FM3's: 539 lists / 38 families, fw 76p0 — every
 former gap closed: the 16 missing type rosters, the FILTER 1-entry stub, all non-type enums);
@@ -189,8 +200,11 @@ editor layouts (47); FC + modifier; monitor table; live editing; **offline body 
 
 ## VP4 `0x14` — params-only skeleton; needs a full editor-data pass
 
-**Support:** community-beta (reads + continuous-knob writes decoded from captures; display
-calibration pending — wire values pass through raw 0..65534).
+**Support:** derived from `catalog/vp4.json.support.capabilities` — `community-beta`:
+reads + continuous-knob writes are decoded from a fw 4.03 community capture (no VP4 write
+was sent by this library; the gen-3 0x2E grid read is an error-5 slot on VP4); 0 of 1,267
+params are calibrated (wire values pass through as raw 0..65534); the VP4-F7 5-septet float
+bit order is unresolved.
 **Present:** 1690 params (48 families) = wire addressing only. Reads + continuous-knob writes work.
 
 **Editor-data gaps** (everything display-side — largest single-device effort; from VP4-Edit's data):
@@ -207,8 +221,14 @@ calibration pending — wire values pass through raw 0..65534).
 
 ## AM4 `0x15` — separate codec; editing catalog complete
 
-**Support:** hardware-verified. Own codec + device path (not gen-3 shared).
-**Present:** 909 params across 20 blocks; **100% display calibration** (909/909 have min/max); 17 type
+**Support:** derived from `catalog/am4.json.support.capabilities` — `hardware-verified`
+**operation-scoped** to parameter addressing + the fn 0x1F block read (founder rig,
+fw 2.00, 53/53 chunks across 17 blocks). Writes are not hardware-qualified (capture shapes
+only, no scored write receipt), display calibration is editor-derived from the AM4-Edit
+cache, and the firmware dispatch action namespace is undecoded. Own codec + device path
+(not gen-3 shared).
+**Present:** 909 params across 20 blocks; **909/909 rows carry display min/max — but that
+is AM4-Edit-cache data (`editor-derived`), not hardware-calibrated**; 17 type
 rosters (`enums.*_VALUES`); 220 params with inline enum values; `BLOCK_TYPE_VALUES` (18). Editing is
 complete.
 

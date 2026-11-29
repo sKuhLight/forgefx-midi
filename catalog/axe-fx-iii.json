@@ -2,7 +2,214 @@
   "schema_version": 1,
   "device": "axe-fx-iii",
   "model_byte": "0x10",
-  "support_status": "community-beta (decoded; hardware confirmations from community captures)",
+  "support_status": "community-beta (decoded fw 32.6: the model byte and fn 0x01 continuous set/get were exercised in the 2026-06-17 owner test; no live grid read was captured; block placement, scene/preset switch and storage checks are unvalidated; ranges, enums and rosters come from the Axe-Edit III 32.6 effectDefinitions cache; the firmware dispatch table is undecoded)",
+  "support": {
+    "schema": "fractal-support/1",
+    "device": "axe-fx-iii",
+    "firmware_basis": [
+      "32.6 (effectDefinitions cache + 2026-06-17 owner test)"
+    ],
+    "capabilities": {
+      "envelope.checksum": {
+        "state": "wire-verified",
+        "statement": "the model byte is hardware-confirmed and fn 0x01 continuous frames were exercised in the 2026-06-17 owner test",
+        "evidence": [
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:axe-fx-iii-owner-test-2026-06-17",
+            "scope": "model byte + fn 0x01 continuous set/get",
+            "date": "2026-06-17",
+            "firmware": "32.6"
+          },
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "src/gen3/axe-fx-iii/setParam.ts",
+            "scope": "fn 0x01 set-parameter codec"
+          }
+        ]
+      },
+      "parameter.addressing": {
+        "state": "capture-verified",
+        "statement": "fn 0x01 continuous set/get was exercised in the 2026-06-17 owner test at fw 32.6, but no end-to-end addressing qualification is scored",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:axe-fx-iii-owner-test-2026-06-17",
+            "scope": "owner test, continuous set/get",
+            "date": "2026-06-17",
+            "firmware": "32.6"
+          }
+        ]
+      },
+      "parameter.read": {
+        "state": "capture-verified",
+        "statement": "fn 0x01 GET was exercised in the owner test; the live grid read and the 0x19/0x20/0x21/0x4C/0x4D/0x9B values are not validated on the III",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:axe-fx-iii-owner-test-2026-06-17",
+            "scope": "fn 0x01 GET",
+            "date": "2026-06-17",
+            "firmware": "32.6"
+          }
+        ]
+      },
+      "parameter.write.continuous": {
+        "state": "capture-verified",
+        "statement": "fn 0x01 continuous SET was exercised in the owner test; no write receipt is scored",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:axe-fx-iii-owner-test-2026-06-17",
+            "scope": "continuous SET",
+            "date": "2026-06-17",
+            "firmware": "32.6"
+          }
+        ]
+      },
+      "parameter.write.discrete": {
+        "state": "offline-tested",
+        "statement": "discrete writes are golden-tested offline only, through the gen-3 discrete overlay",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/gen3/axe-fx-iii/discreteOverlay.ts",
+            "scope": "discrete set codec + goldens"
+          }
+        ]
+      },
+      "parameter.display-calibration": {
+        "state": "editor-derived",
+        "statement": "ranges, enum vocabularies and type rosters come from the Axe-Edit III 32.6 effectDefinitions cache; placeholder all-zero float rows mirror unused wire slots",
+        "evidence": [
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/axe-fx-iii/ranges.generated.ts",
+            "scope": "device-true display ranges from the 32.6 cache"
+          },
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/axe-fx-iii/enumOverrides.generated.ts",
+            "scope": "device-true enum vocabulary from the 32.6 cache"
+          }
+        ]
+      },
+      "block.placement": {
+        "state": "unverified",
+        "statement": "the live grid read is not validated on the III; placement is codec-side only",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/gen3/axe-fx-iii/gridLayout.ts",
+            "scope": "grid layout codec without a live read capture"
+          }
+        ]
+      },
+      "scene.switch": {
+        "state": "unverified",
+        "statement": "no III scene-switch frame is cited as captured",
+        "evidence": []
+      },
+      "preset.switch": {
+        "state": "unverified",
+        "statement": "no III preset-switch frame is cited as captured",
+        "evidence": []
+      },
+      "preset.save": {
+        "state": "unverified",
+        "statement": "storage checks are not validated on the III",
+        "evidence": []
+      },
+      "preset.dump.framing": {
+        "state": "offline-tested",
+        "statement": "the shared gen-3 0x03 / 0x9F framing codec is offline-tested; the storage checks are unvalidated",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/gen3/common/presetHeader.ts",
+            "scope": "gen-3 preset-header framing"
+          }
+        ]
+      },
+      "preset.body.decode": {
+        "state": "offline-tested",
+        "statement": "the cross-model 'Devs Gift Of Tone' preset pair calibrated body decode offline — single-preset evidence",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "test/gen3/modern-family/blockparams-cross.test.ts",
+            "scope": "cross-model body goldens"
+          }
+        ]
+      },
+      "cab.name-read": {
+        "state": "unverified",
+        "statement": "no III cab-name read is cited as captured",
+        "evidence": []
+      },
+      "telemetry.meters": {
+        "state": "unverified",
+        "statement": "the 0x19/0x20/0x21/0x4C/0x4D/0x9B value semantics are not validated on the III",
+        "evidence": []
+      },
+      "telemetry.tuner": {
+        "state": "capture-verified",
+        "statement": "the tuner push was observed DIN-only on an owner unit",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:axe-fx-iii-owner-test-2026-06-17",
+            "scope": "tuner push, DIN-only",
+            "date": "2026-06-17",
+            "firmware": "32.6"
+          }
+        ]
+      },
+      "firmware.envelope": {
+        "state": "unverified",
+        "statement": "no III firmware image was decoded in the campaign",
+        "evidence": []
+      },
+      "firmware.image.decode": {
+        "state": "unverified",
+        "statement": "only a DSP image is available; the transport image was not decoded",
+        "evidence": []
+      },
+      "dispatch.table": {
+        "state": "unverified",
+        "statement": "no III firmware dispatch table was audited",
+        "evidence": []
+      },
+      "dispatch.action-semantics": {
+        "state": "unverified",
+        "statement": "no III firmware action semantics were audited",
+        "evidence": []
+      },
+      "editor.metadata": {
+        "state": "editor-derived",
+        "statement": "ranges, enums, rosters and cab IR names come from the Axe-Edit III 32.6 effectDefinitions cache",
+        "evidence": [
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/axe-fx-iii/params.ts",
+            "scope": "device-true parameter catalogue"
+          }
+        ]
+      }
+    },
+    "headline": {
+      "tier_from": "parameter.addressing",
+      "verified_states": [
+        "wire-verified"
+      ],
+      "caveats": [
+        "decoded fw 32.6: the model byte and fn 0x01 continuous set/get were exercised in the 2026-06-17 owner test",
+        "no live grid read was captured; block placement, scene/preset switch and storage checks are unvalidated",
+        "ranges, enums and rosters come from the Axe-Edit III 32.6 effectDefinitions cache",
+        "the firmware dispatch table is undecoded"
+      ]
+    }
+  },
   "source": "forgefx-midi/src/gen3/axe-fx-iii — Axe-Edit III editor data + published v1.4 third-party MIDI spec + community captures + the III editor effectDefinitions cache",
   "notes": [
     "AXE_FX_III_BLOCKS (effect IDs) is shared across the gen-3 family (III/FM3/FM9).",

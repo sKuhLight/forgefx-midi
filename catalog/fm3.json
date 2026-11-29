@@ -2,7 +2,250 @@
   "schema_version": 1,
   "device": "fm3",
   "model_byte": "0x11",
-  "support_status": "community-beta (device-true catalog; discrete set-by-name and striped read hardware-confirmed on FM3 by a community collaborator)",
+  "support_status": "hardware-verified (fw 13.0: model byte, framing, fn 0x01 reads and the fn 0x1F atomic read are hardware-qualified; discrete set-by-name and striped reads were hardware-confirmed by a community collaborator; writes are implemented and golden-tested but none are hardware-qualified; ranges, rosters and enum labels are derived from the FM3 editor UI configuration and are hardware-anchored only)",
+  "support": {
+    "schema": "fractal-support/1",
+    "device": "fm3",
+    "firmware_basis": [
+      "13.0 (reference-profile capture; 13.00β3/13.0)"
+    ],
+    "capabilities": {
+      "envelope.checksum": {
+        "state": "wire-verified",
+        "statement": "the model byte and framing are hardware-qualified on an FM3 at fw 13.0",
+        "evidence": [
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:fm3-reference-profile",
+            "scope": "model byte + framing, 107+ mailbox frames",
+            "firmware": "13.0"
+          }
+        ]
+      },
+      "parameter.addressing": {
+        "state": "wire-verified",
+        "statement": "discrete set-by-name and striped reads were hardware-confirmed by a community collaborator; fn 0x01 GET addressing and the fn 0x1F atomic read are physically exercised",
+        "evidence": [
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:fm3-reference-profile",
+            "scope": "discrete set-by-name + striped read, community collaborator",
+            "firmware": "13.0"
+          },
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "src/gen3/fm3/params.ts",
+            "scope": "model-true paramIds (never reused from the III)"
+          }
+        ]
+      },
+      "parameter.read": {
+        "state": "wire-verified",
+        "statement": "fn 0x01 GET and the fn 0x1F atomic read are hardware-qualified, and the 0x20/0x21/0x4C/0x4D/0x9B/0x79 telemetry reads have golden FM3 captures",
+        "evidence": [
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:fm3-reference-profile",
+            "scope": "fn 0x01 GET + fn 0x1F",
+            "firmware": "13.0"
+          },
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "test/gen3/common/telemetry-reads.test.ts",
+            "scope": "telemetry builders reproduce the hardware requests byte-for-byte"
+          }
+        ]
+      },
+      "parameter.write.continuous": {
+        "state": "capture-verified",
+        "statement": "continuous SET frames are implemented and golden-tested, but the ledger still scores 0 hardware-qualified writes",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/gen3/common/writeOps.ts",
+            "scope": "continuous write builders + acks, frames only"
+          }
+        ]
+      },
+      "parameter.write.discrete": {
+        "state": "capture-verified",
+        "statement": "discrete set-by-name was reported hardware-confirmed by a community collaborator; no write receipt is archived",
+        "evidence": [
+          {
+            "category": "community-captures",
+            "artifact": "capture:fm3-reference-profile",
+            "scope": "discrete set-by-name reported",
+            "firmware": "13.0"
+          }
+        ]
+      },
+      "parameter.display-calibration": {
+        "state": "editor-derived",
+        "statement": "ranges, rosters and enum labels come from the FM3 editor UI configuration, hardware-unverified beyond the anchors",
+        "evidence": [
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/fm3/ranges.generated.ts",
+            "scope": "display ranges from the editor UI configuration"
+          },
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/fm3/rosters.generated.ts",
+            "scope": "model lists per block"
+          },
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/fm3/enumOverrides.ts",
+            "scope": "device-true enum labels"
+          }
+        ]
+      },
+      "block.placement": {
+        "state": "wire-verified",
+        "statement": "the 4x12 grid read is hardware-qualified",
+        "evidence": [
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:fm3-reference-profile",
+            "scope": "4x12 grid read",
+            "firmware": "13.0"
+          }
+        ]
+      },
+      "scene.switch": {
+        "state": "wire-verified",
+        "statement": "the fn 0x0C scene SET/GET round-trip is implemented-and-qualified",
+        "evidence": [
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:fm3-reference-profile",
+            "scope": "fn 0x0C scene round-trip",
+            "firmware": "13.0"
+          }
+        ]
+      },
+      "preset.switch": {
+        "state": "unverified",
+        "statement": "no FM3 preset-switch frame is cited as captured",
+        "evidence": []
+      },
+      "preset.save": {
+        "state": "unverified",
+        "statement": "store ACK is not validated on the FM3",
+        "evidence": []
+      },
+      "preset.dump.framing": {
+        "state": "wire-verified",
+        "statement": "fn 0x03 dump and the 0x9F preset header are implemented-and-qualified, with body parity measured on a 429-dump",
+        "evidence": [
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:fm3-reference-profile",
+            "scope": "fn 0x03 dump + 0x9F header",
+            "firmware": "13.0"
+          },
+          {
+            "category": "offline-tested-impl",
+            "artifact": "src/gen3/common/presetHeader.ts",
+            "scope": "gen-3 preset-header framing"
+          }
+        ]
+      },
+      "preset.body.decode": {
+        "state": "offline-tested",
+        "statement": "full-body synthesis round-trips offline against the fw 12.0 walk profile",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "test/gen3/fm3/preset-synth-ir.test.ts",
+            "scope": "full-body synthesis round-trip"
+          }
+        ]
+      },
+      "cab.name-read": {
+        "state": "offline-tested",
+        "statement": "user-cab dump framing (0x19 trigger, 0x7A/0x7B/0x7C) round-trips against a fixture",
+        "evidence": [
+          {
+            "category": "offline-tested-impl",
+            "artifact": "test/gen3/user-cab-dump.test.ts",
+            "scope": "cab dump fixture round-trip"
+          }
+        ]
+      },
+      "telemetry.meters": {
+        "state": "wire-verified",
+        "statement": "the 0x20/0x21/0x4C/0x4D meter codecs reproduce FM3 hardware goldens",
+        "evidence": [
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "src/gen3/fm3/meters.ts",
+            "scope": "meter codecs"
+          },
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "test/gen3/common/telemetry-reads.test.ts",
+            "scope": "hardware golden captures"
+          }
+        ]
+      },
+      "telemetry.tuner": {
+        "state": "wire-verified",
+        "statement": "tuner Hz and note/cents are observed on the FM3 reference profile",
+        "evidence": [
+          {
+            "category": "operation-specific-hw-qual",
+            "artifact": "capture:fm3-reference-profile",
+            "scope": "tuner Hz",
+            "firmware": "13.0"
+          }
+        ]
+      },
+      "firmware.envelope": {
+        "state": "unverified",
+        "statement": "no FM3 firmware image was decoded in the campaign",
+        "evidence": []
+      },
+      "firmware.image.decode": {
+        "state": "unverified",
+        "statement": "no FM3 firmware image was decoded in the campaign",
+        "evidence": []
+      },
+      "dispatch.table": {
+        "state": "unverified",
+        "statement": "no FM3 firmware dispatch table was audited",
+        "evidence": []
+      },
+      "dispatch.action-semantics": {
+        "state": "unverified",
+        "statement": "no FM3 firmware action semantics were audited",
+        "evidence": []
+      },
+      "editor.metadata": {
+        "state": "editor-derived",
+        "statement": "labels, rosters and enum vocabularies come from the FM3 editor UI configuration",
+        "evidence": [
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen3/fm3/params.ts",
+            "scope": "model-true parameter catalogue"
+          }
+        ]
+      }
+    },
+    "headline": {
+      "tier_from": "parameter.addressing",
+      "verified_states": [
+        "wire-verified",
+        "capture-verified"
+      ],
+      "caveats": [
+        "fw 13.0: model byte, framing, fn 0x01 reads and the fn 0x1F atomic read are hardware-qualified; discrete set-by-name and striped reads were hardware-confirmed by a community collaborator",
+        "writes are implemented and golden-tested but none are hardware-qualified",
+        "ranges, rosters and enum labels are derived from the FM3 editor UI configuration and are hardware-anchored only"
+      ]
+    }
+  },
   "source": "forgefx-midi/src/gen3/fm3 — derived from the device editor's UI configuration data; paramIds are FM3-true, NOT reused from the Axe-Fx III",
   "notes": [
     "Gen-3 block effect IDs are family-shared: the block table lives in axe-fx-iii.json (AXE_FX_III_BLOCKS). paramIds are DEVICE-SPECIFIC — never reuse another gen-3 device's paramIds; always use this file's params for this device.",

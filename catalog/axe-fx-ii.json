@@ -3,6 +3,164 @@
   "device": "axe-fx-ii",
   "model_byte": "0x07",
   "support_status": "hardware-verified (XL+, firmware Quantum 8.02)",
+  "support": {
+    "schema": "fractal-support/1",
+    "device": "axe-fx-ii",
+    "firmware_basis": [
+      "Quantum 8.02 (XL+)"
+    ],
+    "capabilities": {
+      "envelope.checksum": {
+        "state": "wire-verified",
+        "statement": "envelope + checksum are byte-exact in the XL+ Quantum 8.02 set-parameter goldens",
+        "evidence": [
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "src/gen2/axe-fx-ii/setParam.ts",
+            "scope": "set-parameter goldens",
+            "firmware": "Quantum 8.02"
+          }
+        ]
+      },
+      "parameter.addressing": {
+        "state": "wire-verified",
+        "statement": "paramId + controlType + enumValues addressing is hardware-confirmed on an XL+ at Quantum 8.02",
+        "evidence": [
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "src/gen2/axe-fx-ii/params.ts",
+            "scope": "wiki SysEx tables + Axe-Edit block layout, hardware-confirmed addressing",
+            "firmware": "Quantum 8.02"
+          }
+        ]
+      },
+      "parameter.read": {
+        "state": "wire-verified",
+        "statement": "parameter reads are hardware-confirmed on an XL+ at Quantum 8.02",
+        "evidence": [
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "src/gen2/axe-fx-ii/setParam.ts",
+            "scope": "read/write goldens",
+            "firmware": "Quantum 8.02"
+          }
+        ]
+      },
+      "parameter.write.continuous": {
+        "state": "wire-verified",
+        "statement": "continuous writes are hardware-confirmed on an XL+ at Quantum 8.02",
+        "evidence": [
+          {
+            "category": "historical-hardware-observations",
+            "artifact": "src/gen2/axe-fx-ii/setParam.ts",
+            "scope": "continuous write goldens",
+            "firmware": "Quantum 8.02"
+          }
+        ]
+      },
+      "parameter.write.discrete": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "parameter.display-calibration": {
+        "state": "editor-derived",
+        "statement": "display min/max and enum vocabularies come from the wiki SysEx tables and the Axe-Edit block-layout XML",
+        "evidence": [
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen2/axe-fx-ii/params.ts",
+            "scope": "display ranges + enum values per param"
+          }
+        ]
+      },
+      "block.placement": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "scene.switch": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "preset.switch": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "preset.save": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "preset.dump.framing": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "preset.body.decode": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "cab.name-read": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "telemetry.meters": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "telemetry.tuner": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "firmware.envelope": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "firmware.image.decode": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "dispatch.table": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "dispatch.action-semantics": {
+        "state": "unverified",
+        "statement": "not audited in this catalogue — no capability claimed",
+        "evidence": []
+      },
+      "editor.metadata": {
+        "state": "editor-derived",
+        "statement": "labels and value vocabularies come from the wiki SysEx tables and the Axe-Edit parameter tables",
+        "evidence": [
+          {
+            "category": "editor-derived-metadata",
+            "artifact": "src/gen2/axe-fx-ii/paramAliases.ts",
+            "scope": "alias surface over the editor tables"
+          }
+        ]
+      }
+    },
+    "headline": {
+      "tier_from": "parameter.addressing",
+      "verified_states": [
+        "wire-verified"
+      ],
+      "caveats": [
+        "XL+, firmware Quantum 8.02"
+      ]
+    }
+  },
   "source": "forgefx-midi/src/gen2/axe-fx-ii — wiki SysEx tables + Axe-Edit __block_layout.xml + editor parameter tables; enum values inline per param (enumValues)",
   "data": {
     "KNOWN_PARAMS": {

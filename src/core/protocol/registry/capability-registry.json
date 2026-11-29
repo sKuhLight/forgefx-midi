@@ -1481,18 +1481,18 @@
           "func": "0x01",
           "subOp": "0x9F",
           "direction": "both",
-          "operationClass": "capability-gated",
-          "availability": "unknown",
+          "operationClass": "available",
+          "availability": "supported",
           "facets": {
-            "discovery": {
-              "class": "Blocked/Unresolved",
+            "firmware-evidence": {
+              "class": "Statically-identified",
               "sources": [
-                "SPEC §conflicts C-01"
+                "src/gen3/common/presetHeader.ts 0x130 header codec (PACKAGE 9); U2 round 2 resolved C-01 — one handler on fw 13.00-beta-3"
               ]
             }
           },
           "evidence": [
-            "SPEC §conflicts C-01"
+            "src/gen3/common/presetHeader.ts 0x130 header codec (PACKAGE 9); U2 round 2 resolved C-01 — one handler on fw 13.00-beta-3"
           ]
         }
       },
@@ -1527,12 +1527,6 @@
         "evidence": "Physical-device-validated"
       },
       "unknowns": [
-        {
-          "state": "unknown",
-          "what": "fn 0x01 sub 0x9F: preset header vs cab/IR record read (conflict C-01)",
-          "closingEvidence": "a captured 0x9F request/reply pair",
-          "hazardIfGuessed": "the cab metadata path may address the wrong record"
-        },
         {
           "state": "unknown",
           "what": "tuner note/cents/octave are serviced with validity 0 (stale); only Hz works",

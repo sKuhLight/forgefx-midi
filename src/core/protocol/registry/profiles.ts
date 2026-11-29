@@ -225,7 +225,7 @@ const FM3: DeviceProfile = {
     'func:0x5D': av('supported', 'Statically-identified', false, 'DP §2.9 transfer triad 5D/5E/5F (chunk upload A); SPEC §namespaceCollisions 0x5D'),
     'func:0x5E': av('supported', 'Statically-identified', false, 'DP §2.9 transfer triad 5D/5E/5F (chunk upload A)'),
     'func:0x5F': av('supported', 'Statically-identified', false, 'DP §2.9 transfer triad 5D/5E/5F (chunk upload A)'),
-    'func:0x01/sub:0x9F': av('unknown', 'Blocked/Unresolved', false, 'SPEC §conflicts C-01'),
+    'func:0x01/sub:0x9F': av('supported', 'Statically-identified', false, 'src/gen3/common/presetHeader.ts 0x130 header codec (PACKAGE 9); U2 round 2 resolved C-01 — one handler on fw 13.00-beta-3'),
   }),
   qualification: {
     physicalValidated: true,
@@ -242,7 +242,6 @@ const FM3: DeviceProfile = {
   ]),
   globalSettings: { state: 'partial', note: 'system/FC dumps exist; not exhaustively mapped in the registry' },
   unknowns: Object.freeze([
-    { state: 'unknown', what: 'fn 0x01 sub 0x9F: preset header vs cab/IR record read (conflict C-01)', closingEvidence: 'a captured 0x9F request/reply pair', hazardIfGuessed: 'the cab metadata path may address the wrong record' },
     { state: 'unknown', what: 'tuner note/cents/octave are serviced with validity 0 (stale); only Hz works', closingEvidence: 'a tuner capture with a valid note/cents frame', hazardIfGuessed: 'the UI would show a stale note' },
   ]),
 };

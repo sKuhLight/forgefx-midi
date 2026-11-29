@@ -2,6 +2,12 @@
  "schema": "multidevice-core/coverage-matrix/1",
  "generatedAt": "2026-11-29",
  "generatedBy": "W-CORE",
+ "provenance": {
+  "implementationCommit": "d66c839",
+  "specRevision": "FM3-COVERAGE-RECON.md 2026-11-29",
+  "generatorRevision": "manual-reconcile-P22",
+  "evidenceBaseline": "facets pinned @ P19; impl re-derived from src @ d66c839"
+ },
  "countingRules": {
   "universe": "The operation universe is PER DEVICE. The FM3's 120-row catalogue is NOT the denominator for any other device, and no device's rows are padded with another device's ops.",
   "no_double_counting": "A transfer triad counts as three operations on the device that implements three function slots, but is ONE shared-core unit in sharedCore — the two are never added together.",
@@ -41,10 +47,10 @@
    },
    "headline": {
     "discovered": 120,
-    "implemented": 38,
+    "implemented": 100,
     "qualified": 37,
-    "implementedAndQualified": 21,
-    "libraryRecognizedNotEnabled": 10,
+    "implementedAndQualified": 18,
+    "libraryRecognizedNotEnabled": 16,
     "physicalAndSemanticKnown": 30
    },
    "facetCounts": {
@@ -106,7 +112,7 @@
      "id": "func:0x00/broadcast",
      "direction": "both",
      "availability": "supported",
-     "impl": "recognized-but-not-enabled",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -156,7 +162,7 @@
      "id": "func:0x04",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -290,7 +296,7 @@
      "id": "func:0x10",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "implemented-and-qualified",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -307,7 +313,7 @@
      "id": "func:0x11",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "implemented-and-qualified",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -341,7 +347,7 @@
      "id": "func:0x13",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "implemented-and-qualified",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -374,7 +380,7 @@
      "id": "func:0x19",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -408,7 +414,7 @@
      "id": "func:0x3F",
      "direction": "host->device",
      "availability": "confirmed-unsupported",
-     "impl": "recognized-but-not-enabled",
+     "impl": "recognized-not-enabled",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -423,7 +429,7 @@
      "id": "func:0x40",
      "direction": "host->device",
      "availability": "confirmed-unsupported",
-     "impl": "recognized-but-not-enabled",
+     "impl": "recognized-not-enabled",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -438,7 +444,7 @@
      "id": "func:0x43",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "implemented-and-qualified",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -455,7 +461,7 @@
      "id": "func:0x47",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -521,7 +527,7 @@
      "id": "func:0x53",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -639,7 +645,7 @@
      "id": "func:0x7A",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -655,7 +661,7 @@
      "id": "func:0x7B",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -671,7 +677,7 @@
      "id": "func:0x7C",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -687,7 +693,7 @@
      "id": "func:0x5D",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -703,7 +709,7 @@
      "id": "func:0x5E",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -719,7 +725,7 @@
      "id": "func:0x5F",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -735,7 +741,7 @@
      "id": "func:0x6A",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -751,7 +757,7 @@
      "id": "func:0x6B",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -767,7 +773,7 @@
      "id": "func:0x6C",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -783,7 +789,7 @@
      "id": "func:0x71",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -799,7 +805,7 @@
      "id": "func:0x72",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -815,7 +821,7 @@
      "id": "func:0x73",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -831,7 +837,7 @@
      "id": "func:0x7D",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "recognized-but-not-enabled",
+     "impl": "recognized-not-enabled",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -847,7 +853,7 @@
      "id": "func:0x7E",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "recognized-but-not-enabled",
+     "impl": "recognized-not-enabled",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -863,7 +869,7 @@
      "id": "func:0x7F",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "recognized-but-not-enabled",
+     "impl": "recognized-not-enabled",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -879,7 +885,7 @@
      "id": "func:0x01/sub:0x00",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "recognized-but-not-enabled",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -894,7 +900,7 @@
      "id": "func:0x01/sub:0x09",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "implemented-and-qualified",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -910,7 +916,7 @@
      "id": "func:0x01/sub:0x0A",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -925,7 +931,7 @@
      "id": "func:0x01/sub:0x0B",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -940,7 +946,7 @@
      "id": "func:0x01/sub:0x0C",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -955,7 +961,7 @@
      "id": "func:0x01/sub:0x0D",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -970,7 +976,7 @@
      "id": "func:0x01/sub:0x0E",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -985,7 +991,7 @@
      "id": "func:0x01/sub:0x0F",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1000,7 +1006,7 @@
      "id": "func:0x01/sub:0x10",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1015,7 +1021,7 @@
      "id": "func:0x01/sub:0x01",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1030,7 +1036,7 @@
      "id": "func:0x01/sub:0x02",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1045,7 +1051,7 @@
      "id": "func:0x01/sub:0x03",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "absent-from-impl-audit",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1060,7 +1066,7 @@
      "id": "func:0x01/sub:0x04",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "absent-from-impl-audit",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1075,7 +1081,7 @@
      "id": "func:0x01/sub:0x06",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "absent-from-impl-audit",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1090,7 +1096,7 @@
      "id": "func:0x01/sub:0x07",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "absent-from-impl-audit",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1105,7 +1111,7 @@
      "id": "func:0x01/sub:0x18",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "absent-from-impl-audit",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1120,7 +1126,7 @@
      "id": "func:0x01/sub:0x83",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "absent-from-impl-audit",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1135,7 +1141,7 @@
      "id": "func:0x01/sub:0x12",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1151,7 +1157,7 @@
      "id": "func:0x01/sub:0x13",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1166,7 +1172,7 @@
      "id": "func:0x01/sub:0x16",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "implemented-and-qualified",
+     "impl": "implemented-but-incorrect",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1182,7 +1188,7 @@
      "id": "func:0x01/sub:0x17",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1214,7 +1220,7 @@
      "id": "func:0x01/sub:0x1A",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1229,7 +1235,7 @@
      "id": "func:0x01/sub:0x1B",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1261,7 +1267,7 @@
      "id": "func:0x01/sub:0x1D",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "absent-from-impl-audit",
+     "impl": "recognized-not-enabled",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1276,7 +1282,7 @@
      "id": "func:0x01/sub:0x1F",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-and-qualified",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1292,7 +1298,7 @@
      "id": "func:0x01/sub:0x20",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-and-qualified",
      "facets": {
       "discovery": 6,
       "wire-format": 6,
@@ -1308,7 +1314,7 @@
      "id": "func:0x01/sub:0x21",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-and-qualified",
      "facets": {
       "discovery": 6,
       "wire-format": 6,
@@ -1324,7 +1330,7 @@
      "id": "func:0x01/sub:0x24",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "implemented-and-qualified",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1341,7 +1347,7 @@
      "id": "func:0x01/sub:0x25",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "recognized-not-enabled",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1357,7 +1363,7 @@
      "id": "func:0x01/sub:0x26",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "implemented-and-qualified",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1374,7 +1380,7 @@
      "id": "func:0x01/sub:0x27",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "implemented-and-qualified",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1391,7 +1397,7 @@
      "id": "func:0x01/sub:0x28",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "implemented-and-qualified",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1407,7 +1413,7 @@
      "id": "func:0x01/sub:0x29",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1421,7 +1427,7 @@
      "id": "func:0x01/sub:0x2A",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1435,7 +1441,7 @@
      "id": "func:0x01/sub:0x2B",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1449,7 +1455,7 @@
      "id": "func:0x01/sub:0x2C",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-and-qualified",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1464,7 +1470,7 @@
      "id": "func:0x01/sub:0x2D",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1479,7 +1485,7 @@
      "id": "func:0x01/sub:0x2E",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-and-qualified",
      "facets": {
       "discovery": 6,
       "wire-format": 6,
@@ -1495,7 +1501,7 @@
      "id": "func:0x01/sub:0x2F",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "recognized-not-enabled",
      "facets": {
       "discovery": 6,
       "wire-format": 6,
@@ -1511,7 +1517,7 @@
      "id": "func:0x01/sub:0x30",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "implemented-but-incorrect",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1527,7 +1533,7 @@
      "id": "func:0x01/sub:0x31",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-and-qualified",
      "facets": {
       "discovery": 6,
       "wire-format": 6,
@@ -1543,7 +1549,7 @@
      "id": "func:0x01/sub:0x32",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "implemented-and-qualified",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1593,7 +1599,7 @@
      "id": "func:0x01/sub:0x37",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "recognized-not-enabled",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1608,7 +1614,7 @@
      "id": "func:0x01/sub:0x39",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "blocked-pending-evidence",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1622,7 +1628,7 @@
      "id": "func:0x01/sub:0x3A",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "absent-from-impl-audit",
+     "impl": "recognized-not-enabled",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1636,7 +1642,7 @@
      "id": "func:0x01/sub:0x3B",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "absent-from-impl-audit",
+     "impl": "missing",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1664,7 +1670,7 @@
      "id": "func:0x01/sub:0x4C",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-and-qualified",
      "facets": {
       "discovery": 6,
       "wire-format": 6,
@@ -1680,7 +1686,7 @@
      "id": "func:0x01/sub:0x4D",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-and-qualified",
      "facets": {
       "discovery": 6,
       "wire-format": 6,
@@ -1696,7 +1702,7 @@
      "id": "func:0x01/sub:0x52",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "implemented-and-qualified",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1713,7 +1719,7 @@
      "id": "func:0x01/sub:0x56",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "blocked-pending-evidence",
+     "impl": "recognized-not-enabled",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1727,7 +1733,7 @@
      "id": "func:0x01/sub:0x69",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1741,7 +1747,7 @@
      "id": "func:0x01/sub:0x6A",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1755,7 +1761,7 @@
      "id": "func:0x01/sub:0x6B",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1769,7 +1775,7 @@
      "id": "func:0x01/sub:0x6C",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1783,7 +1789,7 @@
      "id": "func:0x01/sub:0x6D",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1797,7 +1803,7 @@
      "id": "func:0x01/sub:0x70",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1811,7 +1817,7 @@
      "id": "func:0x01/sub:0x71",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "recognized-not-enabled",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1825,7 +1831,7 @@
      "id": "func:0x01/sub:0x79",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 6,
       "wire-format": 6,
@@ -1841,7 +1847,7 @@
      "id": "func:0x01/sub:0x7B",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "recognized-not-enabled",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1855,7 +1861,7 @@
      "id": "func:0x01/sub:0x7C",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1870,7 +1876,7 @@
      "id": "func:0x01/sub:0x81",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1884,7 +1890,7 @@
      "id": "func:0x01/sub:0x9B",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-and-qualified",
      "facets": {
       "discovery": 6,
       "wire-format": 6,
@@ -1900,7 +1906,7 @@
      "id": "func:0x01/sub:0x9F",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "implemented-but-incomplete",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1914,7 +1920,7 @@
      "id": "func:0x01/sub:0xA0",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "missing",
+     "impl": "recognized-not-enabled",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1928,7 +1934,7 @@
      "id": "func:0x01/sub:forwarded-generic",
      "direction": "host->device",
      "availability": "supported",
-     "impl": "absent-from-impl-audit",
+     "impl": "recognized-not-enabled",
      "facets": {
       "discovery": 3,
       "wire-format": 3,
@@ -1959,7 +1965,7 @@
      "id": "func:unmapped/*",
      "direction": "host->device",
      "availability": "confirmed-unsupported",
-     "impl": "recognized-but-not-enabled",
+     "impl": "recognized-not-enabled",
      "facets": {
       "discovery": 3,
       "wire-format": 0,

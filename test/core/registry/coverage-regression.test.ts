@@ -25,8 +25,8 @@
  *      tables), otherwise an anchored module; every `implemented-and-qualified`
  *      row must additionally name an exported builder/parser symbol.
  *   7. REGISTRY AGREEMENT — for every operation both artefacts assess, the
- *      availability states agree. Two named reconciliations cover
- *      "presence known, semantics unresolved" (FM3 sub 0x9F, VP4 0x1B), and
+ *      availability states agree. The named reconciliation covers
+ *      "presence known, semantics unresolved" (VP4 0x1B), and
  *      `REGISTRY_ONLY` records every registry entry outside the SPEC-v2
  *      per-device universe with a reason.
  *   8. GAP RECONCILIATION — the three availability gaps package 18 flagged
@@ -54,8 +54,12 @@ const here = dirname(fileURLToPath(import.meta.url));
 const REPO = join(here, '..', '..', '..');
 const FIXTURE = join(here, '..', '..', 'fixtures', 'multidevice', 'coverage-matrix.json');
 
-/** sha256 of the checked-in ledger (see the fixture README). */
-const EXPECTED_LEDGER_SHA256 = '294cff362485c5e31b2f420a95f505be064e4caca3959f2b13fca789e0ac56ff';
+/**
+ * sha256 of the checked-in ledger (see the fixture README). Re-pinned by
+ * package 22 to the FM3-reconciled artifact — `impl` strings re-derived from
+ * `src/` at d66c839, every facet untouched.
+ */
+const EXPECTED_LEDGER_SHA256 = '03361145890c7bdc6fa22f2a08ce287534a72a6e276ee252732803c1142c204a';
 
 function assert(cond: boolean, msg: string): void {
   if (!cond) throw new Error(`[coverage-regression] ${msg}`);
@@ -125,9 +129,34 @@ const UNIVERSE_PART_RECONCILIATIONS: ReadonlyArray<{
   }),
 ]);
 
-/** The checked-in floor: the ledger state accepted by package 19. */
+/**
+ * The checked-in floor: the ledger state accepted by package 19, re-based by
+ * package 22 (FM3 coverage reconciliation, `FM3-COVERAGE-RECON.md`).
+ *
+ * The FM3 re-base is deliberately TWO-DIRECTIONAL, which is why the IAQ floor
+ * moves DOWN (21 -> 18) while `implemented` moves up (38 -> 100):
+ *
+ *  - UP: packages 1–19 shipped codecs (telemetry, local/block reads, session
+ *    peeks, typed writes, transfer plans, user-cab/system dumps, `0x47`,
+ *    `sub 0x00`) whose rows the ledger still called `missing` / `recognized` /
+ *    `absent-from-impl-audit`. The implementations already existed at
+ *    `d66c839`; only the accounting was stale. 62 rows move into `implemented`.
+ *  - DOWN: 12 rows were over-claimed as `implemented-and-qualified` — 4 with no
+ *    receipt at all (`func:0x43`, `sub:0x28` physical 0; `func:0x13`,
+ *    `sub:0x09` physical 3), 1 documented-wrong (`sub:0x16`, whose anchor named
+ *    the `func:0x0B` builder), and 7 write-only rows with no write receipt
+ *    (`func:0x10`, `func:0x11`, `sub:0x24`, `sub:0x26`, `sub:0x27`,
+ *    `sub:0x32`, `sub:0x52` — the matrix itself says "writes are 0
+ *    device-qualified"). The same audit credits 9 read codecs that already
+ *    carry a physical-6 receipt (`sub:0x1F`, `0x20`, `0x21`, `0x2C`, `0x2E`,
+ *    `0x31`, `0x4C`, `0x4D`, `0x9B`), so the net IAQ delta is 21 -> 18.
+ *
+ * The decrease is an honest over-claim CORRECTION, not a capability loss: no
+ * row leaves `implemented`, no facet number changes, and every removed IAQ row
+ * is either receipt-less, write-only, or documented-wrong.
+ */
 const COVERAGE_FLOOR: Readonly<Record<Device, Readonly<Record<string, number>>>> = Object.freeze({
-  fm3: Object.freeze({ discovered: 120, implemented: 38, qualified: 37, implementedAndQualified: 21, libraryRecognizedNotEnabled: 10, physicalAndSemanticKnown: 30 }),
+  fm3: Object.freeze({ discovered: 120, implemented: 100, qualified: 37, implementedAndQualified: 18, libraryRecognizedNotEnabled: 16, physicalAndSemanticKnown: 30 }),
   fm9: Object.freeze({ discovered: 16, implemented: 14, qualified: 12, implementedAndQualified: 1, libraryRecognizedNotEnabled: 26, physicalAndSemanticKnown: 7 }),
   'axe-fx-iii': Object.freeze({ discovered: 23, implemented: 17, qualified: 5, implementedAndQualified: 2, libraryRecognizedNotEnabled: 26, physicalAndSemanticKnown: 2 }),
   am4: Object.freeze({ discovered: 49, implemented: 7, qualified: 0, implementedAndQualified: 0, libraryRecognizedNotEnabled: 0, physicalAndSemanticKnown: 0 }),
@@ -137,10 +166,26 @@ const COVERAGE_FLOOR: Readonly<Record<Device, Readonly<Record<string, number>>>>
 /**
  * Growth above the floor is allowed only with an evidence line. A raised ledger
  * must add `{ device, metric, evidence }` here (and the commit/report must state
- * the capture or artifact that justifies it). Empty today: package 19 added no
- * coverage claim.
+ * the capture or artifact that justifies it).
+ *
+ * Package 22 re-derives the FM3 implementation column from the code at
+ * `d66c839`; the floor is re-based to the same values, so these entries
+ * document the delta rather than unlock it.
  */
-const COVERAGE_GROWTH_EVIDENCE: ReadonlyArray<{ device: Device; metric: string; evidence: string }> = Object.freeze([]);
+const COVERAGE_GROWTH_EVIDENCE: ReadonlyArray<{ device: Device; metric: string; evidence: string }> = Object.freeze([
+  Object.freeze({
+    device: 'fm3',
+    metric: 'implemented',
+    evidence:
+      'FM3-COVERAGE-RECON.md §1/§3 (2026-11-29) @ d66c839: the 120-row TRUE column re-derives implemented 38 -> 100 from exported codec symbols already present in src/ (packages 1–19); the ledger under-counted, no new code or evidence was added',
+  }),
+  Object.freeze({
+    device: 'fm3',
+    metric: 'libraryRecognizedNotEnabled',
+    evidence:
+      'FM3-COVERAGE-RECON.md §1: recognized 10 -> 16 — 6 deliberate gates/simulator shapers move out of `missing`/`absent-from-impl-audit` and `sub:0x56` folds `blocked-pending-evidence` into the recognized bucket; no host codec is claimed',
+  }),
+]);
 
 /**
  * "Presence known, semantics unresolved" — the ONLY state disagreement allowed
@@ -148,6 +193,10 @@ const COVERAGE_GROWTH_EVIDENCE: ReadonlyArray<{ device: Device; metric: string; 
  * questions: the ledger records that the slot exists; the registry refuses to
  * score an operation whose identity is unresolved (C-01 / an undocumented
  * handler). The test requires the registry's `unknowns` list to explain it.
+ *
+ * Package 22 removed the FM3 `sub:0x9F` entry: U2 round 2 resolved C-01 (one
+ * handler on fw 13.00-beta-3), so the registry and the ledger now agree and the
+ * slot is no longer "presence known, semantics unresolved".
  */
 const PRESENCE_VS_SEMANTICS: ReadonlyArray<{
   device: Device;
@@ -156,13 +205,6 @@ const PRESENCE_VS_SEMANTICS: ReadonlyArray<{
   registry: 'unknown';
   reason: string;
 }> = Object.freeze([
-  Object.freeze({
-    device: 'fm3',
-    id: 'func:0x01/sub:0x9F',
-    coverage: 'supported',
-    registry: 'unknown',
-    reason: 'C-01 OPEN: the fn-1 sub 0x9F slot exists but its identity (preset header vs cab/IR record) is unresolved',
-  }),
   Object.freeze({
     device: 'vp4',
     id: 'func:0x1B',
@@ -216,7 +258,16 @@ const DECLARATIVE_SURFACE: ReadonlySet<string> = new Set(
     .map((id) => normalizeOperationId(id)),
 );
 
-/** Every `implemented-and-qualified` claim names a concrete exported symbol. */
+/**
+ * Every `implemented-and-qualified` claim names a concrete exported symbol.
+ *
+ * Package 22 added the nine IAQ rows the audit re-credited from `missing`
+ * (FM3-COVERAGE-RECON.md §6.3.4). Entries for rows that were DOWNGRADED out of
+ * IAQ are retained where the symbol is still the real one — an accurate anchor
+ * keeps case 6 stricter than the module fallback would be. The one exception is
+ * `sub:0x16`: its old anchor named the `func:0x0B` builder, so it is REPOINTED
+ * to the actual `0x16` symbol (spec §6.3.6) rather than left as a factual error.
+ */
 const SYMBOL_ANCHORS: Readonly<Record<string, { module: string; symbol: string }>> = Object.freeze({
   'fm3:func:0x03': { module: 'src/gen3/axe-fx-iii/setParam.ts', symbol: 'buildRequestPresetDump' },
   'fm3:func:0x08': { module: 'src/shared/firmware.ts', symbol: 'buildFirmwareVersionQuery' },
@@ -230,7 +281,7 @@ const SYMBOL_ANCHORS: Readonly<Record<string, { module: string; symbol: string }
   'fm3:func:0x43': { module: 'src/gen3/axe-fx-iii/setParam.ts', symbol: 'buildRequestEditBufferDump' },
   'fm3:func:0x64': { module: 'src/gen3/common/ack.ts', symbol: 'parseGen3Ack' },
   'fm3:func:0x01/sub:0x09': { module: 'src/gen3/axe-fx-iii/setParam.ts', symbol: 'buildSetParameter' },
-  'fm3:func:0x01/sub:0x16': { module: 'src/gen3/axe-fx-iii/setParam.ts', symbol: 'buildSetChannel' },
+  'fm3:func:0x01/sub:0x16': { module: 'src/gen3/axe-fx-iii/setParam.ts', symbol: 'buildSetChannelNativeUnverified' },
   'fm3:func:0x01/sub:0x19': { module: 'src/gen3/axe-fx-iii/telemetry.ts', symbol: 'buildBlockMonitorPoll' },
   'fm3:func:0x01/sub:0x23': { module: 'src/gen3/axe-fx-iii/telemetry.ts', symbol: 'buildGraphCurvePoll' },
   'fm3:func:0x01/sub:0x24': { module: 'src/gen3/axe-fx-iii/setParam.ts', symbol: 'buildSetScene' },
@@ -239,6 +290,15 @@ const SYMBOL_ANCHORS: Readonly<Record<string, { module: string; symbol: string }
   'fm3:func:0x01/sub:0x28': { module: 'src/gen3/axe-fx-iii/setParam.ts', symbol: 'buildRenamePreset' },
   'fm3:func:0x01/sub:0x32': { module: 'src/gen3/axe-fx-iii/setParam.ts', symbol: 'buildSetGridCell' },
   'fm3:func:0x01/sub:0x52': { module: 'src/gen3/axe-fx-iii/setParam.ts', symbol: 'buildSetParameterContinuous' },
+  'fm3:func:0x01/sub:0x1F': { module: 'src/gen3/axe-fx-iii/setParam.ts', symbol: 'buildRequestEnumLabel' },
+  'fm3:func:0x01/sub:0x20': { module: 'src/gen3/common/telemetry.ts', symbol: 'buildGridInputLevelPoll' },
+  'fm3:func:0x01/sub:0x21': { module: 'src/gen3/common/telemetry.ts', symbol: 'buildGridOutputLevelPoll' },
+  'fm3:func:0x01/sub:0x2C': { module: 'src/gen3/common/localReads.ts', symbol: 'buildCurrentSceneRead' },
+  'fm3:func:0x01/sub:0x2E': { module: 'src/gen3/common/statusRecord.ts', symbol: 'buildStatusRecordPoll' },
+  'fm3:func:0x01/sub:0x31': { module: 'src/gen3/common/localReads.ts', symbol: 'buildSelectorIndexRead' },
+  'fm3:func:0x01/sub:0x4C': { module: 'src/gen3/common/telemetry.ts', symbol: 'buildConnectorMeterPoll' },
+  'fm3:func:0x01/sub:0x4D': { module: 'src/gen3/common/telemetry.ts', symbol: 'buildControlInputPoll' },
+  'fm3:func:0x01/sub:0x9B': { module: 'src/gen3/common/telemetry.ts', symbol: 'buildCpuMutePoll' },
   'fm9:func:0x0C': { module: 'src/gen3/axe-fx-iii/setParam.ts', symbol: 'buildSetScene' },
   'axe-fx-iii:func:0x11': { module: 'src/gen3/axe-fx-iii/setParam.ts', symbol: 'buildSetTuner' },
   'axe-fx-iii:func:0x01/sub:0x52': { module: 'src/gen3/axe-fx-iii/setParam.ts', symbol: 'buildSetParameterContinuous' },
@@ -253,8 +313,23 @@ const MODULE_RULES: Readonly<Record<Device, ReadonlyArray<{ match: RegExp; modul
   fm3: Object.freeze([
     { match: /^func:0x03$|^func:0x7[789]$/, module: 'src/devices/gen3/presetDump.ts', reason: 'preset-dump stream parser/serializer' },
     { match: /^func:0x08$/, module: 'src/shared/firmware.ts', reason: 'firmware version query/parser' },
-    { match: /^func:0x12$|sub:0x(19|23)$/, module: 'src/gen3/axe-fx-iii/telemetry.ts', reason: 'telemetry / monitor / graph builders+parsers' },
+    { match: /^func:0x12$|sub:0x(10|19|23)$/, module: 'src/gen3/axe-fx-iii/telemetry.ts', reason: 'telemetry / monitor / graph / looper-control builders+parsers' },
     { match: /^func:0x64$/, module: 'src/gen3/common/ack.ts', reason: 'error/ACK parser' },
+    // Package 22: the modules that actually carry the re-credited FM3 codecs.
+    { match: /^func:0x00\/broadcast$/, module: 'src/shared/identify.ts', reason: 'identify broadcast builder + response parser' },
+    { match: /^func:0x04$/, module: 'src/gen3/common/funcWrites.ts', reason: 'SysEx re-emit builder + no-ack negative' },
+    { match: /^func:0x19$|^func:0x7[ABC]$/, module: 'src/devices/gen3/userCabDump.ts', reason: 'user-cab request/bank/group codec' },
+    { match: /^func:0x47$/, module: 'src/gen3/common/systemReads.ts', reason: 'identity request/reply builder+parser' },
+    { match: /^func:0x53$|^func:0x5[DEF]$|^func:0x6[ABC]$|^func:0x7[123]$/, module: 'src/gen3/common/transfer.ts', reason: 'transfer plans, chunk and footer payload builders' },
+    { match: /sub:0x(01|02|03|04|06|07|13|17|18|39|83)$/, module: 'src/gen3/common/blockReads.ts', reason: 'fn-1 block descriptor/type/name/flag read codecs' },
+    { match: /sub:0x00$/, module: 'src/gen3/common/typedReads.ts', reason: 'typed-value read request + reply parser (write half in writeOps)' },
+    { match: /sub:0x(0A|0B|0C|0D|0E|0F|12|70|81)$/, module: 'src/gen3/common/writeOps.ts', reason: 'typed write groups, scratch write, control-event action' },
+    { match: /sub:0x1[AB]$/, module: 'src/gen3/axe-fx-iii/readPolls.ts', reason: 'param-info / raw-param-value read builders' },
+    { match: /sub:0x(29|2A|2C|2D|31|7C)$/, module: 'src/gen3/common/localReads.ts', reason: 'local preset/scene/selector reads' },
+    { match: /sub:0x2E$/, module: 'src/gen3/common/statusRecord.ts', reason: 'status/grid record decode' },
+    { match: /sub:0x(20|21|4C|4D|79|9B)$/, module: 'src/gen3/common/telemetry.ts', reason: 'telemetry polls + parsers (grid levels, meters, ADC, CPU mute, instance flag)' },
+    { match: /sub:0x(69|6A|6B|6C|6D)$/, module: 'src/gen3/common/transferSession.ts', reason: 'transfer-session peek reads' },
+    { match: /sub:0x9F$/, module: 'src/gen3/common/presetHeader.ts', reason: '0x130 preset-header read codec' },
     { match: /./, module: 'src/gen3/axe-fx-iii/setParam.ts', reason: 'gen-3 fn-1 / parameter-plane builders+parsers' },
   ]),
   fm9: Object.freeze([
@@ -300,6 +375,24 @@ function implementationAnchor(device: Device, op: CoverageOperation): { module: 
   if (symbol !== undefined) return symbol;
   const rule = MODULE_RULES[device].find((r) => r.match.test(op.id));
   return rule ? { module: rule.module } : null;
+}
+
+/**
+ * Ledger group ids are not single-operation keys, so the registry cannot carry
+ * an assessment for them. `func:0x00/broadcast` is the only one today: the real
+ * 0x7F any-model broadcast form has a builder+parser (`src/shared/identify.ts`),
+ * but there is no registry slot to consult. That is "unassessed", not "unknown" —
+ * the same reading case 5 already applies to a missing entry. Every other id is
+ * normalized normally, so a malformed operation id still throws instead of
+ * silently passing.
+ */
+const LEDGER_GROUP_IDS: ReadonlySet<string> = new Set(['func:0x00/broadcast']);
+
+type AvailabilityEntry = (typeof DEVICE_PROFILES)[Device]['availability'][string];
+
+function registryAssessment(device: Device, id: string): AvailabilityEntry | undefined {
+  if (LEDGER_GROUP_IDS.has(id)) return undefined;
+  return DEVICE_PROFILES[device].availability[normalizeOperationId(id)];
 }
 
 function recompute(device: CoverageDevice): Record<string, number> {
@@ -430,10 +523,9 @@ cases.push(() => {
 // 5 ── truthfulness: unsupported needs a basis; implemented is never "unknown"
 cases.push(() => {
   for (const device of DEVICES) {
-    const profile = DEVICE_PROFILES[device];
     for (const op of LEDGER.devices[device].operations) {
       if (op.availability === 'confirmed-unsupported') {
-        const entry = profile.availability[normalizeOperationId(op.id)];
+        const entry = registryAssessment(device, op.id);
         assert(entry !== undefined, `${device}/${op.id}: coverage says confirmed-unsupported, the registry has no assessment (unknown != unsupported)`);
         assert(entry.state === 'confirmed-unsupported', `${device}/${op.id}: registry says ${entry.state}, coverage says confirmed-unsupported`);
         assert(
@@ -445,7 +537,7 @@ cases.push(() => {
         // Only an EXPLICIT registry assessment can contradict an implementation
         // claim; no entry means "unassessed" (the registry is not yet complete —
         // C10 remains), which is not the same statement as "unknown".
-        const explicit = DEVICE_PROFILES[device].availability[normalizeOperationId(op.id)];
+        const explicit = registryAssessment(device, op.id);
         if (explicit !== undefined) {
           assert(
             explicit.state !== 'unknown' && explicit.state !== 'discovery-blocked',
@@ -495,7 +587,7 @@ cases.push(() => {
   }
 });
 
-// 7 ── registry <-> ledger agreement, with the two named reconciliations
+// 7 ── registry <-> ledger agreement, with the named reconciliation
 cases.push(() => {
   const problems: string[] = [];
   for (const device of DEVICES) {

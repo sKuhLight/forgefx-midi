@@ -89,6 +89,10 @@ import { runSysExAssemblerTests, SYSEX_ASSEMBLER_CASE_COUNT } from './shared/sys
 import { runDevicesSmokeTests, DEVICES_SMOKE_CASE_COUNT } from './devices-smoke.test.js';
 import { runRegistryTests, REGISTRY_CASE_COUNT } from './core/registry/registry.test.js';
 import { runRegistrySchemaTests, REGISTRY_SCHEMA_CASE_COUNT } from './core/registry/schema.test.js';
+import { runNoFm3LeakTests, NO_FM3_LEAK_CASE_COUNT } from './core/registry/no-fm3-leak.test.js';
+import { runImportGraphTests, IMPORT_GRAPH_CASE_COUNT } from './core/registry/import-graph.test.js';
+import { runCoverageRegressionTests, COVERAGE_REGRESSION_CASE_COUNT } from './core/registry/coverage-regression.test.js';
+import { runGovernanceGateTests, GOVERNANCE_GATES_CASE_COUNT } from './core/registry/governance-gates.test.js';
 import { runPlaneGateTests, PLANE_GATE_CASE_COUNT } from './gen3/common/plane-gate.test.js';
 import { runOperationKeysTests, OPERATION_KEYS_CASE_COUNT } from './gen3/common/command-keys.test.js';
 import { runRecords, RECORDS_CASE_COUNT } from './cache/records.test.js';
@@ -335,6 +339,10 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `shared/sysexAssembler (${SYSEX_ASSEMBLER_CASE_COUNT} inbound-fragment cases)`, run: runSysExAssemblerTests },
   { name: `core/registry (${REGISTRY_CASE_COUNT} cases: profiles, throw-on-unknown, topology union, availability)`, run: runRegistryTests },
   { name: `core/registry/schema (${REGISTRY_SCHEMA_CASE_COUNT} cases: JSON-Schema validation + generation drift)`, run: runRegistrySchemaTests },
+  { name: `core/registry/no-fm3-leak (${NO_FM3_LEAK_CASE_COUNT} cases: 5 static rules — defaulted model byte, 4-row grid, FM3 catalogue import, FM3 wire fit, bare 0x11 compare)`, run: runNoFm3LeakTests },
+  { name: `core/registry/import-graph (${IMPORT_GRAPH_CASE_COUNT} cases: no gen3<->am4 imports, registry references catalogues only)`, run: runImportGraphTests },
+  { name: `core/registry/coverage-regression (${COVERAGE_REGRESSION_CASE_COUNT} cases: ledger recompute + floor + unsupported bases + implementation anchors + registry agreement + gap pins)`, run: runCoverageRegressionTests },
+  { name: `core/registry/governance-gates (${GOVERNANCE_GATES_CASE_COUNT} cases: C8/C3/C4/C5/C15/C16 suites registered, fixtures pinned)`, run: runGovernanceGateTests },
   { name: `gen3/common plane gate (${PLANE_GATE_CASE_COUNT} cases: AM4 0x15 refused on the gen-3 fn-1 path, shared transfer plane intact)`, run: runPlaneGateTests },
   { name: `gen3/common command keys (${OPERATION_KEYS_CASE_COUNT} cases: 13 namespace collisions + 9 device divergences, qualified keys)`, run: runOperationKeysTests },
   { name: `devices/smoke (${DEVICES_SMOKE_CASE_COUNT} descriptors, from dist)`, run: runDevicesSmokeTests },

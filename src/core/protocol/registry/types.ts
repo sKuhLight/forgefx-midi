@@ -128,6 +128,58 @@ export interface ParameterPlaneProfile {
   readonly evidence: EvidenceRef;
 }
 
+/**
+ * One begin/block/end triple on one device (W-CORE C5).
+ *
+ * The firmware of every device in this campaign implements the `⟨x⟩D/⟨x⟩E/⟨x⟩F`
+ * three-phase idiom with ONE shared begin/block/end handler set (FM3 `7D/7E/7F`;
+ * AM4 five triads sharing `0x80011194/0x80011134/0x8001110C`; VP4 four triads
+ * sharing `0x8000e7c8/…/0x8000e8d8`). The triples themselves are per-device data:
+ * a device that has no `5D/5E/5F` must not inherit one.
+ */
+export interface TransferTriadProfile {
+  /** Stable short id: `preset` · `system` · `block` · `user-cab` · `5d` · `60` · `6a` · `6d` · `71` · `7d`. */
+  readonly id: string;
+  /** Catalogued payload family; `unclassified` when the firmware gives no semantics. */
+  readonly payloadKind: string;
+  readonly begin: number;
+  readonly block: number;
+  readonly end: number;
+  readonly evidence: EvidenceRef;
+}
+
+/**
+ * Storage/transfer shape — the parameters the ONE transfer engine is instantiated
+ * with (W-CORE C5). Nothing here is defaulted: a fact the evidence does not pin
+ * is a `Fact<null>` plus an entry in the profile's `unknowns`.
+ */
+export interface TransferProfile {
+  readonly containerProfile: ContainerProfile;
+  /** Septets in one container block: 640 (P650) / 480 (P490). */
+  readonly blockSeptets: Fact<number | null>;
+  /** Septets of the container header payload: 8 (P650) / 5 (P490). */
+  readonly headerPayloadSeptets: Fact<number | null>;
+  /** What the header's declared count counts: P650 words, P490 bytes. */
+  readonly countUnit: Fact<'words' | 'bytes' | null>;
+  /** Container integrity rule: P650 CRC-32 trailer; no CRC-32 identified elsewhere. */
+  readonly integrity: Fact<'crc32' | 'none-identified' | null>;
+  /** Reassembly bound in bytes when the firmware establishes one (VP4 0x4000). */
+  readonly maxBytes: Fact<number | null>;
+  /** Result codes the device emits on an overflow, when observed (VP4 0x11/0x15). */
+  readonly overflowCodes: readonly number[];
+  /** Chunk-family triads — C5's list (upload/packed/word/firmware). */
+  readonly triads: readonly TransferTriadProfile[];
+  /** Restore families with their own trio (preset / system / block / user-cab). */
+  readonly restoreFamilies: readonly TransferTriadProfile[];
+  /** Triads the build proves ABSENT — gate, never inherit from a sibling device. */
+  readonly absentTriads: readonly { readonly begin: number; readonly basis: string }[];
+  /** Is the `0x64` ack model byte observed on this build? (`observed` gates execution.) */
+  readonly ackModel: Fact<'observed' | 'partial' | 'unknown'>;
+  /** Is the commit/end finalisation characterised well enough to write? */
+  readonly finalization: Fact<'settled' | 'partial' | 'unknown'>;
+  readonly evidence: EvidenceRef;
+}
+
 export interface LimitProfile {
   readonly presetSlots: Fact<number | null>;
   readonly scenes: Fact<number | null>;
@@ -223,11 +275,11 @@ export interface DeviceProfile {
   readonly generationVerdict: Fact<string>;
   readonly discovery: DiscoveryProfile;
   readonly transport: TransportProfile;
+  readonly transfer: TransferProfile;
   readonly parameterPlane: ParameterPlaneProfile;
   readonly topology: Topology;
   readonly limits: LimitProfile;
-  readonly blocks: BlockProfile;
-  readonly catalogue: CatalogueProfile;
+  readonly blocks: BlockProfile;  readonly catalogue: CatalogueProfile;
   readonly telemetry: TelemetryProfile;
   /** Namespace-qualified operation id (`func:0x5D`, `func:0x01/sub:0x2E`, …) → availability. */
   readonly availability: Readonly<Record<string, AvailabilityEntry>>;

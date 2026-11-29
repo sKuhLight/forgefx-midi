@@ -385,8 +385,39 @@
       "storage": {
         "containerCodec": {
           "name": "pack8to7-msb",
-          "integrity": "no CRC-32 identified"
+          "blockSeptets": 480,
+          "integrity": "none-identified"
         },
+        "transferTriads": [
+          {
+            "begin": "0x77",
+            "block": "0x78",
+            "end": "0x79",
+            "payloadKind": "preset-body",
+            "evidence": "Offline-validated"
+          },
+          {
+            "begin": "0x5D",
+            "block": "0x5E",
+            "end": "0x5F",
+            "payloadKind": "dynacab-container",
+            "evidence": "Statically-identified"
+          },
+          {
+            "begin": "0x6D",
+            "block": "0x6E",
+            "end": "0x6F",
+            "payloadKind": "usb-firmware-container",
+            "evidence": "Statically-identified"
+          },
+          {
+            "begin": "0x7D",
+            "block": "0x7E",
+            "end": "0x7F",
+            "payloadKind": "dsp-firmware-container",
+            "evidence": "Statically-identified"
+          }
+        ],
         "evidence": "Offline-validated"
       },
       "operations": {
@@ -870,9 +901,68 @@
       "storage": {
         "containerCodec": {
           "name": "pack5to4-lsb",
-          "integrity": "CRC-32 trailer"
+          "blockSeptets": 640,
+          "integrity": "crc32"
         },
-        "evidence": "Physical-device-validated"
+        "transferTriads": [
+          {
+            "begin": "0x77",
+            "block": "0x78",
+            "end": "0x79",
+            "payloadKind": "preset-body",
+            "evidence": "Offline-validated"
+          },
+          {
+            "begin": "0x51",
+            "block": "0x52",
+            "end": "0x53",
+            "payloadKind": "system-body",
+            "evidence": "Offline-validated"
+          },
+          {
+            "begin": "0x74",
+            "block": "0x75",
+            "end": "0x76",
+            "payloadKind": "block-page",
+            "evidence": "Statically-identified"
+          },
+          {
+            "begin": "0x7A",
+            "block": "0x7B",
+            "end": "0x7C",
+            "payloadKind": "cab-record",
+            "evidence": "Offline-validated"
+          },
+          {
+            "begin": "0x5D",
+            "block": "0x5E",
+            "end": "0x5F",
+            "payloadKind": "packed-upload",
+            "evidence": "Statically-identified"
+          },
+          {
+            "begin": "0x6A",
+            "block": "0x6B",
+            "end": "0x6C",
+            "payloadKind": "word-upload",
+            "evidence": "Statically-identified"
+          },
+          {
+            "begin": "0x71",
+            "block": "0x72",
+            "end": "0x73",
+            "payloadKind": "word-upload",
+            "evidence": "Statically-identified"
+          },
+          {
+            "begin": "0x7D",
+            "block": "0x7E",
+            "end": "0x7F",
+            "payloadKind": "firmware-container",
+            "evidence": "Statically-identified"
+          }
+        ],
+        "evidence": "Offline-validated"
       },
       "operations": {
         "func:0x01": {
@@ -1535,8 +1625,25 @@
       "storage": {
         "containerCodec": {
           "name": "pack5to4-lsb",
-          "integrity": "CRC-32 trailer"
+          "blockSeptets": 640,
+          "integrity": "crc32"
         },
+        "transferTriads": [
+          {
+            "begin": "0x77",
+            "block": "0x78",
+            "end": "0x79",
+            "payloadKind": "preset-body",
+            "evidence": "Offline-validated"
+          },
+          {
+            "begin": "0x7D",
+            "block": "0x7E",
+            "end": "0x7F",
+            "payloadKind": "firmware-container",
+            "evidence": "Statically-identified"
+          }
+        ],
         "evidence": "Offline-validated"
       },
       "operations": {
@@ -2032,9 +2139,40 @@
       "storage": {
         "containerCodec": {
           "name": "pack8to7-msb",
-          "integrity": "no CRC-32 identified"
+          "blockSeptets": 480,
+          "integrity": "none-identified"
         },
-        "evidence": "Offline-validated"
+        "transferTriads": [
+          {
+            "begin": "0x60",
+            "block": "0x61",
+            "end": "0x62",
+            "payloadKind": "unclassified",
+            "evidence": "Statically-identified"
+          },
+          {
+            "begin": "0x6A",
+            "block": "0x6B",
+            "end": "0x6C",
+            "payloadKind": "unclassified",
+            "evidence": "Statically-identified"
+          },
+          {
+            "begin": "0x71",
+            "block": "0x72",
+            "end": "0x73",
+            "payloadKind": "unclassified",
+            "evidence": "Statically-identified"
+          },
+          {
+            "begin": "0x7D",
+            "block": "0x7E",
+            "end": "0x7F",
+            "payloadKind": "firmware-container",
+            "evidence": "Statically-identified"
+          }
+        ],
+        "evidence": "Statically-identified"
       },
       "operations": {
         "func:0x01": {
@@ -2390,6 +2528,12 @@
           "what": "typecode 180-slot / 31-slot selector semantics",
           "closingEvidence": "a definition walk against VP4 hardware",
           "hazardIfGuessed": "selector values mapped as sub-ops would mis-dispatch"
+        },
+        {
+          "state": "unknown",
+          "what": "transfer-family payload semantics (60/6A/71/7D) and the commit finalisation: the four triads share three handlers, the block bodies are undecoded",
+          "closingEvidence": "a VP4 transfer capture (start/data/end)",
+          "hazardIfGuessed": "the wrong field map staged before an irreversible commit"
         }
       ]
     },
@@ -2570,9 +2714,47 @@
       "storage": {
         "containerCodec": {
           "name": "pack8to7-msb",
-          "integrity": "no CRC-32 identified"
+          "blockSeptets": 480,
+          "integrity": "none-identified"
         },
-        "evidence": "Offline-validated"
+        "transferTriads": [
+          {
+            "begin": "0x5D",
+            "block": "0x5E",
+            "end": "0x5F",
+            "payloadKind": "unclassified",
+            "evidence": "Statically-identified"
+          },
+          {
+            "begin": "0x60",
+            "block": "0x61",
+            "end": "0x62",
+            "payloadKind": "unclassified",
+            "evidence": "Statically-identified"
+          },
+          {
+            "begin": "0x6A",
+            "block": "0x6B",
+            "end": "0x6C",
+            "payloadKind": "unclassified",
+            "evidence": "Statically-identified"
+          },
+          {
+            "begin": "0x71",
+            "block": "0x72",
+            "end": "0x73",
+            "payloadKind": "unclassified",
+            "evidence": "Statically-identified"
+          },
+          {
+            "begin": "0x7D",
+            "block": "0x7E",
+            "end": "0x7F",
+            "payloadKind": "firmware-container",
+            "evidence": "Statically-identified"
+          }
+        ],
+        "evidence": "Statically-identified"
       },
       "operations": {
         "func:0x01": {
@@ -2806,6 +2988,12 @@
           "what": "any telemetry/monitor op",
           "closingEvidence": "an AM4 monitor capture",
           "hazardIfGuessed": "a meter path could be presented as live"
+        },
+        {
+          "state": "unknown",
+          "what": "transfer-family payload semantics (5D/60/6A/71/7D) and the restore families (0x51-0x53/0x74-0x7C): only the shared begin/block/end handlers and the live func numbers are proven",
+          "closingEvidence": "an AM4 transfer capture",
+          "hazardIfGuessed": "a guessed field map would stage the wrong bytes into an irreversible write"
         }
       ]
     }

@@ -295,9 +295,22 @@ function deviceEntry(profile: DeviceProfile): Json {
     storage: {
       containerCodec: {
         name: profile.transport.containerProfile === 'P650' ? 'pack5to4-lsb' : profile.transport.containerProfile === 'P490' ? 'pack8to7-msb' : 'unknown',
-        integrity: profile.transport.containerProfile === 'P650' ? 'CRC-32 trailer' : 'no CRC-32 identified',
+        ...(profile.transfer.blockSeptets.v !== null
+          ? { blockSeptets: profile.transfer.blockSeptets.v }
+          : {}),
+        integrity: profile.transfer.integrity.v ?? 'unknown',
       },
-      evidence: profile.transport.evidence.e,
+      transferTriads: [
+        ...profile.transfer.restoreFamilies,
+        ...profile.transfer.triads,
+      ].map((triad) => ({
+        begin: '0x' + triad.begin.toString(16).toUpperCase().padStart(2, '0'),
+        block: '0x' + triad.block.toString(16).toUpperCase().padStart(2, '0'),
+        end: '0x' + triad.end.toString(16).toUpperCase().padStart(2, '0'),
+        payloadKind: triad.payloadKind,
+        evidence: triad.evidence.e,
+      })),
+      evidence: profile.transfer.evidence.e,
     },
     operations,
     restrictions: profile.restrictions.map((r) => ({ ...r })),

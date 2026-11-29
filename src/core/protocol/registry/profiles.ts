@@ -16,6 +16,7 @@ import type {
   EvidenceClass,
   EvidenceRef,
   Fact,
+  TransferTriadProfile,
 } from './types.js';
 
 // ── small builders ───────────────────────────────────────────────────────────
@@ -52,6 +53,24 @@ function av(
 }
 
 const CHANNELS_ABCD = Object.freeze(['A', 'B', 'C', 'D'] as const);
+
+/** One begin/block/end triple (C5). Evidence is per triple, never family-wide. */
+function triad(
+  id: string,
+  payloadKind: string,
+  funcs: readonly [number, number, number],
+  e: EvidenceClass,
+  src: string,
+): TransferTriadProfile {
+  return Object.freeze({
+    id,
+    payloadKind,
+    begin: funcs[0],
+    block: funcs[1],
+    end: funcs[2],
+    evidence: ev(e, false, src),
+  });
+}
 
 /** Recursively freeze a profile so a consumer cannot mutate a shared fact. */
 function deepFreeze<T>(value: T): T {
@@ -104,6 +123,31 @@ const FM3: DeviceProfile = {
     timeoutMs: fact(3000, 'Physical-device-validated', true, 'SPEC §transport.session'),
     unsolicitedTraffic: fact('none', 'Physical-device-validated', true, 'DP §2.7 (5 s passive listen = 0 bytes)'),
     evidence: ev('Physical-device-validated', true, 'SPEC §transport.per_device.fm3; DP §2.1'),
+  },
+  transfer: {
+    containerProfile: 'P650',
+    blockSeptets: fact(640, 'Offline-validated', false, 'SPEC §codecs.fw_container_5of4 (650 B frame = 10 + 5 x 128 septets)'),
+    headerPayloadSeptets: fact(8, 'Offline-validated', false, 'SPEC §codecs.fw_container_5of4 (header payload: [0] version, [4..7] word count)'),
+    countUnit: fact('words', 'Offline-validated', false, 'SPEC §codecs.fw_container_5of4; the preset/system fixtures count u16 words'),
+    integrity: fact('crc32', 'Offline-validated', false, 'SPEC §codecs.fw_container_5of4 (CRC-32 trailer)'),
+    maxBytes: fact(null, 'Blocked/Unresolved', false, 'no FM3 container reassembly bound is stated in the artifacts'),
+    overflowCodes: Object.freeze([]),
+    triads: Object.freeze([
+      triad('5d', 'packed-upload', [0x5d, 0x5e, 0x5f], 'Statically-identified', 'SPEC §namespaces (chunked upload 0x5D/0x5E/0x5F)'),
+      triad('6a', 'word-upload', [0x6a, 0x6b, 0x6c], 'Statically-identified', 'SPEC §namespaces (word upload 0x6A/0x6B/0x6C)'),
+      triad('71', 'word-upload', [0x71, 0x72, 0x73], 'Statically-identified', 'SPEC §namespaces (word upload 0x71/0x72/0x73)'),
+      triad('7d', 'firmware-container', [0x7d, 0x7e, 0x7f], 'Statically-identified', 'SPEC §namespaces (firmware 0x7D/0x7E/0x7F)'),
+    ]),
+    restoreFamilies: Object.freeze([
+      triad('preset', 'preset-body', [0x77, 0x78, 0x79], 'Offline-validated', 'package-11 preset bank-A fixture round-trip'),
+      triad('system', 'system-body', [0x51, 0x52, 0x53], 'Offline-validated', 'package-11 system+gb+fc fixture round-trip'),
+      triad('block', 'block-page', [0x74, 0x75, 0x76], 'Statically-identified', 'SPEC; D-09 head reconciled, the restore page field stays unpinned'),
+      triad('user-cab', 'cab-record', [0x7a, 0x7b, 0x7c], 'Offline-validated', 'package-11 user-cab bank fixture round-trip'),
+    ]),
+    absentTriads: Object.freeze([]),
+    ackModel: fact('observed', 'Physical-device-validated', true, 'SPEC §errorCodes (… model 0x11, 0x64, echoed func, code …)'),
+    finalization: fact('partial', 'Offline-validated', false, 'preset/system/cab footers round-trip offline; 0x5F/0x6C/0x73 finalisation unresolved'),
+    evidence: ev('Offline-validated', false, 'SPEC §codecs; DP §2.5; package-11 fixture round-trips'),
   },
   parameterPlane: {
     kind: 'gen3-subop',
@@ -234,6 +278,25 @@ const FM9: DeviceProfile = {
     unsolicitedTraffic: fact('yes', 'Statically-identified', false, 'DP §3.7 (0x74/0x75/0x76 burst on front-panel edits)'),
     evidence: ev('Offline-validated', false, 'X-FM9 §1; G-FM9 §1.2'),
   },
+  transfer: {
+    containerProfile: 'P650',
+    blockSeptets: fact(640, 'Offline-validated', false, 'X-FM9 §1 (decodes byte-identically with the FM3 codec at model 0x12)'),
+    headerPayloadSeptets: fact(8, 'Offline-validated', false, 'inherited P650 header shape; only the dump header 0x77 payload was observed'),
+    countUnit: fact('words', 'Offline-validated', false, 'P650 container law (X-FM9 §1); preset dump declares u16 words'),
+    integrity: fact('crc32', 'Offline-validated', false, 'X-FM9 §1 (P650 CRC-32 trailer)'),
+    maxBytes: fact(null, 'Blocked/Unresolved', false, 'no FM9 container reassembly bound is stated'),
+    overflowCodes: Object.freeze([]),
+    triads: Object.freeze([
+      triad('7d', 'firmware-container', [0x7d, 0x7e, 0x7f], 'Statically-identified', 'P-FM9 §6 item 1 — the only triple evidenced on FM9 (0x5D/0x6A/0x71 are NOT evidenced and must not be inherited from FM3)'),
+    ]),
+    restoreFamilies: Object.freeze([
+      triad('preset', 'preset-body', [0x77, 0x78, 0x79], 'Offline-validated', 'DP §3.5 (preset dump read shape verified); no write receipt'),
+    ]),
+    absentTriads: Object.freeze([]),
+    ackModel: fact('unknown', 'Blocked/Unresolved', false, 'P-FM9 §6 item 4 — two error strings located, the 0x64 carrying frame is not observed (D-23)'),
+    finalization: fact('unknown', 'Blocked/Unresolved', false, 'P-FM9 §6 — no commit/end handler was decoded'),
+    evidence: ev('Offline-validated', false, 'X-FM9 §1; DP §3.5'),
+  },
   parameterPlane: {
     kind: 'gen3-subop',
     readWriteSelector: 'inherited sub-op model; independently proven only on the continuous path',
@@ -357,6 +420,27 @@ const AXE_FX_III: DeviceProfile = {
     unsolicitedTraffic: fact('yes', 'Statically-identified', false, 'DP §4.7 (0x74 burst on front-panel edits)'),
     evidence: ev('Offline-validated', false, 'G-III §2.1; P-III §2.1'),
   },
+  transfer: {
+    containerProfile: 'P490',
+    blockSeptets: fact(480, 'Offline-validated', false, 'G-III §2.1; X-III §2-3 (5/5 size identity)'),
+    headerPayloadSeptets: fact(5, 'Offline-validated', false, 'X-III §2 (5-septet header: [0]=0, [1..4] total byte count)'),
+    countUnit: fact('bytes', 'Offline-validated', false, 'X-III §2 (P490 header counts raw bytes, not words)'),
+    integrity: fact('none-identified', 'Offline-validated', false, 'G-III §2.1; X-III §2 (no CRC-32 identified)'),
+    maxBytes: fact(null, 'Blocked/Unresolved', false, 'no III container reassembly bound is stated'),
+    overflowCodes: Object.freeze([]),
+    triads: Object.freeze([
+      triad('5d', 'dynacab-container', [0x5d, 0x5e, 0x5f], 'Statically-identified', 'P-III §2.1 (0x5D/0x5E/0x5F DynaCab pack)'),
+      triad('6d', 'usb-firmware-container', [0x6d, 0x6e, 0x6f], 'Statically-identified', 'P-III §2.1 (0x6D/0x6E/0x6F USB firmware)'),
+      triad('7d', 'dsp-firmware-container', [0x7d, 0x7e, 0x7f], 'Statically-identified', 'P-III §2.1 (0x7D/0x7E/0x7F DSP firmware)'),
+    ]),
+    restoreFamilies: Object.freeze([
+      triad('preset', 'preset-body', [0x77, 0x78, 0x79], 'Offline-validated', 'DP §4.5 (preset dump 1 + 16 x 0x78 + 1); no write receipt'),
+    ]),
+    absentTriads: Object.freeze([]),
+    ackModel: fact('unknown', 'Blocked/Unresolved', false, 'P-III §5 — not one error frame exists on disk, so the 0x64 model/format is unknown'),
+    finalization: fact('unknown', 'Blocked/Unresolved', false, 'P-III §3 — the host parser is not in any artifact; no end-handler semantics'),
+    evidence: ev('Offline-validated', false, 'G-III §2.1; X-III §2-3'),
+  },
   parameterPlane: {
     kind: 'gen3-subop',
     readWriteSelector: 'sub-op + request shape (0x52 continuous set, 0x09 typed set)',
@@ -468,6 +552,29 @@ const AM4: DeviceProfile = {
     unsolicitedTraffic: fact('unknown', 'Blocked/Unresolved', false, 'no AM4 capture'),
     evidence: ev('Offline-validated', false, 'X-AM4 §2; G-AM4 §2.2'),
   },
+  transfer: {
+    containerProfile: 'P490',
+    blockSeptets: fact(480, 'Offline-validated', false, 'X-AM4 §2 (7,159 frames, 480 septets)'),
+    headerPayloadSeptets: fact(5, 'Offline-validated', false, 'X-AM4 §2 (continuous 7-bit MSB-first stream, 5-septet header)'),
+    countUnit: fact('bytes', 'Offline-validated', false, 'X-AM4 §2 (P490 header counts raw bytes)'),
+    integrity: fact('none-identified', 'Offline-validated', false, 'G-AM4 §2.2 (no CRC-32 identified)'),
+    maxBytes: fact(null, 'Blocked/Unresolved', false, 'no AM4 container reassembly bound is stated'),
+    overflowCodes: Object.freeze([]),
+    triads: Object.freeze([
+      triad('5d', 'unclassified', [0x5d, 0x5e, 0x5f], 'Statically-identified', 'P-AM4 §3 (five triads share begin 0x80011194 / block 0x80011134 / end 0x8001110C; payload semantics not decoded)'),
+      triad('60', 'unclassified', [0x60, 0x61, 0x62], 'Statically-identified', 'P-AM4 §3 (same shared handlers)'),
+      triad('6a', 'unclassified', [0x6a, 0x6b, 0x6c], 'Statically-identified', 'P-AM4 §3 (same shared handlers)'),
+      triad('71', 'unclassified', [0x71, 0x72, 0x73], 'Statically-identified', 'P-AM4 §3 (same shared handlers)'),
+      triad('7d', 'firmware-container', [0x7d, 0x7e, 0x7f], 'Statically-identified', 'P-AM4 §3 (same shared handlers; the update path is not a separate bootloader mode)'),
+    ]),
+    restoreFamilies: Object.freeze([]),
+    absentTriads: Object.freeze([
+      { begin: 0x6d, basis: 'P-AM4 §2: 0x6D/0x6E/0x6F are rejected before dispatch (0x7FFE3C1C path)' },
+    ]),
+    ackModel: fact('unknown', 'Statically-identified', false, 'P-AM4 §2/§5 — numeric status (bad checksum = 1); the 0x64 carrying frame is not observed'),
+    finalization: fact('unknown', 'Blocked/Unresolved', false, 'P-AM4 §3/§7 — the shared end handler 0x8001110C is located, its finalisation is not decoded'),
+    evidence: ev('Statically-identified', false, 'P-AM4 §3 (transfer triad table); G-AM4 §2.2'),
+  },
   parameterPlane: {
     kind: 'am4-action-header',
     readWriteSelector:
@@ -535,6 +642,7 @@ const AM4: DeviceProfile = {
     { state: 'unknown', what: 'action namespace semantics (0x02-0x1B)', closingEvidence: 'an AM4 capture sweeping action codes', hazardIfGuessed: 'a guessed SET/INCR/DECR could corrupt state' },
     { state: 'unknown', what: 'preset slot count, scene count, channel count', closingEvidence: 'AM4 hardware capture / editor cache field map', hazardIfGuessed: 'invented counts would mis-address presets' },
     { state: 'unknown', what: 'any telemetry/monitor op', closingEvidence: 'an AM4 monitor capture', hazardIfGuessed: 'a meter path could be presented as live' },
+    { state: 'unknown', what: 'transfer-family payload semantics (5D/60/6A/71/7D) and the restore families (0x51-0x53/0x74-0x7C): only the shared begin/block/end handlers and the live func numbers are proven', closingEvidence: 'an AM4 transfer capture', hazardIfGuessed: 'a guessed field map would stage the wrong bytes into an irreversible write' },
   ]),
 };
 
@@ -577,6 +685,29 @@ const VP4: DeviceProfile = {
     oneRequestInFlight: fact(null, 'Blocked/Unresolved', false, 'no VP4 capture'),
     unsolicitedTraffic: fact('none', 'Hypothesis', false, 'P-VP4 §7 — static-only; absence of an unsolicited path is weaker than a positive find'),
     evidence: ev('Offline-validated', false, 'X-VP4 §2; G-VP4 §D1'),
+  },
+  transfer: {
+    containerProfile: 'P490',
+    blockSeptets: fact(480, 'Offline-validated', false, 'X-VP4 §2 (480 septets = 420 payload bytes, block prefix "60 03")'),
+    headerPayloadSeptets: fact(5, 'Offline-validated', false, 'X-VP4 §2 (header payload "00 7c 74 0e 01")'),
+    countUnit: fact('bytes', 'Offline-validated', false, 'P490 container law; the block prefix declares 480 septets little-endian base-128'),
+    integrity: fact('none-identified', 'Offline-validated', false, 'G-VP4 §D1; X-VP4 §2 (no CRC-32 identified)'),
+    maxBytes: fact(0x4000, 'Statically-identified', false, 'P-VP4 §6 (cmp r1,#0x4000 reassembly bound; 2 KiB packet cmp r3,#0x800)'),
+    overflowCodes: Object.freeze([0x11, 0x15]),
+    triads: Object.freeze([
+      triad('60', 'unclassified', [0x60, 0x61, 0x62], 'Statically-identified', 'P-VP4 §6 (start 0x8000e7c8, data in-line 0x80010d74, end 0x8000e8d8; payload semantics not decoded)'),
+      triad('6a', 'unclassified', [0x6a, 0x6b, 0x6c], 'Statically-identified', 'P-VP4 §6 (same three handlers)'),
+      triad('71', 'unclassified', [0x71, 0x72, 0x73], 'Statically-identified', 'P-VP4 §6 (same three handlers)'),
+      triad('7d', 'firmware-container', [0x7d, 0x7e, 0x7f], 'Statically-identified', 'P-VP4 §6 (same generic engine; not a separate bootloader mode)'),
+    ]),
+    restoreFamilies: Object.freeze([]),
+    absentTriads: Object.freeze([
+      { begin: 0x5d, basis: 'P-VP4 §6/§9: slot 0x5D is the error-5 default; 0x60/0x61/0x62 replaces it' },
+      { begin: 0x6d, basis: 'P-VP4 §9: 0x6D/0x6E/0x6F are dropped before dispatch' },
+    ]),
+    ackModel: fact('partial', 'Statically-identified', false, 'P-VP4 §3 (frame shape + six-code vocabulary located; 0x64 is outbound-only and its handler is not decoded)'),
+    finalization: fact('unknown', 'Blocked/Unresolved', false, 'P-VP4 §10 — end handler 0x8000e8d8 located, body undecoded'),
+    evidence: ev('Statically-identified', false, 'P-VP4 §6 (four triads, three handlers); X-VP4 §2'),
   },
   parameterPlane: {
     kind: 'vp4-length-header',
@@ -659,6 +790,7 @@ const VP4: DeviceProfile = {
     { state: 'unknown', what: 'top-level func 0x1B semantics (handler 0x8000f2dc)', closingEvidence: 'a targeted 0x1B capture or a handler-body disassembly', hazardIfGuessed: 'unknown VP4-only operation treated as benign' },
     { state: 'unknown', what: 'preset slot count', closingEvidence: 'a VP4 preset-select capture', hazardIfGuessed: 'invented slots would refuse valid locations' },
     { state: 'unknown', what: 'typecode 180-slot / 31-slot selector semantics', closingEvidence: 'a definition walk against VP4 hardware', hazardIfGuessed: 'selector values mapped as sub-ops would mis-dispatch' },
+    { state: 'unknown', what: 'transfer-family payload semantics (60/6A/71/7D) and the commit finalisation: the four triads share three handlers, the block bodies are undecoded', closingEvidence: 'a VP4 transfer capture (start/data/end)', hazardIfGuessed: 'the wrong field map staged before an irreversible commit' },
   ]),
 };
 

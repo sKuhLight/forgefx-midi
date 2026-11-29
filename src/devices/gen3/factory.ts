@@ -390,6 +390,7 @@ export function createModernFractalDescriptor(config: FractalModernConfig): Devi
       catalog,
       shape: {
         id: config.id,
+        slot_model: isGrid ? 'grid' : 'linear',
         grid: config.grid,
         slot_count: config.slot_count,
         scene_count: config.scene_count,

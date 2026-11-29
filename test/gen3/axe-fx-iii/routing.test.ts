@@ -23,10 +23,11 @@
  *   cs (CONNECT):    (0xA0 ^ b21 ^ b22 ^ b23) & 7F  [FM9];  (0xA2 ^ b21 ^ b22 ^ b23) & 7F [III]
  *   cs (DISCONNECT): (0xA3 ^ b21 ^ b22 ^ b23) & 7F  [FM9];  (0xA1 ^ b21 ^ b22 ^ b23) & 7F [III]
  *
- * The codec is shared across III/FM9/VP4 (same fn+sub). FM3 uses the same
- * codec family with a different 4-row baseline/mod-4 formula, now decoded and
- * byte-confirmed (FM3-Edit loopMIDI, 2026-06-05) and golden-tested below; only
- * a 3-row grid still throws.
+ * The codec is shared across III/FM9; FM3 uses the same codec family with a
+ * different 4-row baseline/mod-4 formula, now decoded and byte-confirmed
+ * (FM3-Edit loopMIDI, 2026-06-05) and golden-tested below; only a 3-row grid
+ * still throws. VP4 (model 0x14) has NO grid at all — it is a serial 4-slot
+ * chain, so both grid builders refuse it (W-CORE C6/C13).
  */
 import { createModernFractalCodec, ROUTING_OP_CONNECT, ROUTING_OP_DISCONNECT } from '../../../src/gen3/axe-fx-iii/index.js';
 
@@ -265,11 +266,10 @@ cases.push(() => {
     `FM3 r1c2→r1c3 (row-1 even-col, now works): [${hexStr(got)}]`);
 });
 
-// ─── Model byte smoke: all gen-3 devices produce well-formed frames ───────────
+// ─── Model byte smoke: the grid devices produce well-formed frames ───────────
 
-// Case 16: VP4 (0x14) routing frames are not hardware-validated but must
-// have correct header, model byte, and checksum. FM3 (0x11) is excluded
-// here because its 4-row formula is gated by the rows≠6 guard.
+// Case 16: III/FM3/FM9 routing frames must have correct header, model byte and
+// checksum. VP4 is NOT in this list: it has no grid (see the refusal case below).
 function isWellFormed(bytes: number[], model: number): boolean {
   if (bytes[0] !== 0xf0 || bytes[bytes.length - 1] !== 0xf7) return false;
   if (bytes[1] !== 0x00 || bytes[2] !== 0x01 || bytes[3] !== 0x74 || bytes[4] !== model) return false;
@@ -277,7 +277,7 @@ function isWellFormed(bytes: number[], model: number): boolean {
   for (let i = 0; i < bytes.length - 2; i++) x ^= bytes[i];
   return (x & 0x7f) === bytes[bytes.length - 2];
 }
-for (const [name, mb, rows] of [['III', 0x10, 6], ['FM3', 0x11, 4], ['FM9', 0x12, 6], ['VP4', 0x14, 6]] as const) {
+for (const [name, mb, rows] of [['III', 0x10, 6], ['FM3', 0x11, 4], ['FM9', 0x12, 6]] as const) {
   const nameCopy = name;
   const mbCopy = mb;
   const rowsCopy = rows;
@@ -290,6 +290,36 @@ for (const [name, mb, rows] of [['III', 0x10, 6], ['FM3', 0x11, 4], ['FM9', 0x12
     assert(frame[6] === 0x35, `${nameCopy} sub-action should be 0x35`);
   });
 }
+
+// VP4 (0x14) and AM4 (0x15) have a serial slot chain, no grid. Both grid
+// builders must refuse them — and refusal must win over the 6-row default,
+// whether it is expressed by the model byte or by the profile's slot_model.
+cases.push(() => {
+  for (const model of [0x14, 0x15] as const) {
+    for (const build of [
+      () => createModernFractalCodec(model).buildSetGridRouting({ srcRow: 2, srcCol: 1, destRow: 2 }),
+      () => createModernFractalCodec(model).buildSetGridCell({ row: 1, col: 1, blockId: 37 }),
+    ]) {
+      let threw = false;
+      try { build(); } catch (err) {
+        threw = /no grid/.test(err instanceof Error ? err.message : String(err));
+      }
+      assert(threw, `model 0x${model.toString(16)}: grid builder must throw "no grid"`);
+    }
+  }
+});
+cases.push(() => {
+  for (const build of [
+    () => createModernFractalCodec(0x10).buildSetGridRouting({ srcRow: 2, srcCol: 1, destRow: 2, slotModel: 'linear' }),
+    () => createModernFractalCodec(0x10).buildSetGridCell({ row: 1, col: 1, blockId: 37, slotModel: 'linear' }),
+  ]) {
+    let threw = false;
+    try { build(); } catch (err) {
+      threw = /slot_model='linear'/.test(err instanceof Error ? err.message : String(err));
+    }
+    assert(threw, 'slot_model=linear must throw on a grid builder');
+  }
+});
 
 // ─── Refusal tests ────────────────────────────────────────────────────────────
 

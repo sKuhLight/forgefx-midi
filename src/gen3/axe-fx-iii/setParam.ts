@@ -947,6 +947,38 @@ export function assembleGen3BlockBulkRead(
 const GRID_INSERT_SUB_ACTION = 0x32;
 
 /**
+ * Model bytes whose topology is a serial slot chain, not a 2-D grid. VP4
+ * (0x14) and AM4 (0x15) have no row dimension at all, so a grid builder is
+ * meaningless for them: any call is a programming error, not a fallback case
+ * (W-CORE C6/C13, `multidevice/core/DEHARDCODE-REQUIREMENTS.md` §12). The
+ * check lives here, in the wire builder, so it also covers callers that
+ * bypass the device writer.
+ */
+const LINEAR_TOPOLOGY_MODEL_BYTES: ReadonlySet<number> = new Set([0x14, 0x15]);
+
+/** Throw when a grid builder is reached by a device/topology that has no grid. */
+function assertGridTopology(
+  what: string,
+  modelByte: number,
+  slotModel: 'grid' | 'linear' | undefined,
+): void {
+  if (slotModel === 'linear') {
+    throw new Error(
+      `${what}: called with slot_model='linear'. This device has a serial slot chain and ` +
+        'no grid, so it has no row/column cell to address (W-CORE C6/C13).',
+    );
+  }
+  if (LINEAR_TOPOLOGY_MODEL_BYTES.has(modelByte)) {
+    const name = modelByte === 0x14 ? 'VP4' : 'AM4';
+    throw new Error(
+      `${what}: model 0x${modelByte.toString(16)} (${name}) has no grid — its topology is a ` +
+        'serial N-slot chain. A grid cell/routing frame cannot be built for it ' +
+        '(W-CORE C6/C13; DEHARDCODE-REQUIREMENTS §12).',
+    );
+  }
+}
+
+/**
  * SET_GRID_CELL / block INSERT (fn=0x01 sub=0x32). Places `blockId` at cell
  * (row, col); `blockId=0` clears the cell.
  *
@@ -954,14 +986,20 @@ const GRID_INSERT_SUB_ACTION = 0x32;
  * grid's row count, passed via `opts.rows`. The gen-3 grid is 6 rows on the
  * Axe-Fx III and FM9 (wire-confirmed), 4 rows on the FM3; pass its row count.
  * Default 6. Wire-confirmed across model 0x10/0x11/0x12.
+ *
+ * `opts.slotModel: 'linear'` and a linear-topology model byte (VP4 0x14,
+ * AM4 0x15) are refused outright — no row default is ever applied for them.
  */
 export function buildSetGridCell(opts: {
   row: number;
   col: number;
   blockId: number;
   rows?: number;
+  /** Topology from the device profile; 'linear' throws (no grid exists). */
+  slotModel?: 'grid' | 'linear';
 }, modelByte: number = AXE_FX_III_MODEL_ID): number[] {
-  const { row, col, blockId, rows = 6 } = opts;
+  const { row, col, blockId, rows = 6, slotModel } = opts;
+  assertGridTopology('buildSetGridCell', modelByte, slotModel);
   if (!Number.isInteger(rows) || rows < 1) {
     throw new Error(`buildSetGridCell: rows must be a positive integer: ${rows}`);
   }
@@ -1039,6 +1077,9 @@ export const ROUTING_OP_DISCONNECT = 0x02;
  * `rows`: 6 for III/FM9 (default), 4 for FM3. The formulas for b22/b23
  * differ between 6-row and 4-row grids (both byte-confirmed from
  * FM9-Edit and FM3-Edit loopMIDI captures, 2026-06-05).
+ *
+ * `opts.slotModel: 'linear'` and a linear-topology model byte (VP4 0x14,
+ * AM4 0x15) are refused — those devices have a serial chain, no cable grid.
  */
 export function buildSetGridRouting(opts: {
   srcRow: number;
@@ -1046,9 +1087,12 @@ export function buildSetGridRouting(opts: {
   destRow: number;
   rows?: number;
   op?: number;
+  /** Topology from the device profile; 'linear' throws (no grid exists). */
+  slotModel?: 'grid' | 'linear';
 }, modelByte: number = AXE_FX_III_MODEL_ID): number[] {
-  const { srcRow, srcCol, destRow, rows = 6, op = ROUTING_OP_CONNECT } = opts;
+  const { srcRow, srcCol, destRow, rows = 6, op = ROUTING_OP_CONNECT, slotModel } = opts;
 
+  assertGridTopology('buildSetGridRouting', modelByte, slotModel);
   if (rows !== 6 && rows !== 4) {
     throw new Error(
       `buildSetGridRouting: rows must be 4 (FM3) or 6 (III/FM9). Got rows=${rows}.`,
@@ -2433,8 +2477,8 @@ export interface ModernFractalCodec {
   buildSetChannel(effectId: number, channel: 0 | 1 | 2 | 3): number[];
   buildSetScene(sceneIndex: number): number[];
   buildSetSceneNative(sceneIndex: number): number[];
-  buildSetGridCell(opts: { row: number; col: number; blockId: number; rows?: number }): number[];
-  buildSetGridRouting(opts: { srcRow: number; srcCol: number; destRow: number; rows?: number; op?: number }): number[];
+  buildSetGridCell(opts: { row: number; col: number; blockId: number; rows?: number; slotModel?: 'grid' | 'linear' }): number[];
+  buildSetGridRouting(opts: { srcRow: number; srcCol: number; destRow: number; rows?: number; op?: number; slotModel?: 'grid' | 'linear' }): number[];
   buildSetPresetName(name: string): number[];
   buildStorePreset(presetNumber: number): number[];
   buildSwitchPresetPC(presetNumber: number, channel?: number): number[];

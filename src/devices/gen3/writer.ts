@@ -45,6 +45,13 @@ const GEN3_APPLY_BUDGET_MS = (() => {
 
 export interface WriterShape {
   id: string;
+  /**
+   * Topology discriminator (W-CORE C6). `'grid'` devices (III/FM3/FM9) may
+   * enter the cell/routing helpers; `'linear'` devices (VP4, AM4) must not —
+   * they have a serial chain with no row dimension. Defaults to `'grid'` when
+   * a `grid` is present and `'linear'` otherwise.
+   */
+  slot_model?: 'grid' | 'linear';
   /** Grid dimensions for grid-shaped devices; undefined for serial (VP4). */
   grid?: { rows: number; cols: number };
   /** Serial slot count for AM4-shape devices (VP4 = 4); undefined for grid. */
@@ -88,6 +95,9 @@ export function makeWriter(opts: {
   const { codec, catalog, shape, deviceLabel, connectionLabel, betaWarning, getResponseTimeoutMs } = opts;
   const { resolveBlockOrThrow, resolveParamOrThrow } = catalog;
   const BETA_WARNING = betaWarning;
+  // Topology guard (W-CORE C6/C13): a linear device has no grid, so any grid
+  // code path must refuse loudly rather than silently defaulting to 6 rows.
+  const slotModel: 'grid' | 'linear' = shape.slot_model ?? (shape.grid !== undefined ? 'grid' : 'linear');
   const channelValues: Readonly<Record<string, number>> = Object.freeze(
     Object.fromEntries(shape.channel_names.map((c, i) => [c.toUpperCase(), i])),
   );
@@ -434,6 +444,17 @@ export function makeWriter(opts: {
       slot: SlotRef,
       change: BlockChange,
     ): Promise<WriteResult> {
+      // Topology before capability: a linear device can never be placed by
+      // row/column, so this is a programming error even for a gated device.
+      if (slotModel !== 'grid') {
+        throw new DispatchError(
+          'capability_not_supported',
+          deviceLabel,
+          `${shape.id} setBlock: ${deviceLabel} has no grid — its topology is a serial ` +
+            `${shape.slot_count ?? 'N'}-slot chain, so a row/column cell cannot be addressed. ` +
+            'This is the C6/C13 guard, not a 6-row default.',
+        );
+      }
       gateWrite('set_block');
       const grid = shape.grid;
       if (grid === undefined) {
@@ -505,7 +526,7 @@ export function makeWriter(opts: {
           );
         }
       }
-      const bytes = codec.buildSetGridCell({ row: slot.row, col: slot.col, blockId, rows: grid.rows });
+      const bytes = codec.buildSetGridCell({ row: slot.row, col: slot.col, blockId, rows: grid.rows, slotModel });
       const errorReport = await sendAndWatchForError(ctx, bytes);
       // The block insert rides the dual-purpose fn=0x01 (sub=0x32), so the
       // connection-level edit classifier can't flag it by function byte alone;
@@ -585,6 +606,16 @@ export function makeWriter(opts: {
       options?: ApplyPresetOptions,
     ): Promise<ApplyResult> {
       gateWrite('apply_preset');
+      // Topology guard before any frame: a linear device has no cable grid, so
+      // routing edges are a programming error, not a silently droppable list.
+      if (slotModel !== 'grid' && spec.routing !== undefined && spec.routing.length > 0) {
+        throw new DispatchError(
+          'capability_not_supported',
+          deviceLabel,
+          `${shape.id} apply_preset: routing edges were supplied, but ${deviceLabel} has a ` +
+            'serial slot chain and no cable grid (C6/C13). Refusing before emitting anything.',
+        );
+      }
       const writes: WriteResult[] = [];
       // `anyFailed` = a write was REJECTED (0x64) or errored — a real failure
       // that makes the apply not-ok. `anyUnconfirmed` = a write was sent and not
@@ -704,7 +735,7 @@ export function makeWriter(opts: {
             const op = edge.connect === false ? ROUTING_OP_DISCONNECT : ROUTING_OP_CONNECT;
             let routeBytes: number[];
             try {
-              routeBytes = codec.buildSetGridRouting({ srcRow: src.row, srcCol: src.col, destRow: dst.row, rows: applyGrid.rows, op });
+              routeBytes = codec.buildSetGridRouting({ srcRow: src.row, srcCol: src.col, destRow: dst.row, rows: applyGrid.rows, op, slotModel });
             } catch (err) {
               writes.push({
                 op: 'routing',

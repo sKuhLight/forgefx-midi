@@ -13,7 +13,9 @@
  * The narrower gen-3-FAMILY gate used by the read/write codecs is
  * `assertGen3Model` in `./telemetry.ts` (0x10/0x11/0x12/0x14) — that is a
  * capability question, not an envelope question, and deliberately stays
- * narrower.
+ * narrower. On the func-1 path the PARAMETER-PLANE gate
+ * (`assertGen3ParameterPlane`, W-CORE C7) additionally refuses AM4 (`0x15`),
+ * whose fn-1 frame is an action header rather than a sub-op header.
  */
 import { deviceProfile } from '../../core/protocol/registry/index.js';
 

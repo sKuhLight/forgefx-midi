@@ -131,6 +131,7 @@ import {
 } from './transferSession.js';
 import { MODEL_AXE_FX_III, MODEL_FM3, MODEL_FM9 } from './telemetry.js';
 import type { Gen3Evidence } from './telemetry.js';
+import { assertTransferPlaneModel } from './plane.js';
 
 /* ------------------------------------------------------------------------- *
  * Transfer profile — the ONE parameter source (W-CORE C5)
@@ -589,6 +590,10 @@ export function buildTransferFrame(
   payload: Uint8Array,
 ): Uint8Array {
   assertUint(modelId, 0x7f, 'buildTransferFrame model');
+  // The transfer plane is genuinely shared by all five devices (envelope + the
+  // ⟨x⟩D/⟨x⟩E/⟨x⟩F triad idiom), AM4 included — unlike the fn-1 parameter plane,
+  // which AM4 does NOT share (W-CORE C7; assertGen3ParameterPlane).
+  assertTransferPlaneModel(modelId, 'buildTransferFrame');
   assertUint(func, 0x7f, 'buildTransferFrame func');
   for (let i = 0; i < payload.length; i++) {
     if (payload[i] > 0x7f) {

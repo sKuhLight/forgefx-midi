@@ -46,6 +46,7 @@ import { decode14, encode14 } from '../../shared/septet16.js';
 import { decode5SeptetFloat32, pack5Septet32, unpack5Septet32 } from '../../shared/septet32.js';
 import { decodeSeptetStream, encodeSeptetStream, septetStreamLength } from '../../shared/septetStream.js';
 import { requireDeviceModel } from './model.js';
+import { assertGen3ParameterPlane, isGen3ParameterPlaneModel } from './plane.js';
 
 export const SYSEX_START = 0xf0;
 export const SYSEX_END = 0xf7;
@@ -87,6 +88,11 @@ function hex(n: number): string {
  * Validate a REQUIRED model byte against the capability registry (0x10/0x11/
  * 0x12/0x14/0x15). Deliberately no default: never guess a device. An unknown
  * byte throws `UnsupportedModelError` (W-CORE C2).
+ *
+ * This is the ENVELOPE gate only — all five devices share the frame envelope.
+ * The fn-1 builder/parser additionally require the model's PARAMETER plane
+ * (`assertGen3ParameterPlane`, W-CORE C7), so this function must not be used as
+ * the only gate on a func-1 path.
  */
 export function assertModelByte(model: number, what: string): void {
   requireDeviceModel(model, what);
@@ -132,10 +138,14 @@ export interface Func1Request {
 /**
  * Build one complete, checksummed func-1 request (23 bytes when `payload` is
  * empty). All wire fields are validated before a byte is produced.
+ *
+ * THROWS `PlaneMismatchError` for an AM4 (`0x15`) model: AM4's fn-1 frame is a
+ * five-field action header, not a sub-op header (W-CORE C7).
  */
 export function buildFunc1Request(request: Func1Request): number[] {
   const { model, subOp, effectId = 0, paramId = 0, value = 0, tail = 0, payload } = request;
   assertModelByte(model, 'buildFunc1Request');
+  assertGen3ParameterPlane(model, 'buildFunc1Request');
   const sub = encodeSubOp14(subOp);
   const eid = encode14(effectId);
   const pid = encode14(paramId);
@@ -211,6 +221,10 @@ function reject(what: string, why: string): never {
  * violation, a checksum mismatch (compared masked, as the receiver does), a
  * `len` that does not match the frame length exactly, a truncated payload, and
  * any correlation field that disagrees with `match`.
+ *
+ * Also rejects a model whose PARAMETER plane is not a gen-3 fn-1 plane — an AM4
+ * (`0x15`) action-header frame would otherwise decode `pidLow` as the sub-op
+ * (W-CORE C7; throws `PlaneMismatchError`).
  */
 export function parseFunc1Reply(
   frame: ArrayLike<number>,
@@ -227,6 +241,7 @@ export function parseFunc1Reply(
   }
   const model = frame[4] ?? 0;
   assertModelByte(model, what);
+  assertGen3ParameterPlane(model, what);
   if (match.model !== undefined && model !== match.model) {
     reject(what, `model ${hex(model)} != expected ${hex(match.model)}`);
   }
@@ -304,9 +319,15 @@ export function isFunc1Reply(frame: ArrayLike<number>, match: Func1ReplyMatch = 
  * Read the logical sub-op of any gen-3 func-1 frame — request OR reply — with
  * NO other validation. Useful for dispatch/telemetry routing where the frame's
  * direction is not yet known; use `parseFunc1Reply` before trusting a value.
+ *
+ * Returns `null` for a model whose parameter plane is not a gen-3 fn-1 plane
+ * (AM4 `0x15`): its bytes 6..7 are `pidLow`, not a sub-op, so reporting them as
+ * a sub-op would be a silent misroute (W-CORE C7). An unknown model byte also
+ * returns `null`.
  */
 export function func1SubOpOf(frame: ArrayLike<number>): number | null {
   if (frame.length < 8 || frame[0] !== SYSEX_START || frame[5] !== FUNC_PARAMETER) return null;
+  if (!isGen3ParameterPlaneModel(frame[4] ?? 0)) return null;
   const lo = frame[6] ?? 0;
   const hi = frame[7] ?? 0;
   if (lo > 0x7f || hi > 0x7f) return null;

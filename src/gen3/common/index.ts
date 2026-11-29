@@ -58,6 +58,24 @@ export type { Func1Request, Func1Reply, Func1ReplyMatch } from './container.js';
 
 export { requireDeviceModel } from './model.js';
 
+// C7 — the PARAMETER-PLANE gate: the gen-3 fn-1 container serves only its own
+// plane, AM4's `am4-action-header` plane is refused, and the shared TRANSFER
+// plane stays available to every registry device (AM4 included).
+export {
+  AM4_PARAMETER_PLANE,
+  GEN3_PARAMETER_PLANE,
+  GEN3_FN1_SERVED_PLANES,
+  VP4_PARAMETER_PLANE,
+  PlaneMismatchError,
+  assertGen3ParameterPlane,
+  assertParameterPlane,
+  assertTransferPlaneModel,
+  deviceSlugOf,
+  isGen3ParameterPlaneModel,
+  parameterPlaneKindOf,
+  servesGen3ParameterPlane,
+} from './plane.js';
+
 // C4 — independent container-PROFILE and value-CODEC selectors, both from the
 // device profile. P490/P650 packers are branded as container codecs; a value
 // codec can never be passed to them (or vice versa).

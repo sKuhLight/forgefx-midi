@@ -89,6 +89,7 @@ import { runSysExAssemblerTests, SYSEX_ASSEMBLER_CASE_COUNT } from './shared/sys
 import { runDevicesSmokeTests, DEVICES_SMOKE_CASE_COUNT } from './devices-smoke.test.js';
 import { runRegistryTests, REGISTRY_CASE_COUNT } from './core/registry/registry.test.js';
 import { runRegistrySchemaTests, REGISTRY_SCHEMA_CASE_COUNT } from './core/registry/schema.test.js';
+import { runPlaneGateTests, PLANE_GATE_CASE_COUNT } from './gen3/common/plane-gate.test.js';
 import { runRecords, RECORDS_CASE_COUNT } from './cache/records.test.js';
 import { runAssign, runAssignLive, ASSIGN_CASE_COUNT, ASSIGN_LIVE_CASE_COUNT } from './cache/assign.test.js';
 import { runBuildProfile, BUILDPROFILE_CASE_COUNT } from './cache/buildprofile.test.js';
@@ -333,6 +334,7 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `shared/sysexAssembler (${SYSEX_ASSEMBLER_CASE_COUNT} inbound-fragment cases)`, run: runSysExAssemblerTests },
   { name: `core/registry (${REGISTRY_CASE_COUNT} cases: profiles, throw-on-unknown, topology union, availability)`, run: runRegistryTests },
   { name: `core/registry/schema (${REGISTRY_SCHEMA_CASE_COUNT} cases: JSON-Schema validation + generation drift)`, run: runRegistrySchemaTests },
+  { name: `gen3/common plane gate (${PLANE_GATE_CASE_COUNT} cases: AM4 0x15 refused on the gen-3 fn-1 path, shared transfer plane intact)`, run: runPlaneGateTests },
   { name: `devices/smoke (${DEVICES_SMOKE_CASE_COUNT} descriptors, from dist)`, run: runDevicesSmokeTests },
   { name: `cache/records (${RECORDS_CASE_COUNT} cases)`, run: runRecords },
   { name: `cache/assign (${ASSIGN_CASE_COUNT} oracle cases)`, run: runAssign },

@@ -26,7 +26,7 @@ const mask = (rows: number[]): number => rows.reduce((m, r) => m | (1 << r), 0);
 
 /** Decode the synthesized body's grid into "col,row" -> sorted from_rows. */
 function gridFromRows(ir: SynthPreset): Map<string, number[]> {
-  const { body } = buildGen3Body(ir, defaultScaffold(), MODEL_FM3);
+  const { body } = buildGen3Body(ir, defaultScaffold(MODEL_FM3), MODEL_FM3);
   const out = new Map<string, number[]>();
   for (const c of decodeGen3Body(body, MODEL_FM3).grid ?? []) {
     out.set(`${c.col},${c.row}`, [...(c.from_rows ?? [])].sort((a, b) => a - b));
@@ -87,7 +87,7 @@ export function runRoutingRoundTripTests(): void {
   // Cross-device re-places blocks by family (row 0), so we can't assert exact
   // cells like case 1; instead assert routeFlag is PRESERVED on every mapped cell
   // (no cell that had a non-zero flag loses it) and the shunt survives.
-  const { body } = buildGen3Body(crossDevice, defaultScaffold(), MODEL_FM3);
+  const { body } = buildGen3Body(crossDevice, defaultScaffold(MODEL_FM3), MODEL_FM3);
   const decoded = decodeGen3Body(body, MODEL_FM3).grid ?? [];
   const nonZeroFlags = decoded.filter((c) => (c.from_rows?.length ?? 0) > 0).length;
   const shunt = decoded.find((c) => c.is_shunt);

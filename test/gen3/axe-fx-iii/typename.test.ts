@@ -167,7 +167,7 @@ cases.push(() => {
 
 // Case 8: a plain 23-byte SET-echo carries NO display string — displayName undefined.
 cases.push(() => {
-  const setEcho = buildSetParameter(66, 0, 100);
+  const setEcho = buildSetParameter(66, 0, 100, 0x10);
   const echo = parseGen3SetValueEcho(setEcho);
   assert(echo.displayName === undefined, `SET-echo must not surface a displayName, got ${JSON.stringify(echo.displayName)}`);
   assert(echo.effectId === 66 && echo.paramId === 0, 'SET-echo effectId/paramId still decode');

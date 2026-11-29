@@ -198,6 +198,10 @@ import {
   GEN3_FUNC_CAPABILITIES_CASE_COUNT,
 } from './gen3/common/func-capabilities.test.js';
 import {
+  runModelRequiredTests,
+  MODEL_REQUIRED_CASE_COUNT,
+} from './gen3/common/model-required.test.js';
+import {
   runGen3StatusDumpTests,
   GEN3_STATUS_DUMP_CASE_COUNT,
 } from './gen3/axe-fx-iii/status-dump.test.js';
@@ -400,6 +404,7 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `gen3/common transfer session (${GEN3_TRANSFER_SESSION_CASE_COUNT} cases: 0x69-0x6D read-only peeks, status-5 convention)`, run: runGen3TransferSessionTests },
   { name: `gen3/common transfer engine (${GEN3_TRANSFER_ENGINE_CASE_COUNT} cases: begin/chunk/commit, 0x64 acks, abort/timeout, gating, real-fixture round-trip)`, run: runGen3TransferEngineTests },
   { name: `gen3/common func capabilities (${GEN3_FUNC_CAPABILITIES_CASE_COUNT} cases: 0x5A-0x5C/0x67-0x69 unsupported on FM3, III/FM9 unclaimed)`, run: runGen3FuncCapabilitiesTests },
+  { name: `gen3/common model required (${MODEL_REQUIRED_CASE_COUNT} cases: no default model byte, unknown throws, grep gate)`, run: runModelRequiredTests },
   { name: `axe-fx-iii/status dump (${GEN3_STATUS_DUMP_CASE_COUNT} cases: 0x13 model-byte parse)`, run: runGen3StatusDumpTests },
   { name: `gen3/writer rename (${GEN3_WRITER_RENAME_CASE_COUNT} cases: sub 0x28 opcode)`, run: runGen3WriterRenameTests },
   { name: `gen3/userCabDump (${USER_CAB_DUMP_CASE_COUNT} cases: 0x19 trigger + 0x7A/0x7B/0x7C parse/build, fixture lossless round-trip)`, run: runUserCabDumpTests },

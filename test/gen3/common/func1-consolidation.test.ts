@@ -160,7 +160,7 @@ const cases: Case[] = [
 
   {
     label: 'buildSetGridRouting III r2c3->r2c4 connect (0x35, 2-byte edge record + 3 septets)',
-    built: () => buildSetGridRouting({ op: 1, srcRow: 2, srcCol: 3, destRow: 2, destCol: 4, rows: 6 }),
+    built: () => buildSetGridRouting({ op: 1, srcRow: 2, srcCol: 3, destRow: 2, destCol: 4, rows: 6 }, 0x10),
     want: 'f0000174100135000000000001000000000000020006442040f7',
   },
 
@@ -291,7 +291,7 @@ export function runGen3Func1ConsolidationTests(): void {
   // 0x35: the tail is the container's 2-byte payload re-packed (0d 11 for
   // this shape) — the mapping that keeps the 26-byte frame identical.
   assertBytes(
-    buildSetGridRouting({ op: 1, srcRow: 2, srcCol: 3, destRow: 2, destCol: 4, rows: 6 }),
+    buildSetGridRouting({ op: 1, srcRow: 2, srcCol: 3, destRow: 2, destCol: 4, rows: 6 }, 0x10),
     buildFunc1Request({ model: 0x10, subOp: 0x35, value: 1, payload: [0x0d, 0x11] }),
     'buildSetGridRouting 6-row r2c3->r2c4',
   );

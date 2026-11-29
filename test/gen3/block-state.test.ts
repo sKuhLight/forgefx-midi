@@ -32,7 +32,7 @@ import {
 import { FM3_PARAMS, FM3_LAYOUTS, FM3_ENUM_OVERRIDES } from '../../src/gen3/fm3/index.js';
 import { FM9_PARAMS, FM9_LAYOUTS, FM9_ENUM_OVERRIDES } from '../../src/gen3/fm9/index.js';
 import { PARAMS as AXE3_PARAMS, AXE3_LAYOUTS, AXE3_ENUM_OVERRIDES } from '../../src/gen3/axe-fx-iii/index.js';
-import { VP4_PARAMS } from '../../src/gen3/vp4/index.js';
+import { VP4_PARAMS, VP4_MINE_PARAMS_RAW } from '../../src/gen3/vp4/index.js';
 import type { DeviceEditorLayouts } from '../../src/editorLayouts.js';
 
 export const BLOCK_STATE_CASE_COUNT = 6;
@@ -169,9 +169,14 @@ function caseFirmwareGates(): void {
 }
 
 function caseUnsupportedModels(): void {
-  // VP4's catalog names Scene Ignore on four families, but its discrete writes are not decoded
+  // VP4's catalog names Scene Ignore on four families, but its discrete writes
+  // are not decoded. Two of those rows sit in families the device cannot host
+  // (DISTORT, CABINET); the device-filtered public catalog exposes the other
+  // two, so the check stays non-vacuous without reintroducing ghost families.
   const vp4Si = VP4_PARAMS.filter((p) => p.name === `${p.family}_SCENEIGNORE`).map((p) => p.family);
-  eq(vp4Si.length, 4, 'the VP4 catalog has 4 Scene Ignore rows (the check is not vacuous)');
+  const vp4SiRaw = VP4_MINE_PARAMS_RAW.filter((p) => p.name === `${p.family}_SCENEIGNORE`).map((p) => p.family);
+  eq(vp4Si.length, 2, 'the VP4 device-filtered catalog has 2 Scene Ignore rows (the check is not vacuous)');
+  eq(vp4SiRaw.length, 4, 'the raw mine still carries all 4 VP4 Scene Ignore rows');
   for (const family of [...vp4Si, 'REVERB', 'DELAY']) {
     eq(JSON.stringify(blockStateParams(VP4, family)), '{}', `VP4 ${family}: nothing writable`);
   }

@@ -1,4 +1,21 @@
-export { VP4_PARAMS, VP4_PARAMS_BY_FAMILY, VP4_FAMILIES } from './params.js';
+export { VP4_PARAMS, VP4_PARAMS_BY_FAMILY, VP4_FAMILIES } from './catalogSurface.js';
+export {
+  VP4_UNHOSTABLE_FAMILIES,
+  VP4_MINE_PARAMS_RAW,
+  VP4_MINE_PARAMS_BY_FAMILY_RAW,
+  Vp4QuarantinedFamilyError,
+  isVp4FamilyQuarantined,
+  vp4FamilyParams,
+  type Vp4UnhostableFamily,
+} from './catalogSurface.js';
+export {
+  VP4_FIRMWARE_MODEL_NAMES,
+  VP4_MODEL_NAME_EVIDENCE,
+  VP4_DEVICE_TRUE_ENUM_FALLBACKS,
+  vp4ModelNames,
+  type Vp4ModelNameFamily,
+  type Vp4ModelNameEvidence,
+} from './firmwareModelNames.js';
 export {
   VP4_MODEL_ID,
   FN_PARAMETER,

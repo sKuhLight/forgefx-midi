@@ -29,6 +29,7 @@ import { resolveEffectId, parseGen3SetValueEcho, ROUTING_OP_CONNECT, ROUTING_OP_
 import { parseLocationCode } from '../../am4/index.js';
 import type { ModernCatalog } from './catalog.js';
 import { makeGuard } from './guard.js';
+import { assertInstanceAddressable, UnknownInstanceCountError } from './roster.js';
 
 /**
  * Hard ceiling on total wall-clock for one gen-3 apply_preset wire burst.
@@ -101,6 +102,25 @@ export function makeWriter(opts: {
   const channelValues: Readonly<Record<string, number>> = Object.freeze(
     Object.fromEntries(shape.channel_names.map((c, i) => [c.toUpperCase(), i])),
   );
+
+  /**
+   * C9 instance gate. An instance-addressed WRITE on a device whose per-family
+   * instance count is unknown (FM9 today: `blocks.instanceCounts === null`)
+   * must refuse BEFORE a frame exists: the effect id would be derived from the
+   * FM3-shaped placeholder roster, i.e. a guess about which blocks the device
+   * even has. Instance 1 (the family's first id) stays usable. Known counts are
+   * left to the effect-id resolver, so FM3/III bytes are unchanged.
+   */
+  function gateInstance(operation: string, blockRef: string, instance: number | undefined): void {
+    try {
+      assertInstanceAddressable(`${deviceLabel} ${operation}`, codec.modelByte, blockRef, instance);
+    } catch (err) {
+      if (err instanceof UnknownInstanceCountError) {
+        throw new DispatchError('capability_not_supported', deviceLabel, err.message);
+      }
+      throw err;
+    }
+  }
 
   /**
    * Refuse a device-state write on a write-gated device. The gen-3 param/block
@@ -346,6 +366,7 @@ export function makeWriter(opts: {
       instance?: number,
     ): Promise<WriteResult> {
       gateWrite('set_param');
+      gateInstance('set_param', blockSlugIn, instance);
       const { effectId } = resolveBlockOrThrow(blockSlugIn, deviceLabel, instance);
       const { param } = resolveParamOrThrow(blockSlugIn, name, deviceLabel);
       const kind = catalog.blocks[blockSlugIn]?.params[name]?.wire_kind;
@@ -517,8 +538,10 @@ export function makeWriter(opts: {
         try {
           // instance selects which block of the type (Amp 2 = effect id 59);
           // default 1 keeps single-instance placements byte-identical.
+          gateInstance('set_block', change.block_type, change.instance ?? 1);
           blockId = resolveEffectId(change.block_type, change.instance ?? 1);
         } catch (err) {
+          if (err instanceof DispatchError) throw err;
           throw new DispatchError(
             'unknown_block',
             deviceLabel,
@@ -564,8 +587,10 @@ export function makeWriter(opts: {
       gateWrite('set_bypass');
       let effectId: number;
       try {
+        gateInstance('set_bypass', block, instance ?? 1);
         effectId = resolveEffectId(block, instance ?? 1);
       } catch (err) {
+        if (err instanceof DispatchError) throw err;
         throw new DispatchError(
           'unknown_block',
           deviceLabel,
@@ -805,6 +830,7 @@ export function makeWriter(opts: {
         if (nestedCount > 0) {
           let effectId: number;
           try {
+            gateInstance('apply_preset', blockSlugLocal, slotSpec.instance);
             ({ effectId } = resolveBlockOrThrow(blockSlugLocal, deviceLabel, slotSpec.instance));
           } catch (err) {
             writes.push({

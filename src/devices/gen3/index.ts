@@ -64,6 +64,8 @@ export {
   blockRefForEid,
   slugForEffectId,
   blockInstances,
+  assertInstanceAddressable,
+  UnknownInstanceCountError,
 } from './roster.js';
 
 export {

@@ -32,7 +32,7 @@ import {
   encode16to3,
   RAW_PATCH_CRC_OFFSET,
 } from './presetHuffman.js';
-import { decodeGen3Body, getProfile, MODEL_FM3, presetTypeRoster, typeFieldByteOffset, type Gen3Block } from './presetBody.js';
+import { decodeGen3Body, getProfile, presetTypeRoster, typeFieldByteOffset, type Gen3Block } from './presetBody.js';
 import {
   parsePresetDump,
   serializePresetDump,
@@ -121,7 +121,13 @@ export interface BlockTypeOption {
 }
 
 /** All named effect-types for a block family (e.g. "Amp", "Reverb", "Drive"). */
-export function listBlockTypes(blockName: string, modelId = MODEL_FM3): BlockTypeOption[] {
+export function listBlockTypes(blockName: string, modelId: number): BlockTypeOption[] {
+  if (typeof modelId !== 'number' || !Number.isInteger(modelId)) {
+    throw new Error(
+      `listBlockTypes: a model byte is REQUIRED (got ${String(modelId)}) — ` +
+        'there is no default device (W-CORE C2/R11)',
+    );
+  }
   const map = presetTypeRoster(blockName, modelId);
   return Object.entries(map)
     .map(([id, name]) => ({ id: Number(id), name }))

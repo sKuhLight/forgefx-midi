@@ -56,6 +56,8 @@ export {
 } from './container.js';
 export type { Func1Request, Func1Reply, Func1ReplyMatch } from './container.js';
 
+export { requireDeviceModel } from './model.js';
+
 export {
   MODEL_AXE_FX_III,
   MODEL_FM3,

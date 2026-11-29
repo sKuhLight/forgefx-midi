@@ -44,6 +44,7 @@ import {
 import { encode14, decode14, packValue16, unpackValue16 } from '../../shared/septet16.js';
 import { decodeSeptetStream } from '../../shared/septetStream.js';
 import { buildFunc1Request, parseFunc1Reply } from '../common/container.js';
+import { requireDeviceModel } from '../common/model.js';
 import {
   LARGE_RECORD_FUNCS,
   assertLargeRecordGroupSupported,
@@ -180,8 +181,9 @@ export const QUERY_SENTINEL = 0x7f;
 function buildEnvelope(
   fn: number,
   payload: readonly number[],
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
+  requireDeviceModel(modelByte, 'buildEnvelope');
   const body = [SYSEX_START, ...FRACTAL_MFR_PREFIX, modelByte, fn, ...payload];
   const checksum = fractalChecksum(body);
   return [...body, checksum, SYSEX_END];
@@ -381,7 +383,7 @@ export function buildSetParameter(
   effectId: number,
   paramId: number,
   ordinal: number,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   return buildSetParameterFloat(effectId, paramId, ordinal, SUB_ACTION_SET_TYPED, modelByte);
 }
@@ -397,7 +399,7 @@ export function buildSetParameterContinuous(
   effectId: number,
   paramId: number,
   normalized: number,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   return buildSetParameterFloat(effectId, paramId, normalized, SUB_ACTION_SET_CONTINUOUS, modelByte);
 }
@@ -416,7 +418,7 @@ export function buildSetParameterContinuous(
 export function buildGetParameter(
   effectId: number,
   paramId: number,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   // Value / f5 / len are all zero: the container emits the same nine zeros the
   // hand-built payload used to carry.
@@ -454,7 +456,7 @@ export function buildRequestEnumLabel(
   effectId: number,
   paramId: number,
   ordinal: number,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   if (!Number.isInteger(ordinal) || ordinal < 0 || ordinal > 0xffffffff) {
     throw new Error(`buildRequestEnumLabel: ordinal ${ordinal} is not a 32-bit enum ordinal`);
@@ -495,7 +497,7 @@ export interface Gen3EnumLabel {
  */
 export function parseEnumLabelResponse(
   bytes: readonly number[],
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
   what = 'parseEnumLabelResponse',
 ): Gen3EnumLabel {
   const reply = parseFunc1Reply(bytes, { model: modelByte, subOp: SUB_ACTION_ENUM_LABEL }, what);
@@ -526,7 +528,7 @@ export function parseEnumLabelResponse(
 export function buildRequestCurrentTypeName(
   effectId: number,
   typeParamId: number,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   return buildRequestEnumLabel(effectId, typeParamId, 0, modelByte);
 }
@@ -541,8 +543,8 @@ export function buildRequestCurrentTypeName(
  *
  * 🟡 III-untested specifically for paramId=255 binding.
  */
-export function buildSetParameterBypass(effectId: number, bypassed: boolean): number[] {
-  return buildSetParameter(effectId, 255, bypassed ? 1 : 0);
+export function buildSetParameterBypass(effectId: number, bypassed: boolean, modelByte: number): number[] {
+  return buildSetParameter(effectId, 255, bypassed ? 1 : 0, modelByte);
 }
 
 /**
@@ -553,7 +555,7 @@ export function buildSetParameterBypass(effectId: number, bypassed: boolean): nu
  */
 export function isSetGetParameterResponse(
   bytes: readonly number[],
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): boolean {
   return isAxeFxIIIFrame(bytes, FN_PARAMETER_SETGET, modelByte);
 }
@@ -592,7 +594,7 @@ export type AxeFxIIIParameterFrameKind = 'set_echo' | 'state_broadcast';
  */
 export function parseSetGetParameterResponse(
   bytes: readonly number[],
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): {
   kind: AxeFxIIIParameterFrameKind;
   effectId: number;
@@ -646,11 +648,11 @@ export function parseSetGetParameterResponse(
  * attribute the broadcast value — the broadcast frame does NOT echo
  * the paramId.
  */
-export function parseStateBroadcast(bytes: readonly number[]): {
+export function parseStateBroadcast(bytes: readonly number[], modelByte: number): {
   effectId: number;
   value: number;
 } {
-  const parsed = parseSetGetParameterResponse(bytes);
+  const parsed = parseSetGetParameterResponse(bytes, modelByte);
   if (parsed.kind !== 'state_broadcast') {
     throw new Error(
       `parseStateBroadcast: frame is sub-action 0x${parsed.subAction.toString(16).padStart(4, '0')}, not 0x0104 STATE_BROADCAST`,
@@ -749,7 +751,7 @@ export const FN_BLOCK_BULK_READ = 0x1f;
  */
 export function buildBlockBulkReadPoll(
   effectId: number,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   if (!Number.isInteger(effectId) || effectId < 0 || effectId > 0x3fff) {
     throw new Error(`buildBlockBulkReadPoll: effectId out of range (0..16383): ${effectId}`);
@@ -792,7 +794,7 @@ export const FN_REQUEST_PRESET_DUMP = 0x03;
  */
 export function buildRequestPresetDump(
   presetNumber: number,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   if (!Number.isInteger(presetNumber) || presetNumber < 0 || presetNumber > 0x3fff) {
     throw new Error(`buildRequestPresetDump: preset out of range (0..16383): ${presetNumber}`);
@@ -829,7 +831,7 @@ export const FN_EDIT_BUFFER_DUMP_BODY = 0x52;
  * Read-only: carries no value, mutates nothing on the device.
  */
 export function buildRequestEditBufferDump(
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   return buildEnvelope(FN_REQUEST_EDIT_BUFFER_DUMP, [], modelByte);
 }
@@ -837,7 +839,7 @@ export function buildRequestEditBufferDump(
 /** Non-throwing predicate: is `bytes` the 0x51 edit-buffer dump HEAD for `modelByte`? */
 export function isEditBufferDumpHead(
   bytes: readonly number[],
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): boolean {
   return isAxeFxIIIFrame(bytes, FN_EDIT_BUFFER_DUMP_HEAD, modelByte);
 }
@@ -845,7 +847,7 @@ export function isEditBufferDumpHead(
 /** Non-throwing predicate: is `bytes` a 0x52 edit-buffer dump BODY frame for `modelByte`? */
 export function isEditBufferDumpBody(
   bytes: readonly number[],
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): boolean {
   return isAxeFxIIIFrame(bytes, FN_EDIT_BUFFER_DUMP_BODY, modelByte);
 }
@@ -858,7 +860,7 @@ export function isEditBufferDumpBody(
 export function isGen3BroadcastFrame(
   bytes: readonly number[],
   fn: 0x74 | 0x75 | 0x76,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): boolean {
   return (
     bytes.length >= 7
@@ -896,7 +898,7 @@ export interface Gen3BlockBulkRead {
  */
 export function assembleGen3BlockBulkRead(
   frames: readonly (readonly number[])[],
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): Gen3BlockBulkRead {
   let head: { blockId: number; itemCount: number } | undefined;
   const values: number[] = [];
@@ -997,7 +999,7 @@ export function buildSetGridCell(opts: {
   rows?: number;
   /** Topology from the device profile; 'linear' throws (no grid exists). */
   slotModel?: 'grid' | 'linear';
-}, modelByte: number = AXE_FX_III_MODEL_ID): number[] {
+}, modelByte: number): number[] {
   const { row, col, blockId, rows = 6, slotModel } = opts;
   assertGridTopology('buildSetGridCell', modelByte, slotModel);
   if (!Number.isInteger(rows) || rows < 1) {
@@ -1089,7 +1091,7 @@ export function buildSetGridRouting(opts: {
   op?: number;
   /** Topology from the device profile; 'linear' throws (no grid exists). */
   slotModel?: 'grid' | 'linear';
-}, modelByte: number = AXE_FX_III_MODEL_ID): number[] {
+}, modelByte: number): number[] {
   const { srcRow, srcCol, destRow, rows = 6, op = ROUTING_OP_CONNECT, slotModel } = opts;
 
   assertGridTopology('buildSetGridRouting', modelByte, slotModel);
@@ -1253,7 +1255,7 @@ function buildGridIndexFrame(subAction: number, gridPos: number, modelByte: numb
  */
 export function buildSetGridSelector(
   opts: GridCellRef | { index: number },
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   const { gridPos } = resolveGridPosition(opts, 'buildSetGridSelector');
   if (gridPos > GRID_SELECTOR_MAX_INDEX) {
@@ -1276,7 +1278,7 @@ export function buildSetGridSelector(
  */
 export function buildGridClearCell(
   opts: GridCellRef,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   const { gridPos, cells } = resolveGridPosition(opts, 'buildGridClearCell');
   if (cells > 0 && gridPos >= cells) {
@@ -1294,7 +1296,7 @@ export function buildGridClearCell(
  */
 export function buildClearBlock(
   opts: GridCellRef,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   return buildSetGridSelector(opts, modelByte);
 }
@@ -1305,7 +1307,7 @@ export function buildClearBlock(
  */
 export function buildClearBlockCompanion(
   opts: GridCellRef,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   return buildGridClearCell(opts, modelByte);
 }
@@ -1333,7 +1335,7 @@ const FN_SET_PRESET_NAME = 0x09;
  */
 export function buildSetPresetName(
   name: string,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   if (name.length > 32) {
     throw new Error(`buildSetPresetName: name too long (max 32): "${name}" (${name.length})`);
@@ -1439,7 +1441,7 @@ function buildFn01NameFrame(
  */
 export function buildRenamePreset(
   name: string,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   return buildFn01NameFrame(SUB_ACTION_SET_PRESET_NAME, 0, name, 'buildRenamePreset', modelByte);
 }
@@ -1454,7 +1456,7 @@ export function buildRenamePreset(
 export function buildSetSceneName(
   sceneIndex: number,
   name: string,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   if (!Number.isInteger(sceneIndex) || sceneIndex < 0 || sceneIndex > 7) {
     throw new Error(`buildSetSceneName: sceneIndex ${sceneIndex} out of range (0..7)`);
@@ -1469,7 +1471,7 @@ export function buildSetSceneName(
  * back-to-back to replicate the editor. Decoded, hardware-unverified.
  */
 export function buildClearAllSceneNames(
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[][] {
   const frames: number[][] = [];
   for (let i = 0; i < 8; i++) frames.push(buildSetSceneName(i, '', modelByte));
@@ -1509,7 +1511,7 @@ const STORE_SUB_ACTION = 0x26;
  */
 export function buildStorePreset(
   presetNumber: number,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   if (!Number.isInteger(presetNumber) || presetNumber < 0 || presetNumber > 0x3fff) {
     throw new Error(`buildStorePreset: preset out of range (0..16383): ${presetNumber}`);
@@ -1568,7 +1570,7 @@ export const FN_LARGE_RECORD_FOOTER = LARGE_RECORD_FUNCS.footer;
  */
 export function buildSceneBlobHeader(
   opts: { scene: number; arg14: number; dataWordCount: number },
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   assertLargeRecordGroupSupported(modelByte, 'buildSceneBlobHeader');
   return buildEnvelope(FN_SCENE_BLOB_HEADER, encodeLargeRecordHeaderPayload({
@@ -1584,7 +1586,7 @@ export function buildSceneBlobHeader(
  */
 export function buildSceneBlobChecksum(
   xor32: number,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   assertLargeRecordGroupSupported(modelByte, 'buildSceneBlobChecksum');
   if (!Number.isInteger(xor32) || xor32 < 0 || xor32 > 0xffffffff) {
@@ -1738,7 +1740,7 @@ export const SUB_ACTION_SWITCH_PRESET: readonly [number, number] = [0x27, 0x00];
  */
 export function buildSwitchPresetSysEx(
   presetNumber: number,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   if (!Number.isInteger(presetNumber) || presetNumber < 0 || presetNumber > 0x3fff) {
     throw new Error(
@@ -1765,7 +1767,7 @@ export function buildSwitchPresetSysEx(
 export function buildSetBypass(
   effectId: number,
   bypassed: boolean,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   return buildEnvelope(FN_SET_GET_BYPASS, [
     ...encode14(effectId),
@@ -1774,7 +1776,7 @@ export function buildSetBypass(
 }
 
 /** GET BYPASS (function 0x0A with `dd=0x7F`). Device responds with same envelope shape. */
-export function buildGetBypass(effectId: number, modelByte: number = AXE_FX_III_MODEL_ID): number[] {
+export function buildGetBypass(effectId: number, modelByte: number): number[] {
   return buildEnvelope(FN_SET_GET_BYPASS, [
     ...encode14(effectId),
     QUERY_SENTINEL,
@@ -1792,7 +1794,7 @@ export function buildGetBypass(effectId: number, modelByte: number = AXE_FX_III_
 export function buildSetChannel(
   effectId: number,
   channel: 0 | 1 | 2 | 3,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   if (!Number.isInteger(channel) || channel < 0 || channel > 3) {
     throw new Error(`buildSetChannel: channel ${channel} out of range (0..3 = A..D)`);
@@ -1819,7 +1821,7 @@ export function buildSetChannel(
 export function buildSetChannelNativeUnverified(
   effectId: number,
   channel: 0 | 1 | 2 | 3,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   if (!Number.isInteger(channel) || channel < 0 || channel > 3) {
     throw new Error(`buildSetChannelNativeUnverified: channel ${channel} out of range (0..3 = A..D)`);
@@ -1828,7 +1830,7 @@ export function buildSetChannelNativeUnverified(
 }
 
 /** GET CHANNEL (function 0x0B with `dd=0x7F`). */
-export function buildGetChannel(effectId: number, modelByte: number = AXE_FX_III_MODEL_ID): number[] {
+export function buildGetChannel(effectId: number, modelByte: number): number[] {
   return buildEnvelope(FN_SET_GET_CHANNEL, [
     ...encode14(effectId),
     QUERY_SENTINEL,
@@ -1843,7 +1845,7 @@ export function buildGetChannel(effectId: number, modelByte: number = AXE_FX_III
  */
 export function buildSetScene(
   sceneIndex: number,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   if (!Number.isInteger(sceneIndex) || sceneIndex < 0 || sceneIndex > 7) {
     throw new Error(`buildSetScene: sceneIndex ${sceneIndex} out of range (0..7)`);
@@ -1861,7 +1863,7 @@ export function buildSetScene(
  */
 export function buildSetSceneNative(
   sceneIndex: number,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   if (!Number.isInteger(sceneIndex) || sceneIndex < 0 || sceneIndex > 7) {
     throw new Error(`buildSetSceneNative: sceneIndex ${sceneIndex} out of range (0..7)`);
@@ -1870,7 +1872,7 @@ export function buildSetSceneNative(
 }
 
 /** GET SCENE (function 0x0C with `dd=0x7F`). */
-export function buildGetScene(modelByte: number = AXE_FX_III_MODEL_ID): number[] {
+export function buildGetScene(modelByte: number): number[] {
   return buildEnvelope(FN_SET_GET_SCENE, [QUERY_SENTINEL], modelByte);
 }
 
@@ -1895,7 +1897,7 @@ export function buildGetScene(modelByte: number = AXE_FX_III_MODEL_ID): number[]
  */
 export function buildQueryPatchName(
   presetNumber: number | 'current',
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   if (presetNumber === 'current') {
     return buildEnvelope(FN_QUERY_PATCH_NAME, [QUERY_SENTINEL, QUERY_SENTINEL], modelByte);
@@ -1919,7 +1921,7 @@ export function buildQueryPatchName(
  *
  * No SET variant in the spec.
  */
-export function buildQuerySceneName(sceneIndex: number | 'current', modelByte: number = AXE_FX_III_MODEL_ID): number[] {
+export function buildQuerySceneName(sceneIndex: number | 'current', modelByte: number): number[] {
   if (sceneIndex === 'current') {
     return buildEnvelope(FN_QUERY_SCENE_NAME, [QUERY_SENTINEL], modelByte);
   }
@@ -1958,7 +1960,7 @@ const LOOPER_ACTION_VALUES: Record<LooperAction, number> = {
  * Buttons per spec: 0=Record, 1=Play, 2=Undo, 3=Once, 4=Reverse,
  * 5=Half-speed.
  */
-export function buildSetLooper(action: LooperAction, modelByte: number = AXE_FX_III_MODEL_ID): number[] {
+export function buildSetLooper(action: LooperAction, modelByte: number): number[] {
   return buildEnvelope(FN_SET_GET_LOOPER, [LOOPER_ACTION_VALUES[action]], modelByte);
 }
 
@@ -1967,7 +1969,7 @@ export function buildSetLooper(action: LooperAction, modelByte: number = AXE_FX_
  * bitfield: bit 0=Record, 1=Play, 2=Overdub, 3=Once, 4=Reverse,
  * 5=Half-speed.
  */
-export function buildGetLooperState(modelByte: number = AXE_FX_III_MODEL_ID): number[] {
+export function buildGetLooperState(modelByte: number): number[] {
   return buildEnvelope(FN_SET_GET_LOOPER, [QUERY_SENTINEL], modelByte);
 }
 
@@ -1978,14 +1980,14 @@ export function buildGetLooperState(modelByte: number = AXE_FX_III_MODEL_ID): nu
  * counts as one tap-tempo press; the III computes BPM from the
  * inter-tap interval the same way as the front-panel TAP button.
  */
-export function buildTempoTap(modelByte: number = AXE_FX_III_MODEL_ID): number[] {
+export function buildTempoTap(modelByte: number): number[] {
   return buildEnvelope(FN_TEMPO_TAP, [], modelByte);
 }
 
 // ── 0x11 TUNER ON/OFF ──────────────────────────────────────────────
 
 /** TUNER ON/OFF (function 0x11). */
-export function buildSetTuner(on: boolean, modelByte: number = AXE_FX_III_MODEL_ID): number[] {
+export function buildSetTuner(on: boolean, modelByte: number): number[] {
   return buildEnvelope(FN_TUNER_ON_OFF, [on ? 1 : 0], modelByte);
 }
 
@@ -1996,7 +1998,7 @@ export function buildSetTuner(on: boolean, modelByte: number = AXE_FX_III_MODEL_
  * scene's state across all effect blocks in the preset. Response is
  * a sequence of `id id dd` triples — see `parseStatusDumpResponse`.
  */
-export function buildStatusDump(modelByte: number = AXE_FX_III_MODEL_ID): number[] {
+export function buildStatusDump(modelByte: number): number[] {
   return buildEnvelope(FN_STATUS_DUMP, [], modelByte);
 }
 
@@ -2007,7 +2009,7 @@ export function buildStatusDump(modelByte: number = AXE_FX_III_MODEL_ID): number
  * pair). Range per spec is implicitly 0..16383; in practice the III
  * accepts ~30..250 BPM (front-panel range).
  */
-export function buildSetTempo(bpm: number, modelByte: number = AXE_FX_III_MODEL_ID): number[] {
+export function buildSetTempo(bpm: number, modelByte: number): number[] {
   if (!Number.isInteger(bpm) || bpm < 0 || bpm > 0x3fff) {
     throw new Error(`buildSetTempo: bpm ${bpm} out of range (0..16383)`);
   }
@@ -2015,7 +2017,7 @@ export function buildSetTempo(bpm: number, modelByte: number = AXE_FX_III_MODEL_
 }
 
 /** GET TEMPO (function 0x14 with `dd dd = 7F 7F`). */
-export function buildGetTempo(modelByte: number = AXE_FX_III_MODEL_ID): number[] {
+export function buildGetTempo(modelByte: number): number[] {
   return buildEnvelope(FN_SET_GET_TEMPO, [QUERY_SENTINEL, QUERY_SENTINEL], modelByte);
 }
 
@@ -2024,8 +2026,9 @@ export function buildGetTempo(modelByte: number = AXE_FX_III_MODEL_ID): number[]
 function isAxeFxIIIFrame(
   bytes: readonly number[],
   fn: number,
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): boolean {
+  requireDeviceModel(modelByte, 'isAxeFxIIIFrame');
   if (bytes.length < 7) return false;
   if (bytes[0] !== SYSEX_START) return false;
   if (bytes[1] !== FRACTAL_MFR_PREFIX[0]) return false;
@@ -2053,39 +2056,39 @@ function decodeName(bytes: readonly number[]): string {
 
 // NOTE (migration 2026-07): these predicates historically hard-locked the III
 // model byte (0x10), which forced multi-device consumers to parse gen-3
-// replies inline. They now take an optional `modelByte`; the 0x10 default is
-// kept for source compatibility inside this package, but device-facing code
-// should ALWAYS pass the attached unit's model byte explicitly.
-export function isSetGetBypassResponse(bytes: readonly number[], modelByte: number = AXE_FX_III_MODEL_ID): boolean {
+// replies inline. They now REQUIRE the caller's `modelByte` (C2/R11 — no
+// silent default), validated against the capability registry; device-facing
+// code must always pass the attached unit's model byte explicitly.
+export function isSetGetBypassResponse(bytes: readonly number[], modelByte: number): boolean {
   return isAxeFxIIIFrame(bytes, FN_SET_GET_BYPASS, modelByte);
 }
-export function isSetGetChannelResponse(bytes: readonly number[], modelByte: number = AXE_FX_III_MODEL_ID): boolean {
+export function isSetGetChannelResponse(bytes: readonly number[], modelByte: number): boolean {
   return isAxeFxIIIFrame(bytes, FN_SET_GET_CHANNEL, modelByte);
 }
-export function isSetGetSceneResponse(bytes: readonly number[], modelByte: number = AXE_FX_III_MODEL_ID): boolean {
+export function isSetGetSceneResponse(bytes: readonly number[], modelByte: number): boolean {
   return isAxeFxIIIFrame(bytes, FN_SET_GET_SCENE, modelByte);
 }
 export function isQueryPatchNameResponse(
   bytes: readonly number[],
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): boolean {
   return isAxeFxIIIFrame(bytes, FN_QUERY_PATCH_NAME, modelByte);
 }
-export function isQuerySceneNameResponse(bytes: readonly number[], modelByte: number = AXE_FX_III_MODEL_ID): boolean {
+export function isQuerySceneNameResponse(bytes: readonly number[], modelByte: number): boolean {
   return isAxeFxIIIFrame(bytes, FN_QUERY_SCENE_NAME, modelByte);
 }
-export function isSetGetLooperResponse(bytes: readonly number[], modelByte: number = AXE_FX_III_MODEL_ID): boolean {
+export function isSetGetLooperResponse(bytes: readonly number[], modelByte: number): boolean {
   return isAxeFxIIIFrame(bytes, FN_SET_GET_LOOPER, modelByte);
 }
-export function isStatusDumpResponse(bytes: readonly number[], modelByte: number = AXE_FX_III_MODEL_ID): boolean {
+export function isStatusDumpResponse(bytes: readonly number[], modelByte: number): boolean {
   return isAxeFxIIIFrame(bytes, FN_STATUS_DUMP, modelByte);
 }
-export function isSetGetTempoResponse(bytes: readonly number[], modelByte: number = AXE_FX_III_MODEL_ID): boolean {
+export function isSetGetTempoResponse(bytes: readonly number[], modelByte: number): boolean {
   return isAxeFxIIIFrame(bytes, FN_SET_GET_TEMPO, modelByte);
 }
 export function isMultipurposeResponse(
   bytes: readonly number[],
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): boolean {
   return isAxeFxIIIFrame(bytes, FN_MULTIPURPOSE_RESPONSE, modelByte);
 }
@@ -2093,7 +2096,7 @@ export function isMultipurposeResponse(
 /**
  * Parse a 0x0A SET/GET BYPASS response. Payload is `[id_lo, id_hi, dd]`.
  */
-export function parseBypassResponse(bytes: readonly number[], modelByte: number = AXE_FX_III_MODEL_ID): {
+export function parseBypassResponse(bytes: readonly number[], modelByte: number): {
   effectId: number;
   bypassed: boolean;
 } {
@@ -2109,7 +2112,7 @@ export function parseBypassResponse(bytes: readonly number[], modelByte: number 
 }
 
 /** Parse a 0x0B SET/GET CHANNEL response. */
-export function parseChannelResponse(bytes: readonly number[], modelByte: number = AXE_FX_III_MODEL_ID): {
+export function parseChannelResponse(bytes: readonly number[], modelByte: number): {
   effectId: number;
   channel: number;
 } {
@@ -2125,7 +2128,7 @@ export function parseChannelResponse(bytes: readonly number[], modelByte: number
 }
 
 /** Parse a 0x0C SET/GET SCENE response. Payload is `[scene]`. */
-export function parseSceneResponse(bytes: readonly number[], modelByte: number = AXE_FX_III_MODEL_ID): { scene: number } {
+export function parseSceneResponse(bytes: readonly number[], modelByte: number): { scene: number } {
   if (!isSetGetSceneResponse(bytes, modelByte)) {
     throw new Error(`parseSceneResponse: not a 0x0C frame`);
   }
@@ -2143,7 +2146,7 @@ export function parseSceneResponse(bytes: readonly number[], modelByte: number =
  */
 export function parseQueryPatchNameResponse(
   bytes: readonly number[],
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): {
   presetNumber: number;
   name: string;
@@ -2165,7 +2168,7 @@ export function parseQueryPatchNameResponse(
  *
  *   `F0 00 01 74 10 0E [nn scene] [dd*32 name] [cs] F7`
  */
-export function parseQuerySceneNameResponse(bytes: readonly number[], modelByte: number = AXE_FX_III_MODEL_ID): {
+export function parseQuerySceneNameResponse(bytes: readonly number[], modelByte: number): {
   scene: number;
   name: string;
 } {
@@ -2193,7 +2196,7 @@ export interface LooperState {
   raw: number;
 }
 
-export function parseLooperStateResponse(bytes: readonly number[], modelByte: number = AXE_FX_III_MODEL_ID): LooperState {
+export function parseLooperStateResponse(bytes: readonly number[], modelByte: number): LooperState {
   if (!isSetGetLooperResponse(bytes, modelByte)) {
     throw new Error(`parseLooperStateResponse: not a 0x0F frame`);
   }
@@ -2212,7 +2215,7 @@ export function parseLooperStateResponse(bytes: readonly number[], modelByte: nu
 }
 
 /** Parse a 0x14 SET/GET TEMPO response. Payload is the BPM as a septet pair. */
-export function parseTempoResponse(bytes: readonly number[], modelByte: number = AXE_FX_III_MODEL_ID): { bpm: number } {
+export function parseTempoResponse(bytes: readonly number[], modelByte: number): { bpm: number } {
   if (!isSetGetTempoResponse(bytes, modelByte)) {
     throw new Error(`parseTempoResponse: not a 0x14 frame`);
   }
@@ -2236,7 +2239,7 @@ export function parseTempoResponse(bytes: readonly number[], modelByte: number =
  */
 export function parseMultipurposeResponse(
   bytes: readonly number[],
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): {
   echoedFn: number;
   resultCode: number;
@@ -2321,8 +2324,8 @@ export interface StatusDumpEntry {
  * Parse a 0x13 STATUS_DUMP response into a list of per-block entries.
  *
  * `modelByte` is the model whose function table produced the reply — passed
- * through to `isStatusDumpResponse`. It has no default beyond the III byte on
- * the FREE function; a device driver must pass its own model (the bound
+ * through to `isStatusDumpResponse`. It is REQUIRED (C2/R11: no default); a
+ * device driver must pass its own model (the bound
  * `ModernFractalCodec.parseStatusDumpResponse` already does). Before this
  * parameter existed the predicate was pinned to `0x10`, so every FM3 (`0x11`)
  * and FM9 (`0x12`) status dump threw (audit defect D-02).
@@ -2332,7 +2335,7 @@ export interface StatusDumpEntry {
  */
 export function parseStatusDumpResponse(
   bytes: readonly number[],
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): StatusDumpEntry[] {
   if (!isStatusDumpResponse(bytes, modelByte)) {
     throw new Error(
@@ -2370,8 +2373,9 @@ export function parseStatusDumpResponse(
 // forum capture; FM9 wiki-sourced). createModernFractalCodec binds every
 // model-byte-bearing builder/parser to one device's model byte so a
 // descriptor can't accidentally emit the wrong model byte on any call.
-// The free functions above stay exported and default to the III model
-// byte (0x10), so existing III call sites are byte-identical.
+// The free functions above also REQUIRE the model byte (C2/R11): the old
+// `= AXE_FX_III_MODEL_ID` default is gone, so no call site can fall back to
+// 0x10, and every model is validated against the capability registry.
 //
 // SCOPE: this binds the wire ENVELOPE (model byte + checksum + function
 // family), which is the part validated as shared across the family. The
@@ -2415,7 +2419,7 @@ function bitsToFloat32(bits: number): number {
 
 export function isGetParameterResponse(
   bytes: readonly number[],
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): boolean {
   if (!isSetGetParameterResponse(bytes, modelByte)) return false;
   const payload = bytes.slice(6, -2);
@@ -2428,7 +2432,7 @@ export function isGetParameterResponse(
 
 export function parseGetParameterResponse(
   bytes: readonly number[],
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): {
   effectId: number;
   paramId: number;
@@ -2510,7 +2514,7 @@ export interface ModernFractalCodec {
   assembleGen3BlockBulkRead(frames: readonly (readonly number[])[]): Gen3BlockBulkRead;
   // ── added for the per-device driver migration (2026-07): the full builder/
   //    parser surface a device driver needs, bound to one model byte so no
-  //    call site can fall back to the 0x10 default. ──
+  //    call site can default to (or fall back to) a device. ──
   buildGetBypass(effectId: number): number[];
   isSetGetBypassResponse(bytes: readonly number[]): boolean;
   parseBypassResponse(bytes: readonly number[]): ReturnType<typeof parseBypassResponse>;
@@ -2552,6 +2556,7 @@ export function createModernFractalCodec(
   modelByte: number,
   opts: { bankSelect?: Gen3BankSelectMode } = {},
 ): ModernFractalCodec {
+  requireDeviceModel(modelByte, 'createModernFractalCodec');
   const bankSelect = opts.bankSelect ?? 'standard';
   return {
     modelByte,

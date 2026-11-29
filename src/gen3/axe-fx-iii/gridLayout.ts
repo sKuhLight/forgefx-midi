@@ -34,7 +34,6 @@
  * Circular import is impossible: the canonical codec has no dependency on this
  * module.
  */
-import { AXE_FX_III_MODEL_ID } from './setParam.js';
 import {
   STATUS_RECORD_CELLS_OFFSET,
   STATUS_RECORD_CPU_OFFSET,
@@ -87,7 +86,7 @@ export type Gen3GridLayoutCell = Gen3StatusRecordCell;
  * (23 bytes), byte-exact to the FM9-Edit request captured on hardware.
  */
 export function buildRequestGridLayout(
-  modelByte: number = AXE_FX_III_MODEL_ID,
+  modelByte: number,
 ): number[] {
   return buildStatusRecordPoll(modelByte);
 }

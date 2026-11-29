@@ -45,6 +45,7 @@ import { fractalChecksum } from '../../shared/checksum.js';
 import { decode14, encode14 } from '../../shared/septet16.js';
 import { decode5SeptetFloat32, pack5Septet32, unpack5Septet32 } from '../../shared/septet32.js';
 import { decodeSeptetStream, encodeSeptetStream, septetStreamLength } from '../../shared/septetStream.js';
+import { requireDeviceModel } from './model.js';
 
 export const SYSEX_START = 0xf0;
 export const SYSEX_END = 0xf7;
@@ -82,11 +83,13 @@ function hex(n: number): string {
   return `0x${(n & 0xff).toString(16).padStart(2, '0')}`;
 }
 
-/** Validate a model byte (1..0x7F). Deliberately no default: never guess a device. */
+/**
+ * Validate a REQUIRED model byte against the capability registry (0x10/0x11/
+ * 0x12/0x14/0x15). Deliberately no default: never guess a device. An unknown
+ * byte throws `UnsupportedModelError` (W-CORE C2).
+ */
 export function assertModelByte(model: number, what: string): void {
-  if (!Number.isInteger(model) || model < 1 || model > 0x7f) {
-    throw new Error(`${what}: model byte ${model} is not a 7-bit device identity`);
-  }
+  requireDeviceModel(model, what);
 }
 
 /**

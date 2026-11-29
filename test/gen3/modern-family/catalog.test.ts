@@ -3,8 +3,8 @@
  *
  * Gates the parts the consumer-repo `verify-fractal-gen3-family.ts` does
  * NOT reach from inside the codec package:
- *   - the codec factory emits the right model byte + checksum for ALL four
- *     model bytes, including VP4 (0x14) which is otherwise ungated;
+ *   - the codec factory emits the right model byte + checksum on the gen-3
+ *     sub-op plane (III/FM3/FM9), and refuses VP4 there (its own fn-1 plane);
  *   - the FM3/FM9/VP4 catalogs load and carry DEVICE-TRUE paramIds (not the
  *     III's), with the known spot-checks the integration relies on.
  */
@@ -53,12 +53,16 @@ function pid(
 
 const cases: Array<() => void> = [];
 
-// 1. Codec factory model byte + checksum across ALL four model bytes.
+// 1. Codec factory model byte + checksum on the gen-3 sub-op plane.
+//
+// VP4 (0x14) is NOT in this list: its fn-1 frame is the length-header plane
+// (five fields, no sub-op) and the raw gen-3 codec refuses it by plane
+// (PlaneMismatchError, C13). The VP4 write frames are covered by
+// test/gen3/vp4/setparam.test.ts through the VP4-true builders.
 for (const [name, mb] of [
   ['III', 0x10],
   ['FM3', 0x11],
   ['FM9', 0x12],
-  ['VP4', 0x14],
 ] as const) {
   const codec = createModernFractalCodec(mb);
   const frames: Array<[string, number[]]> = [
@@ -73,6 +77,28 @@ for (const [name, mb] of [
     cases.push(() => assert(wellFormed(frame, mb), `${name} ${op}: model 0x${mb.toString(16)} + checksum`));
   }
 }
+
+// 1a. The gen-3 sub-op codec refuses VP4 before emitting a byte (C13): the
+//     VP4 fn-1 contract is `(eid, pid, tc, field3, len)` and the gen-3
+//     container would misfield it. The VP4 descriptor supplies its own builders.
+//     (Top-level-fn builders such as fn 0x0A bypass are NOT container frames and
+//     stay family-wide; the VP4 descriptor overrides them with VP4-true ones.)
+cases.push(() => {
+  const vp4 = createModernFractalCodec(0x14);
+  for (const [op, build] of [
+    ['buildSetParameter', () => vp4.buildSetParameter(66, 2, 100)],
+    ['buildSetParameterContinuous', () => vp4.buildSetParameterContinuous(66, 2, 0.5)],
+    ['buildGetParameter', () => vp4.buildGetParameter(66, 2)],
+  ] as const) {
+    let threw = false;
+    try {
+      build();
+    } catch (err) {
+      threw = /vp4-length-header/.test((err as Error).message);
+    }
+    assert(threw, `createModernFractalCodec(0x14).${op} must refuse the gen-3 sub-op plane`);
+  }
+});
 
 // 1b. buildStorePreset byte-exact against the captured store frames
 //     (fn=0x01 sub=0x26, presetNum septet @ bytes 12-13 LSB-first). Fixtures

@@ -90,7 +90,7 @@ export function runGen3CommonContainerTests(): void {
   }
 
   // 3 ── the container is byte-identical to the SHIPPED 0x2E / 0x19 poll builders
-  for (const model of [0x10, 0x11, 0x12, 0x14]) {
+  for (const model of [0x10, 0x11, 0x12]) {
     if (toHex(buildFunc1Request({ model, subOp: 0x2e })) !== toHex(buildCpuPoll(model))) {
       fail(`container 0x2E poll differs from buildCpuPoll at model 0x${model.toString(16)}`);
     }
@@ -98,6 +98,9 @@ export function runGen3CommonContainerTests(): void {
       fail(`container 0x19 tuner poll differs from buildTunerPoll at model 0x${model.toString(16)}`);
     }
   }
+  // C13: VP4 is not a gen-3 sub-op container member (five fields, no sub-op) —
+  // its own reads live in src/devices/gen3/vp4Reads.ts / gen3/vp4/structureBlob.ts.
+  expectThrow('container 0x2E poll at model 0x14', () => buildFunc1Request({ model: 0x14, subOp: 0x2e }));
   if (
     toHex(buildFunc1Request({ model: 0x11, subOp: 0x23, effectId: 62, paramId: 0 })) !== toHex(buildGraphCurvePoll(62, 0, 0x11))
   ) {

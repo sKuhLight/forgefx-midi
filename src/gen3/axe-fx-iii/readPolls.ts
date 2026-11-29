@@ -151,13 +151,21 @@ function sameBytes(a: readonly number[], b: ArrayLike<number>): boolean {
 
 /** True when `frame` is byte-identical to one of the gen-3 read/poll builders' output for `model`. */
 export function isGen3ReadPollFrame(frame: ArrayLike<number>, model: number): boolean {
-  const fixed = [
-    buildTunerPoll(model),
-    buildCpuPoll(model),
-    ...GEN3_OUTPUT_METERS.map((m) => buildOutputMeterPoll(m, model)),
-    buildGetTempo(model),
-    buildGetScene(model),
-  ];
+  let fixed: number[][];
+  try {
+    fixed = [
+      buildTunerPoll(model),
+      buildCpuPoll(model),
+      ...GEN3_OUTPUT_METERS.map((m) => buildOutputMeterPoll(m, model)),
+      buildGetTempo(model),
+      buildGetScene(model),
+    ];
+  } catch {
+    // Not a gen-3 sub-op-plane poll model (VP4 0x14 is its own length-header
+    // plane; AM4 0x15 its action plane) or an unregistered byte: no frame can be
+    // one of THIS plane's polls. A predicate answers false, never throws.
+    return false;
+  }
   if (fixed.some((f) => sameBytes(f, frame))) return true;
   if (frame.length !== RAW_VALUE_GET_LEN || frame[5] !== 0x01 || frame[6] !== SUB_ACTION_GET_RAW_VALUE) return false;
   // Rebuild from the frame's own ids and compare — any other padding / model / checksum fails.

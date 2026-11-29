@@ -59,6 +59,7 @@ import { buildFunc1Request, func1StatusName, parseFunc1Reply } from './container
 import type { Func1Reply } from './container.js';
 import { GEN3_NAME_FIELD_BYTES, decodeGen3NameField } from './nameField.js';
 import { assertGen3Model, MODEL_FM3, type Gen3Evidence } from './telemetry.js';
+import { deviceProfile } from '../../core/protocol/registry/index.js';
 
 /** func-1 sub-op: GET current preset index + name. */
 export const SUB_CURRENT_PRESET_READ = 0x29;
@@ -129,12 +130,79 @@ export function presetSlotProfileForModel(model: number, what = 'presetSlotProfi
 
 /** Largest selector index the `0x31` contract defines (0..0x2F). */
 export const GEN3_SELECTOR_INDEX_MAX = 0x2f;
-/** Scene names in the `0x2C` / `0x2D` / `0x2E` name array. */
+/** Scene names in the `0x2C` / `0x2D` / `0x2E` name array (the CONTRACT array size). */
 export const GEN3_SCENE_NAME_COUNT = 8;
-/** Largest scene index the `0x7C` contract services (0..7). */
+/** Largest scene index the `0x7C` contract defines (0..7). */
 export const GEN3_SCENE_INDEX_MAX = GEN3_SCENE_NAME_COUNT - 1;
 /** The literal `0x2A` returns for an empty preset slot. */
 export const GEN3_EMPTY_SLOT_NAME = '<EMPTY>';
+
+/**
+ * Per-model scene-index bound for the `0x7C` scene-name read (M6).
+ *
+ * Before this helper the bound was the CONTRACT array size (0..7) for every
+ * model, so a 4-scene VP4 was told scenes 4..7 were readable. The bound is the
+ * registry's `limits.scenes` (W-CORE C1): 8 on III/FM3/FM9, 4 on VP4. A model
+ * whose scene count is UNKNOWN keeps the contract's 0..7 bound explicitly
+ * (`explicitlyUnqualified: true`) — the count is never inherited from a
+ * neighbour.
+ */
+export interface Gen3SceneIndexProfile {
+  /** Number of scenes the model services (indices `0..scenes-1`). */
+  readonly scenes: number;
+  /** Evidence behind the count. */
+  readonly evidence: Gen3Evidence;
+  /** True only when the scene COUNT was observed on this model's hardware. */
+  readonly hardwareValidated: boolean;
+  /** True when the registry has no count and the contract array size is used. */
+  readonly explicitlyUnqualified: boolean;
+  readonly note: string;
+}
+
+const GEN3_SCENE_EVIDENCE: Readonly<Record<string, Gen3Evidence>> = Object.freeze({
+  'Physical-device-validated': 'physical-device-validated',
+  'Offline-validated': 'offline-validated',
+  'Dynamically-observed(offline)': 'offline-validated',
+  'Statically-identified': 'statically-identified',
+  Documented: 'documented',
+  'Editor-only': 'documented',
+  Hypothesis: 'hypothesis',
+  'Blocked/Unresolved': 'blocked',
+  'Not-applicable': 'blocked',
+});
+
+/** The scene-index profile of a registered gen-3 model (registry-driven). */
+export function sceneIndexProfileForModel(
+  model: number,
+  what = 'sceneIndexProfileForModel',
+): Gen3SceneIndexProfile {
+  assertGen3Model(model, what);
+  const scenes = deviceProfile(model).limits.scenes;
+  const evidence = GEN3_SCENE_EVIDENCE[scenes.e] ?? 'blocked';
+  if (scenes.v === null) {
+    return {
+      scenes: GEN3_SCENE_NAME_COUNT,
+      evidence,
+      hardwareValidated: false,
+      explicitlyUnqualified: true,
+      note:
+        'scene count is not established in the registry; the bound is the 0x7C contract array size ' +
+        `(0..${GEN3_SCENE_INDEX_MAX}), explicitly NOT a device claim`,
+    };
+  }
+  return {
+    scenes: scenes.v,
+    evidence,
+    hardwareValidated: scenes.pv,
+    explicitlyUnqualified: false,
+    note: `${scenes.v} scenes (${scenes.src})`,
+  };
+}
+
+/** Largest scene index the model services (`sceneIndexProfileForModel(model).scenes - 1`). */
+export function sceneIndexLimitForModel(model: number, what = 'sceneIndexLimitForModel'): number {
+  return sceneIndexProfileForModel(model, what).scenes - 1;
+}
 
 /** One read-only local op, as catalogued. Sizes are the contract's own numbers. */
 export interface Gen3LocalReadContract {
@@ -374,7 +442,7 @@ export function parseStoredSlotName(frame: ArrayLike<number>, model?: number): G
 /** Decoded `0x2C` reply: the current scene index and its name. */
 export interface Gen3CurrentScene {
   readonly model: number;
-  /** Scene index from the value field; the name array has 8 entries. */
+  /** Scene index from the value field; bounded by the model's scene count. */
   readonly sceneIndex: number;
   /** NUL/space-trimmed 32-byte scene name. */
   readonly name: string;
@@ -388,15 +456,17 @@ export function buildCurrentSceneRead(model: number): number[] {
 }
 
 /**
- * Decode a `0x2C` reply. The value field indexes the same 8 x 0x20 name array
- * as `0x2E` / `0x2D`; an index outside 0..7 is a contract violation, not a
- * name, so it is rejected.
+ * Decode a `0x2C` reply. The value field indexes the model's scene list; an
+ * index beyond the REGISTRY scene count (8 on III/FM3/FM9, 4 on VP4) is a
+ * contract violation, not a name, so it is rejected.
  */
 export function parseCurrentScene(frame: ArrayLike<number>, model?: number): Gen3CurrentScene {
   const reply = decodeReply(frame, SUB_CURRENT_SCENE_READ, GEN3_NAME_FIELD_BYTES, model, 'parseCurrentScene');
-  if (reply.valueU32 >= GEN3_SCENE_NAME_COUNT) {
+  const limit = sceneIndexLimitForModel(reply.model, 'parseCurrentScene');
+  if (reply.valueU32 > limit) {
     throw new Error(
-      `parseCurrentScene: scene index ${reply.valueU32} is outside the ${GEN3_SCENE_NAME_COUNT}-entry name array`,
+      `parseCurrentScene: scene index ${reply.valueU32} is outside model 0x${reply.model.toString(16)}'s ` +
+        `0..${limit} scene range`,
     );
   }
   return {
@@ -488,14 +558,16 @@ export interface Gen3SceneName {
 
 /**
  * Build the scene-name read for one index (`0x7C`). The scene index rides the
- * 2-septet `paramId` field — NOT the value field. Index 0..7; anything else is
- * refused here rather than sent and answered with status 5.
+ * 2-septet `paramId` field — NOT the value field. The bound is the model's
+ * REGISTRY scene count (8 on III/FM3/FM9, 4 on VP4; contract 0..7 only when the
+ * count is unestablished) — anything beyond it is refused here rather than sent.
  */
 export function buildSceneNameRead(sceneIndex: number, model: number): number[] {
   assertGen3Model(model, 'buildSceneNameRead');
-  if (!Number.isInteger(sceneIndex) || sceneIndex < 0 || sceneIndex > GEN3_SCENE_INDEX_MAX) {
+  const max = sceneIndexLimitForModel(model, 'buildSceneNameRead');
+  if (!Number.isInteger(sceneIndex) || sceneIndex < 0 || sceneIndex > max) {
     throw new Error(
-      `buildSceneNameRead: scene index ${sceneIndex} is outside the serviced range 0..${GEN3_SCENE_INDEX_MAX}`,
+      `buildSceneNameRead: scene index ${sceneIndex} is outside model 0x${model.toString(16)}'s serviced range 0..${max}`,
     );
   }
   return buildFunc1Request({ model, subOp: SUB_SCENE_NAME_READ, paramId: sceneIndex });
@@ -526,6 +598,14 @@ export function parseSceneName(
     model,
     'parseSceneName',
   );
+  // M6: the echoed index must also fit the REPLY model's own scene count.
+  const limit = sceneIndexLimitForModel(reply.model, 'parseSceneName');
+  if (reply.paramId > limit) {
+    throw new Error(
+      `parseSceneName: echoed scene index ${reply.paramId} is outside model ` +
+        `0x${reply.model.toString(16)}'s 0..${limit} scene range`,
+    );
+  }
   if (expectedIndex !== undefined && reply.paramId !== expectedIndex) {
     throw new Error(`parseSceneName: echoed scene index ${reply.paramId} != requested index ${expectedIndex}`);
   }

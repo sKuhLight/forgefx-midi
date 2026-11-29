@@ -644,7 +644,7 @@ const AM4: DeviceProfile = {
   restrictions: Object.freeze([
     { id: 'am4-generic-default', rule: '82 of 127 slots route to a generic reply builder ("accepted but handled generically"); this is NOT the VP4/FM3 error 5.', kind: 'error-model', evidence: 'Statically-identified' },
     { id: 'am4-action-namespace', rule: 'Only action==1 is branched, and only on pidLow 0xCE; SET_NORM/INCR/DECR/TOGGLE stay editor-derived.', kind: 'semantic', evidence: 'Blocked/Unresolved' },
-    { id: 'am4-read-only', rule: 'The library exposes a read-only definition walk; no write builder is exported.', kind: 'hardware-gate', evidence: 'Statically-identified' },
+    { id: 'am4-read-only', rule: 'The AM4 READ / definition-walk path is read-only: it builds only action 0x0D/0x12 frames and has no write twin. The DEVICE is not read-only — 11+ legacy write builders and the hardware-validated AM4_DESCRIPTOR.writer are exported; those writes remain unqualified.', kind: 'hardware-gate', evidence: 'Statically-identified' },
   ]),
   globalSettings: { state: 'unknown' },
   unknowns: Object.freeze([

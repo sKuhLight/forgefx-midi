@@ -99,6 +99,10 @@ export function runFirmwareTransferTests(): void {
     built.push([`buildFirmwareVersionQuery(${hx(m)})`, buildFirmwareVersionQuery(m)]);
     built.push([`buildTunerPageOpen(${hx(m)})`, buildTunerPageOpen(m)]);
     built.push([`buildTunerPageClose(${hx(m)})`, buildTunerPageClose(m)]);
+  }
+  // The fn-1 poll builders are gen-3 sub-op-plane only (C13): VP4 0x14 is refused
+  // there, so scan their frames on the three sub-op models.
+  for (const m of [0x10, 0x11, 0x12] as const) {
     built.push([`buildTunerPoll(${hx(m)})`, buildTunerPoll(m)]);
     built.push([`buildCpuPoll(${hx(m)})`, buildCpuPoll(m)]);
     for (const meter of GEN3_OUTPUT_METERS) built.push([`buildOutputMeterPoll(${hx(m)})`, buildOutputMeterPoll(meter, m)]);

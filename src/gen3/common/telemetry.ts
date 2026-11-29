@@ -58,6 +58,7 @@
 import { DEVICE_MODELS } from '../../shared/identify.js';
 import { buildFunc1Request, encodeSubOp14, parseFunc1Reply } from './container.js';
 import type { Func1Reply } from './container.js';
+import { assertGridTopologyModel } from './statusRecord.js';
 import { canonicalOperationKey } from '../../core/protocol/registry/operationKeys.js';
 
 /** Evidence classes used by the canonical spec (`evidenceModel`). */
@@ -397,13 +398,23 @@ export const SUB_GRID_INPUT_LEVEL = 0x20;
 /** func-1 sub-op: per-block grid OUTPUT level. */
 export const SUB_GRID_OUTPUT_LEVEL = 0x21;
 
-/** Build the grid INPUT level read for one block (`paramId` fixed to 0). */
+/** Build the grid INPUT level read for one block (`paramId` fixed to 0).
+ *
+ * C6 emit-side gate: a linear-topology model (VP4 0x14, AM4 0x15) has no grid
+ * blocks, so the poll builder refuses via {@link assertGridTopologyModel}
+ * ({@link NoGridTopologyError}) — the same registry fact the status-record
+ * parser and the device writer enforce. */
 export function buildGridInputLevelPoll(effectId: number, model: number): number[] {
+  assertGridTopologyModel(model, 'buildGridInputLevelPoll');
   return buildRead(SUB_GRID_INPUT_LEVEL, model, { effectId, paramId: 0 }, 'buildGridInputLevelPoll');
 }
 
-/** Build the grid OUTPUT level read for one block (`paramId` fixed to 0). */
+/** Build the grid OUTPUT level read for one block (`paramId` fixed to 0).
+ *
+ * C6 emit-side gate: see {@link buildGridInputLevelPoll} — a linear device has
+ * no grid block to meter. */
 export function buildGridOutputLevelPoll(effectId: number, model: number): number[] {
+  assertGridTopologyModel(model, 'buildGridOutputLevelPoll');
   return buildRead(SUB_GRID_OUTPUT_LEVEL, model, { effectId, paramId: 0 }, 'buildGridOutputLevelPoll');
 }
 

@@ -84,6 +84,10 @@ export type Gen3GridLayoutCell = Gen3StatusRecordCell;
 /**
  * Build the status/grid poll: `F0 00 01 74 <model> 01 2E 00 00*13 <cks> F7`
  * (23 bytes), byte-exact to the FM9-Edit request captured on hardware.
+ *
+ * Delegates to {@link buildStatusRecordPoll}, so the C6 emit-side topology gate
+ * applies: a linear-topology model (VP4 0x14, AM4 0x15) throws
+ * `NoGridTopologyError` instead of emitting a grid poll.
  */
 export function buildRequestGridLayout(
   modelByte: number,

@@ -64,8 +64,9 @@ function func1Reply(model: number, sub: number, eid: number, pid: number, payloa
 export const GEN3_READPOLLS_CASE_COUNT = 9;
 
 export function runGen3ReadPollsTests(): void {
-  // 1 ── every read/poll builder's output is accepted for its own model
-  for (const m of [0x10, 0x11, 0x12, 0x14]) {
+  // 1 ── every read/poll builder's output is accepted for its own model.
+  //      VP4 is excluded: it is its own fn-1 plane (C13) and has no 0x2E grid.
+  for (const m of [0x10, 0x11, 0x12]) {
     const frames: Array<[string, number[]]> = [
       ['buildTunerPoll', buildTunerPoll(m)],
       ['buildCpuPoll', buildCpuPoll(m)],
@@ -136,11 +137,30 @@ export function runGen3ReadPollsTests(): void {
   if (func1SubOpOf(desc) !== 0x01) fail('block descriptor sub-op does not decode to 0x01');
   for (let i = 1; i < desc.length - 1; i++) if (desc[i]! > 0x7f) fail(`0x01 request emitted non-7-bit byte ${hx(desc[i]!)}`);
   //        a model byte is part of the frame, never inherited
-  for (const m of [0x10, 0x11, 0x12, 0x14]) {
+  for (const m of [0x10, 0x11, 0x12]) {
     const f = buildBlockDescriptorRead(58, 10, m);
     if (f[4] !== m) fail(`block descriptor model byte ${hx(m)} not carried`);
     if (m !== M && toHex(f) === toHex(desc)) fail(`block descriptor frame @${hx(m)} equals the @${hx(M)} frame`);
   }
+  // C13: the container-based point reads refuse VP4; the top-level tempo/scene
+  // queries still emit (they never used the container), and the poll predicate
+  // answers false rather than throwing for the VP4 plane.
+  for (const build of [
+    () => buildTunerPoll(0x14),
+    () => buildCpuPoll(0x14),
+    () => buildBlockDescriptorRead(58, 10, 0x14),
+    () => buildGetRawParamValue(199, 300, 0x14),
+  ]) {
+    let threw = false;
+    try {
+      build();
+    } catch {
+      threw = true;
+    }
+    if (!threw) fail('a gen-3 sub-op poll built at model 0x14');
+  }
+  if (isGen3ReadPollFrame(buildGetTempo(0x14), 0x14)) fail('a VP4 top-level tempo frame must not be a gen-3 poll');
+  if (isGen3ReadPollFrame(desc, 0x14)) fail('the poll predicate must answer false for the VP4 plane, not throw');
 
   // 8 ── value + label READ (sub 1A 00) and the two reply contracts through the container:
   //        sub 0x01 -> 87 bytes / 56-byte payload (U2; the 115/80 reading is superseded);

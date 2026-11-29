@@ -220,6 +220,25 @@ export function gridTopologyFor(model: number, what = 'gridTopologyFor'): GridTo
 }
 
 /**
+ * C6 EMIT-side gate: refuse a model whose registry topology is not a grid.
+ *
+ * The read/parse side has always enforced this (`parseStatusRecord` throws
+ * {@link NoGridTopologyError} for a linear device). Before this gate the poll
+ * BUILDERS did not: `buildStatusRecordPoll(0x14)` / `buildGridInputLevelPoll(…,
+ * 0x14)` emitted a `sub 0x2E` / `sub 0x20` frame to a device the registry says
+ * has no grid (VP4 0x14, AM4 0x15). On a VP4 that frame is additionally
+ * misread (A1: `len == 0` read of a non-existent register), so the emit side now
+ * refuses on the SAME registry fact as the parse side — unregistered bytes keep
+ * `UnsupportedModelError` (no FM3/III fallback).
+ *
+ * @returns the validated model byte (for call chaining).
+ */
+export function assertGridTopologyModel(model: number, what: string): number {
+  gridTopologyFor(model, what);
+  return model;
+}
+
+/**
  * Non-throwing variant used by the read pre-flight: the registry profile when the
  * model has one, `undefined` for an unregistered byte (the container reports that
  * as `UnsupportedModelError`, keeping the framing error the caller's first one).
@@ -300,8 +319,14 @@ export interface Gen3StatusRecord {
 /**
  * Build the `sub 0x2E` status/grid poll: 23 bytes, no payload. Byte-identical
  * to the FM9-Edit request captured on hardware.
+ *
+ * C6 emit-side gate: a linear-topology model (VP4 0x14, AM4 0x15) has no grid,
+ * so building a grid poll throws {@link NoGridTopologyError} — the same refusal
+ * `parseStatusRecord` makes. This is checked BEFORE the fn-1 container so the
+ * error names the topology, not the envelope.
  */
 export function buildStatusRecordPoll(model: number): number[] {
+  assertGridTopologyModel(model, 'buildStatusRecordPoll');
   return buildFunc1Request({ model, subOp: STATUS_RECORD_SUB_OP });
 }
 

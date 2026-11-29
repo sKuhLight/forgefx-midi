@@ -34,6 +34,8 @@ import {
   parseStatusDumpResponse,
 } from '../../../src/gen3/axe-fx-iii/index.js';
 import { buildFunc1Request } from '../../../src/gen3/common/container.js';
+import { PlaneMismatchError } from '../../../src/gen3/common/plane.js';
+import { NoGridTopologyError } from '../../../src/gen3/common/statusRecord.js';
 import { requireDeviceModel } from '../../../src/gen3/common/model.js';
 import { UnsupportedModelError } from '../../../src/core/protocol/registry/index.js';
 import {
@@ -162,9 +164,10 @@ cases.push(() => {
   }
 });
 
-// ── 3. every registered gen-3 model byte is honoured ────────────────────────
+// ── 3. every registered gen-3 model byte is honoured ON ITS OWN PLANE ───────
 cases.push(() => {
-  for (const m of [III, FM3, FM9, VP4]) {
+  // III/FM3/FM9 are the gen-3 sub-op plane: every builder carries its model byte.
+  for (const m of [III, FM3, FM9]) {
     for (const [name, frame] of [
       ['buildStatusDump', buildStatusDump(m)],
       ['buildGetTempo', buildGetTempo(m)],
@@ -177,6 +180,36 @@ cases.push(() => {
       assert(frame[4] === m, `${name}(0x${m.toString(16)}): emitted model 0x${frame[4]?.toString(16)}`);
     }
   }
+  // VP4 is a gen-3 member with its OWN planes (C13/C6):
+  //  - top-level-func builders (envelope only) still carry 0x14;
+  //  - the fn-1 sub-op builders refuse it (PlaneMismatchError);
+  //  - the grid builders refuse it (NoGridTopologyError, no grid).
+  for (const [name, frame] of [
+    ['buildStatusDump', buildStatusDump(VP4)],
+    ['buildGetTempo', buildGetTempo(VP4)],
+    ['buildSetPresetName', buildSetPresetName('Name', VP4)],
+    ['buildSetBypass', buildSetBypass(58, true, VP4)], // top-level fn 0x0A, not the fn-1 container
+  ] as const) {
+    assert(frame[0] === 0xf0 && frame[4] === VP4, `${name}(0x14): the top-level envelope must carry 0x14`);
+  }
+  for (const [name, build] of [
+    ['buildSetParameter', () => buildSetParameter(58, 1, 3, VP4)],
+  ] as const) {
+    let err: unknown;
+    try {
+      build();
+    } catch (e) {
+      err = e;
+    }
+    assert(err instanceof PlaneMismatchError, `${name}(0x14) must refuse the gen-3 sub-op plane`);
+  }
+  let gridErr: unknown;
+  try {
+    buildRequestGridLayout(VP4);
+  } catch (e) {
+    gridErr = e;
+  }
+  assert(gridErr instanceof NoGridTopologyError, 'buildRequestGridLayout(0x14) must refuse: VP4 has no grid (M4)');
   assert(requireDeviceModel(VP4, 'test') === VP4, 'requireDeviceModel must return the validated byte');
 });
 

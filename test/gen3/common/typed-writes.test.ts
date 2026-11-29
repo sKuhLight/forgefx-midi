@@ -378,13 +378,14 @@ cases.push(() => {
   }
 });
 
-// 11. model gate — registered gen-3 models build; anything else is refused.
+// 11. model gate — the gen-3 sub-op models build; VP4 keeps its own plane and is
+//     refused here; anything unregistered is refused.
 cases.push(() => {
-  for (const model of [III, FM3, FM9, VP4]) {
+  for (const model of [III, FM3, FM9]) {
     const frame = buildTypedSetGroup0A(0x040, 0x10, { kind: 'u32', value: 1 }, model);
     assert(frame[4] === model, `model ${model} not addressed`);
   }
-  for (const model of [0x00, AM4, 0x7f]) {
+  for (const model of [0x00, AM4, VP4, 0x7f]) {
     expectThrow(`model 0x${model.toString(16)}`, () =>
       buildTypedSetGroup0A(0x040, 0x10, { kind: 'u32', value: 1 }, model),
     );

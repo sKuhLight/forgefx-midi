@@ -119,7 +119,11 @@ export function decodeSubOp14(lo: number, hi: number): number {
 
 /** A func-1 request. Everything except `model`/`subOp` defaults to zero. */
 export interface Func1Request {
-  /** Device model byte (`0x10` III, `0x11` FM3, `0x12` FM9, `0x14` VP4). No default. */
+  /**
+   * Device model byte (`0x10` III, `0x11` FM3, `0x12` FM9). No default.
+   * VP4 `0x14` and AM4 `0x15` are their OWN fn-1 planes and are refused by the
+   * container (W-CORE C7/C13).
+   */
   readonly model: number;
   /** Logical sub-op (0..0x3FFF); `>= 0x80` is encoded as two septets. */
   readonly subOp: number;
@@ -139,8 +143,10 @@ export interface Func1Request {
  * Build one complete, checksummed func-1 request (23 bytes when `payload` is
  * empty). All wire fields are validated before a byte is produced.
  *
- * THROWS `PlaneMismatchError` for an AM4 (`0x15`) model: AM4's fn-1 frame is a
- * five-field action header, not a sub-op header (W-CORE C7).
+ * THROWS `PlaneMismatchError` for an AM4 (`0x15`) or VP4 (`0x14`) model: neither
+ * speaks this sub-op-header layout (AM4 has a five-field action header; VP4 has
+ * a five-field length header and a `len`-based read/write selector). W-CORE
+ * C7/C13.
  */
 export function buildFunc1Request(request: Func1Request): number[] {
   const { model, subOp, effectId = 0, paramId = 0, value = 0, tail = 0, payload } = request;

@@ -11,10 +11,12 @@
  * VP4 fn=0x01 frame are confirmed byte-exact from community captures (fw 4.03).
  * The VP4 SET frame is its OWN shape (no sub-action, a `tc` sub-opcode, a
  * swapped-septet float — see `fractal-midi/gen3/vp4/setParam.ts`). This config ships
- * READS plus two byte-exact, community-beta (untested-on-hardware) writes:
- * `set_bypass` and `save_preset` (see `write_allowlist`). Every OTHER write
- * stays GATED (`writes_gated: true`): `set_param` (per-param value calibration +
- * discrete/continuous distinction undecoded), `set_block` (placement value→slot
+ * READS plus the four ALLOWLISTED writes (`write_allowlist`): continuous
+ * `set_param`/`set_params` (byte-exact from the fw 4.03 capture, community-beta;
+ * the VP4-F7 5-septet float bit order is STILL OPEN, so a value is raw/
+ * uncalibrated and must not be presented as qualified), byte-literal `set_bypass`
+ * and `save_preset`. Every OTHER write stays GATED (`writes_gated: true`):
+ * discrete `set_param` (no captured enum path), `set_block` (placement value→slot
  * math undecoded), `switch_scene` (value↔scene mapping unconfirmed), plus
  * apply_preset / rename / switch_preset refuse with a clear message. community-beta.
  *
@@ -33,10 +35,12 @@
  *   • `reader.readPresetStructure` — the eid206 pid0 tc=0x1f structure blob
  *     (preset name, four scene names, current scene, serial chain) in ONE
  *     round-trip. Request byte-identical to VP4-Edit's own poll.
- *   • the AM4/VP4 fn-0x01 read envelope + definition walk at model 0x14
- *     (`buildVp4ReadRequest`, `buildVp4DefinitionRequests`,
- *     `walkVp4Definitions`), exported next to `VP4_DESCRIPTOR`; requests
- *     validated, REPLIES gated (AM4-decoded records, no VP4 capture).
+ *   • the AM4/VP4 fn-0x01 read envelope at model 0x14
+ *     (`buildVp4ReadRequest`), exported next to `VP4_DESCRIPTOR`: zero-payload
+ *     (`len == 0`) reads only — a payload-bearing VP4 "read" is write-class and
+ *     is refused (M1). The definition-walk requests in the same module are
+ *     GATED for VP4 for that reason, and replies are AM4-decoded (no VP4
+ *     capture).
  *   • the shared reader's stored-preset dump framing
  *     (`reader.dumpStoredPresetBinary`, fn=0x03 → 0x77/0x78/0x79), validated
  *     for model 0x14 in `test/gen3/vp4/adapter-reads.test.ts`; the dump BODY

@@ -56,6 +56,8 @@ import {
   parseSceneNames,
   parseSelectorIndex,
   parseStoredSlotName,
+  sceneIndexLimitForModel,
+  sceneIndexProfileForModel,
 } from '../../../src/gen3/common/localReads.js';
 import { isGen3SubOpGated } from '../../../src/gen3/common/telemetry.js';
 import { parseStatusRecord } from '../../../src/gen3/common/statusRecord.js';
@@ -149,9 +151,12 @@ cases.push(() => {
   const slot = buildStoredSlotNameRead(0x1ff, FM3);
   assert(slot[12] === 0x7f && slot[13] === 0x03 && slot[14] === 0x00, '0x2A slot is not in the value field');
   // and every model byte is carried verbatim, never defaulted.
-  for (const model of [III, FM3, FM9, VP4]) {
+  for (const model of [III, FM3, FM9]) {
     assert(buildSelectorIndexRead(model)[4] === model, `0x31 model byte ${model} was not emitted verbatim`);
   }
+  // VP4 is its own fn-1 plane (C13): the gen-3 sub-op local reads refuse it.
+  expectThrow('0x31 on VP4', () => buildSelectorIndexRead(VP4));
+  expectThrow('0x2C on VP4', () => buildCurrentSceneRead(VP4));
 });
 
 // 2. 0x2A slot bounds are PROFILE-DRIVEN and the model gate has no default.
@@ -391,6 +396,26 @@ cases.push(() => {
   );
   const truncated = replyFrame(FM3, SUB_SCENE_NAME_READ, 0, payload.slice(0x30, 0x50), 0, 0).slice(0, -2);
   expectThrow('a truncated 0x7C frame', () => parseSceneName(truncated));
+});
+
+// 13. M6 — the scene-index bound is the REGISTRY's per-model scene count, not the
+//     0..7 contract array size for every device. VP4's registry count is 4.
+cases.push(() => {
+  const fm3Profile = sceneIndexProfileForModel(FM3);
+  assert(fm3Profile.scenes === 8 && fm3Profile.hardwareValidated, 'FM3 8 scenes are physical');
+  assert(!fm3Profile.explicitlyUnqualified, 'FM3 scene count is established');
+  const vp4Profile = sceneIndexProfileForModel(VP4);
+  assert(vp4Profile.scenes === 4, 'VP4 has 4 scenes (registry limits.scenes)');
+  assert(vp4Profile.explicitlyUnqualified === false, 'the VP4 count is established, not a contract fallback');
+  assert(vp4Profile.evidence === 'statically-identified' && !vp4Profile.hardwareValidated, 'VP4 scene evidence class');
+  assert(sceneIndexLimitForModel(FM3) === 7 && sceneIndexLimitForModel(VP4) === 3, 'per-model scene limits');
+
+  // 0x7C bound: scene 7 builds on FM3, 8 is refused; VP4 scene 4 is refused by its own count.
+  assert(buildSceneNameRead(7, FM3).length === 23, 'FM3 scene 7 must build');
+  expectThrow('FM3 scene 8', () => buildSceneNameRead(8, FM3));
+  expectThrow('VP4 scene 4', () => buildSceneNameRead(4, VP4));
+  // 0x2C: an FM3 reply carrying scene 8 is refused; the VP4 plane is refused first.
+  expectThrow('VP4 0x2C request', () => buildCurrentSceneRead(VP4));
 });
 
 export const GEN3_LOCAL_READS_CASE_COUNT = cases.length;

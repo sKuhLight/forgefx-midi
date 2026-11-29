@@ -246,7 +246,7 @@ export function runGen3Func1ConsolidationTests(): void {
   // output must be exactly what the shared container produces for the same
   // logical fields. If a future edit re-introduces a private header, the
   // literals above catch it first; these assertions name the cause.
-  const models = [0x10, 0x11, 0x12, 0x14];
+  const models = [0x10, 0x11, 0x12];
   for (const model of models) {
     for (const effectId of [0, 1, 127, 128, 300, 0x3fff]) {
       for (const paramId of [0, 1, 127, 128, 300, 0x3fff]) {
@@ -287,6 +287,22 @@ export function runGen3Func1ConsolidationTests(): void {
         );
       }
     }
+  }
+  // C13: VP4 is its own fn-1 plane; every gen-3 container author here refuses it
+  // rather than emitting a misfielded (sub-op read as eid) frame.
+  for (const build of [
+    () => buildGetParameter(1, 2, 0x14),
+    () => buildBlockDescriptorRead(1, 2, 0x14),
+    () => buildParamInfoRead(1, 2, 0x14),
+    () => buildDefQuery(0x14, 1, 2),
+  ]) {
+    let threw = false;
+    try {
+      build();
+    } catch (err) {
+      threw = /vp4-length-header/.test((err as Error).message);
+    }
+    assert(threw, 'a gen-3 container author emitted a VP4 frame');
   }
   // 0x35: the tail is the container's 2-byte payload re-packed (0d 11 for
   // this shape) — the mapping that keeps the 26-byte frame identical.

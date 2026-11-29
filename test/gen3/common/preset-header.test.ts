@@ -134,9 +134,11 @@ cases.push(() => {
   // The slot is the value field (bytes 12..16), little-endian septets.
   const slot = buildPresetHeaderRead(0x1ff, FM3);
   assert(slot[12] === 0x7f && slot[13] === 0x03 && slot[14] === 0x00, 'the slot is not in the value field');
-  for (const model of [III, FM3, FM9, VP4]) {
+  for (const model of [III, FM3, FM9]) {
     assert(buildPresetHeaderRead(3, model)[4] === model, `model byte ${model} was not emitted verbatim`);
   }
+  // C13: VP4 is its own fn-1 plane (no sub-op), so the 0x9F header read refuses it.
+  expectThrow('0x9F on VP4', () => buildPresetHeaderRead(3, VP4));
   assert(toHex(GEN3_PRESET_HEADER_WIRE_SEPTETS) === '1f01', 'wire septets changed');
 });
 
@@ -146,7 +148,7 @@ cases.push(() => {
   expectThrow('slot -1', () => buildPresetHeaderRead(-1, FM3));
   expectThrow('slot 1.5', () => buildPresetHeaderRead(1.5, FM3));
   expectThrow('slot NaN', () => buildPresetHeaderRead(Number.NaN, FM3));
-  for (const model of [0x15, 0x00, 0x7f]) {
+  for (const model of [0x15, 0x14, 0x00, 0x7f]) {
     expectThrow(`model 0x${model.toString(16)}`, () => buildPresetHeaderRead(0, model));
   }
 });

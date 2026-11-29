@@ -20,20 +20,27 @@
  * | `vp4-length-header` | VP4 | five fields; `len` selects read/write |
  * | `am4-action-header` | AM4 | five fields; `action`; `pidLow` = block type |
  *
+ * ONLY `gen3-subop` is served by the fn-1 container below. The container emits
+ * `sub + eid + pid + value + tail + len`; that layout interprets a VP4 frame's
+ * `eid` as a sub-op and its `len` as part of the value word (and vice versa), so
+ * a "served" VP4 model would be a silently misfielded frame — not a read.
+ *
  * What stays shared (and is gated separately, by {@link assertTransferPlaneModel}):
- * the envelope, the checksum and the transfer plane — AM4 genuinely shares the
- * `⟨x⟩D/⟨x⟩E/⟨x⟩F` triads and the preset/cab/system function families with the
- * family (G-AM4 §2.1; P-AM4 §3).
+ * the envelope, the checksum and the transfer plane — AM4 and VP4 genuinely share
+ * the `⟨x⟩D/⟨x⟩E/⟨x⟩F` triad idiom and the preset/cab/system function families
+ * with the family (G-AM4 §2.1; P-AM4 §3; P-VP4 §6).
  *
- * ## The VP4 caveat, stated rather than hidden
+ * ## VP4 is a gen-3 member with its OWN fn-1 plane (C13)
  *
- * VP4's registry plane is already `vp4-length-header`, but the shipped gen-3
- * family read/write codecs still accept `0x14` (its own fn-1 write codec lives
- * in `src/gen3/vp4/setParam.ts`, and the shared read envelope in
- * `src/am4/readFrame.ts`). Tightening VP4 to its own plane is **C13's** scope;
- * doing it here would change existing gen-3-family call sites without a
- * device-specific decision. C7's invariant is narrower and absolute: nothing
- * under `src/gen3/**` may construct or accept the **AM4** plane (DEHARDCODE §8).
+ * VP4's registry plane is `vp4-length-header`. Its five fn-1 fields are
+ * `(eid, pid, tc, field3, len)` with no sub-op, and the firmware selects READ vs
+ * WRITE on `len` (fw 4.04 `0x8001113c`; `multidevice/vp4/PROTOCOL-DISCOVERY.md`
+ * §5). None of the container's ops match that shape, so VP4 is NOT admitted
+ * here: reads go through `src/am4/readFrame.ts` (zero-payload only) and
+ * `src/gen3/vp4/structureBlob.ts`, writes through `src/gen3/vp4/setParam.ts`,
+ * and transfers through the shared transfer plane. Dropping VP4 from the served
+ * set does NOT weaken the VP4 read surface — no VP4 read ever used this
+ * container (verified in `test/gen3/common/plane-gate.test.ts` case 6).
  *
  * Pure code, browser-safe.
  */
@@ -48,15 +55,16 @@ export const GEN3_PARAMETER_PLANE: ParameterPlaneKind = 'gen3-subop';
 export const VP4_PARAMETER_PLANE: ParameterPlaneKind = 'vp4-length-header';
 
 /**
- * Planes the shared gen-3 fn-1 container may serve today.
+ * Planes the shared gen-3 fn-1 container may serve.
  *
- * `gen3-subop` is the container's own plane. `vp4-length-header` is listed
- * because VP4 is still on the gen-3 family read/write path (see the module note);
- * removing it is C13's one-line data change, not a C7 decision.
+ * ONLY the container's own plane (`gen3-subop`). VP4 (`vp4-length-header`) was
+ * listed here as C13 debt and is now REMOVED: its fn-1 frame has no sub-op and
+ * its `len` field selects read/write, so the container's `sub + eid + pid +
+ * value + tail + len` layout is a different contract (see the module note). The
+ * VP4 read/write surface has its own builders and keeps working.
  */
 export const GEN3_FN1_SERVED_PLANES: readonly ParameterPlaneKind[] = Object.freeze([
   GEN3_PARAMETER_PLANE,
-  VP4_PARAMETER_PLANE,
 ]);
 
 /**
@@ -80,7 +88,12 @@ export class PlaneMismatchError extends Error {
           ? 'AM4 is its own plane: five fixed fields (pidLow/pidHigh/action/reserved/byteCount), pidLow IS the ' +
             'block type, and there is no sub-op — route it through src/am4/readFrame.ts (W-CORE C7; ' +
             'ARCHITECTURE §4; P-AM4 §4). The shared TRANSFER plane remains available (assertTransferPlaneModel).'
-          : 'Use the device\'s own plane builder.'),
+          : actual === VP4_PARAMETER_PLANE
+            ? 'VP4 fn-1 is its own length-header plane: five fixed fields (eid/pid/tc/field3/len), no sub-op, ' +
+              'and len selects READ vs WRITE (fw 4.04 0x8001113c) — route zero-payload reads through ' +
+              'src/am4/readFrame.ts and the eid-206 structure blob, writes through src/gen3/vp4/setParam.ts ' +
+              '(W-CORE C13; P-VP4 §5). The shared ENVELOPE and TRANSFER plane remain available.'
+            : 'Use the device\'s own plane builder.'),
     );
     this.name = 'PlaneMismatchError';
     this.modelByte = modelByte;
@@ -124,8 +137,9 @@ export function assertParameterPlane(
 }
 
 /**
- * The gen-3 fn-1 gate. Throws {@link PlaneMismatchError} for AM4 (`0x15`) and
- * for any future device with a non-gen-3 parameter plane.
+ * The gen-3 fn-1 gate. Throws {@link PlaneMismatchError} for AM4 (`0x15`), VP4
+ * (`0x14`) and any future device with a non-`gen3-subop` parameter plane: the
+ * container only implements the sub-op-header layout.
  */
 export function assertGen3ParameterPlane(model: number, what: string): number {
   return assertParameterPlane(model, GEN3_FN1_SERVED_PLANES, what);

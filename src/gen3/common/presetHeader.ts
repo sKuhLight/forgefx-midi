@@ -52,7 +52,16 @@ import { assertGen3Model, MODEL_FM3 } from './telemetry.js';
 /** func-1 sub-op: preset header read (wire `1F 01`). */
 export const SUB_PRESET_HEADER_READ = 0x9f;
 
-/** Preset slots the handler services (`slot < 0x200`; outside -> error 5). */
+/**
+ * Preset slots the handler services (`slot < 0x200`; outside -> error 5).
+ *
+ * This is the shared gen-3 `0x9F` CONTRACT bound, NOT a per-model preset-slot
+ * count: the III has 1,024 storage slots and the FM3/FM9 512 (see
+ * `localReads.presetSlotProfileForModel`), and the VP4's preset-slot count is
+ * UNESTABLISHED in the registry (`limits.presetSlots` is null — do not invent
+ * one). VP4 does not reach this builder anyway: its fn-1 plane has no sub-op, so
+ * `assertGen3ParameterPlane` refuses model 0x14 first.
+ */
 export const GEN3_PRESET_HEADER_SLOT_COUNT = 0x200;
 
 /** Declared payload bytes of every `0x9F` reply (`0x130`). */

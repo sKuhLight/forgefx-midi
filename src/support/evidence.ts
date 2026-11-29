@@ -62,6 +62,13 @@ function cap(
 // receipt is not archived as a findings file). Writes carry capture shapes and
 // founder probes but no scored write receipt, so they stay unqualified. Display
 // calibration is AM4-Edit cache data with a small capture-annotated subset.
+//
+// SCOPE NOTE (M7): the AM4 is NOT a read-only device. The read-only claim applies
+// to the NEW read/definition-walk path only (`src/am4/readFrame.ts` +
+// `src/am4/definitionWalk.ts`: actions 0x0D/0x12, no write twin). The AM4 subpath
+// re-exports 11+ legacy write builders and `AM4_DESCRIPTOR.writer` is a live,
+// hardware-validated write surface. Never read this capability list as "AM4 reads
+// only".
 export const AM4_SUPPORT: SupportStatus = {
   schema: SUPPORT_SCHEMA,
   device: 'am4',

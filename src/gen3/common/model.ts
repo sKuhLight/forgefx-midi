@@ -14,8 +14,9 @@
  * `assertGen3Model` in `./telemetry.ts` (0x10/0x11/0x12/0x14) — that is a
  * capability question, not an envelope question, and deliberately stays
  * narrower. On the func-1 path the PARAMETER-PLANE gate
- * (`assertGen3ParameterPlane`, W-CORE C7) additionally refuses AM4 (`0x15`),
- * whose fn-1 frame is an action header rather than a sub-op header.
+ * (`assertGen3ParameterPlane`, W-CORE C7/C13) additionally refuses AM4 (`0x15`)
+ * and VP4 (`0x14`), whose fn-1 frames are five-field action/length headers rather
+ * than sub-op headers.
  */
 import { deviceProfile } from '../../core/protocol/registry/index.js';
 

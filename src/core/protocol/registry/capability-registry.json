@@ -3153,7 +3153,7 @@
         },
         {
           "id": "am4-read-only",
-          "rule": "The library exposes a read-only definition walk; no write builder is exported.",
+          "rule": "The AM4 READ / definition-walk path is read-only: it builds only action 0x0D/0x12 frames and has no write twin. The DEVICE is not read-only — 11+ legacy write builders and the hardware-validated AM4_DESCRIPTOR.writer are exported; those writes remain unqualified.",
           "kind": "hardware-gate",
           "evidence": "Statically-identified"
         }

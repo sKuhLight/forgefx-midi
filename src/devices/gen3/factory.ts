@@ -233,9 +233,13 @@ export function createModernFractalDescriptor(config: FractalModernConfig): Devi
   // VP4 (model 0x14) diverges from the III fn=0x01 frame: no sub-action, a `tc`
   // sub-opcode, and a swapped-septet float. Override the write builders with the
   // VP4-true ones (decoded byte-exact from community captures, fractal-midi/gen3/vp4).
-  // Reads still use the shared scaffolding. set_param stays GATED (the value
-  // calibration + discrete/continuous distinction are undecoded), so the param
-  // builders below are wired-ready but not yet reachable.
+  // Reads do NOT use the gen-3 fn-1 container: VP4 is its own length-header plane
+  // and its reads go through src/devices/gen3/vp4Reads.ts (structure blob + the
+  // zero-payload fn-0x01 read envelope). The continuous set_param builder below IS
+  // reachable (writer.setParam) and is allowlisted as community-beta, but the
+  // VP4-F7 5-septet float bit order is OPEN, so values are raw/uncalibrated and
+  // must not be presented as qualified. Discrete set_param refuses (no captured
+  // enum path).
   if (config.model_byte === VP4_MODEL_ID) {
     codec = {
       ...codec,

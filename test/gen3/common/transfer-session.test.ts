@@ -109,9 +109,12 @@ cases.push(() => {
   for (const model of [0x15, 0x00, 0x7f]) {
     expectThrow(`model 0x${model.toString(16)}`, () => buildTransferSessionStateRead(model));
   }
-  for (const model of [III, FM3, FM9, VP4]) {
+  for (const model of [III, FM3, FM9]) {
     assert(buildTransferSessionStateRead(model)[4] === model, `model ${model} was not carried verbatim`);
   }
+  // C13: VP4 is its own fn-1 plane, and no VP4 evidence exists for 0x69-0x6D
+  // (its transfer triads are 60/6A/71/7D) — the session peeks refuse it.
+  expectThrow('session peek on VP4', () => buildTransferSessionStateRead(VP4));
 });
 
 // 2. Field decoding: state ordinals, mode, total, cursor, aux.

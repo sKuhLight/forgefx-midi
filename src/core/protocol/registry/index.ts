@@ -69,6 +69,72 @@ function hex2(n: number): string {
 }
 
 /**
+ * Wire field widths (PACKAGE 28, finding #5).
+ *
+ * The external top-level function is ONE 7-bit frame byte (frame byte 5), so
+ * 0x00-0x7F. The func-1 sub-op is the 14-BIT field at bytes 6-7: logical
+ * `0x9B` travels as `1B 01`, i.e. the field is 0x0000-0x3FFF. These are the
+ * same boundaries `operationKeys.ts` enforces; a 7-bit bound here rejected
+ * every real sub-op above 0x7F (0x81, 0x9B, 0x9F, 0xA0 …).
+ */
+const MAX_FUNC_BYTE = 0x7f;
+const MAX_SUB_FIELD = 0x3fff;
+
+function assertFuncByte(func: number, where: string): void {
+  if (!Number.isInteger(func) || func < 0 || func > MAX_FUNC_BYTE) {
+    throw new Error(`${where}: func must be a 7-bit integer 0..0x7F: ${func}`);
+  }
+}
+
+function assertSubField(sub: number, where: string): void {
+  if (!Number.isInteger(sub) || sub < 0 || sub > MAX_SUB_FIELD) {
+    throw new Error(`${where}: sub must be a 14-bit integer 0..0x3FFF (wire bytes 6-7): ${sub}`);
+  }
+}
+
+/**
+ * Raised when a device-scoped operation key is resolved against a DIFFERENT
+ * device's profile (PACKAGE 28, finding #6).
+ *
+ * `fm9|sub:0x01/0x9B` names the FM9's operation, full stop. Resolving it
+ * against the FM3 profile would silently return the FM3 assessment — a
+ * cross-profile answer to a device-qualified question. The guard makes that
+ * impossible instead of merely unlikely.
+ */
+export class OperationKeyDeviceScopeError extends Error {
+  readonly scope: string;
+  readonly profileSlug: DeviceSlug;
+  readonly profileModelByte: number;
+  constructor(reference: string, scope: string, profile: DeviceProfile) {
+    super(
+      `operation key "${reference}" is device-scoped to "${scope}" but was resolved against the ` +
+        `${profile.slug} profile (model byte ${profile.modelByte.hex}) — a device-qualified key only ` +
+        'matches its own profile (W-CORE C1).',
+    );
+    this.name = 'OperationKeyDeviceScopeError';
+    this.scope = scope;
+    this.profileSlug = profile.slug;
+    this.profileModelByte = profile.modelByte.v;
+  }
+}
+
+/** Optional device scope on a canonical key (`fm3|…`, `0x11|…`, `*|…`). */
+const DEVICE_SCOPE = /^(\*|[a-z0-9-]+)\|/i;
+
+/**
+ * Reject a device-qualified key that names another device before it can be
+ * flattened into the unqualified availability vocabulary.
+ */
+function assertScopeMatchesProfile(profile: DeviceProfile, reference: string): void {
+  const scope = DEVICE_SCOPE.exec(reference.trim())?.[1];
+  if (scope === undefined || scope === '*') return;
+  const matches = /^0x[0-9a-f]{1,2}$/i.test(scope)
+    ? profile.modelByte.v === Number.parseInt(scope.slice(2), 16)
+    : profile.slug === scope.toLowerCase();
+  if (!matches) throw new OperationKeyDeviceScopeError(reference.trim(), scope, profile);
+}
+
+/**
  * Frozen profile for a model byte. THROWS `UnsupportedModelError` for anything
  * that is not 0x10/0x11/0x12/0x14/0x15 — including bytes that merely look
  * gen-3.
@@ -106,6 +172,10 @@ export function deviceProfileBySlug(slug: string): DeviceProfile {
  *
  * Use {@link canonicalOperationKey} when an explicit `top:`/`sub:` spelling is
  * wanted; this function is the availability-table builder.
+ *
+ * Field bounds follow the wire, not the key's shape: `func` is the 7-bit frame
+ * byte (0..0x7F) and a func-1 `sub` is the 14-bit field at bytes 6-7
+ * (0..0x3FFF) — the same boundaries as `canonicalOperationKey()`.
  */
 export function operationKey(
   namespace: OperationKeyParts['namespace'],
@@ -114,16 +184,12 @@ export function operationKey(
   device?: DeviceSlug | '*',
 ): string {
   if (namespace === 'external_top' || namespace === 'func1_sub') {
-    if (!Number.isInteger(func) || func < 0 || func > 0x7f) {
-      throw new Error(`operationKey: func must be a 7-bit integer: ${func}`);
-    }
+    assertFuncByte(func, 'operationKey');
     if (namespace === 'func1_sub' && sub === undefined) {
       throw new Error('operationKey: func1_sub requires a sub-op (a func-only key is ambiguous)');
     }
     if (sub !== undefined) {
-      if (!Number.isInteger(sub) || sub < 0 || sub > 0x7f) {
-        throw new Error(`operationKey: sub must be a 7-bit integer: ${sub}`);
-      }
+      assertSubField(sub, 'operationKey');
       return `func:0x${hex2(func)}/sub:0x${hex2(sub)}`;
     }
     return `func:0x${hex2(func)}`;
@@ -140,10 +206,17 @@ export function operationKey(
  * the availability tables do not cover (monitor address, IPC word, editor path,
  * event) is returned in canonical form and simply has no entry — which is
  * `unknown`, never `confirmed-unsupported`.
+ *
+ * A func-1 sub-op is normalised up to the real 14-bit field (0x3FFF), matching
+ * {@link operationKey}: `func:0x01/sub:0x9B` and `func:0x01/sub:0x9F` are
+ * ordinary keys, not out-of-range ones. Normalisation is profile-free, so a
+ * device scope (`fm3|…`) bridges to the flat vocabulary here; the profile-aware
+ * lookups ({@link describeAvailability}/{@link availabilityOf}) are the ones
+ * that reject a scope naming another device.
  */
 export function normalizeOperationId(operationId: string | number): string {
   if (typeof operationId === 'number') {
-    if (!Number.isInteger(operationId) || operationId < 0 || operationId > 0x7f) {
+    if (!Number.isInteger(operationId) || operationId < 0 || operationId > MAX_FUNC_BYTE) {
       throw new Error(`normalizeOperationId: func must be a 7-bit integer: ${operationId}`);
     }
     return `func:0x${hex2(operationId)}`;
@@ -151,14 +224,19 @@ export function normalizeOperationId(operationId: string | number): string {
   const raw = operationId.trim();
   const bare = raw.match(/^0x([0-9a-f]{1,2})$/i);
   if (bare !== null) return `func:0x${hex2(Number.parseInt(bare[1], 16))}`;
-  const sub = raw.match(/^0x([0-9a-f]{1,2})\/sub:(0x[0-9a-f]{1,2})$/i);
+  const sub = raw.match(/^0x([0-9a-f]{1,2})\/sub:(0x[0-9a-f]{1,4})$/i);
   if (sub !== null) {
-    return `func:0x${hex2(Number.parseInt(sub[1], 16))}/sub:0x${hex2(Number.parseInt(sub[2], 16))}`;
+    const subOp = Number.parseInt(sub[2].slice(2), 16);
+    assertSubField(subOp, 'normalizeOperationId');
+    return `func:0x${hex2(Number.parseInt(sub[1], 16))}/sub:0x${hex2(subOp)}`;
   }
-  const fn = raw.match(/^func:0x([0-9a-f]{2})(?:\/sub:0x([0-9a-f]{2}))?$/i);
+  const fn = raw.match(/^func:0x([0-9a-f]{2})(?:\/sub:0x([0-9a-f]{1,4}))?$/i);
   if (fn !== null) {
     const head = `func:0x${fn[1].toUpperCase()}`;
-    return fn[2] === undefined ? head : `${head}/sub:0x${fn[2].toUpperCase()}`;
+    if (fn[2] === undefined) return head;
+    const subOp = Number.parseInt(fn[2], 16);
+    assertSubField(subOp, 'normalizeOperationId');
+    return `${head}/sub:0x${hex2(subOp)}`;
   }
   if (raw === 'param:*' || raw === 'transfer:*' || raw === 'func:unmapped/*') return raw;
 
@@ -174,6 +252,8 @@ function resolveProfile(device: number | string): DeviceProfile {
 }
 
 function lookup(profile: DeviceProfile, operationId: string | number): AvailabilityEntry | undefined {
+  // A device-qualified key must never be answered by another device's table.
+  if (typeof operationId === 'string') assertScopeMatchesProfile(profile, operationId);
   return profile.availability[normalizeOperationId(operationId)];
 }
 

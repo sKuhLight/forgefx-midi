@@ -1166,6 +1166,69 @@
           ],
           "unsupportedBasis": "fw 13.00-beta-3 dispatch table has no fn 0x09; rename uses fn 0x01 sub 0x28"
         },
+        "func:0x3F": {
+          "id": "func:0x3F",
+          "namespace": "external_top",
+          "func": "0x3F",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "EXTERNAL-PATH-COMPLETE §top table (0x3F | 0xC44527CC | 0xC4452938 | const-err5)"
+              ]
+            }
+          },
+          "evidence": [
+            "EXTERNAL-PATH-COMPLETE §top table (0x3F | 0xC44527CC | 0xC4452938 | const-err5)"
+          ],
+          "unsupportedBasis": "fw 13.00-beta-3: a two-instruction stub that returns error 5 (const-err5), not a function"
+        },
+        "func:0x40": {
+          "id": "func:0x40",
+          "namespace": "external_top",
+          "func": "0x40",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "EXTERNAL-PATH-COMPLETE §top table (0x40 | const-err5)"
+              ]
+            }
+          },
+          "evidence": [
+            "EXTERNAL-PATH-COMPLETE §top table (0x40 | const-err5)"
+          ],
+          "unsupportedBasis": "fw 13.00-beta-3: a two-instruction stub that returns error 5 (const-err5), not a function"
+        },
+        "func:unmapped/*": {
+          "id": "func:unmapped/*",
+          "namespace": "external_top",
+          "func": "unmapped/*",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "EXTERNAL-PATH-COMPLETE §5 (unknown/unhandled func -> error 5)"
+              ]
+            }
+          },
+          "evidence": [
+            "EXTERNAL-PATH-COMPLETE §5 (unknown/unhandled func -> error 5)"
+          ],
+          "unsupportedBasis": "the parser default answers error 5 for every func the 127-entry table does not map; a wildcard group, not one operation"
+        },
         "func:0x5A": {
           "id": "func:0x5A",
           "namespace": "external_top",
@@ -1312,6 +1375,26 @@
             "DP §2.6/§2.7"
           ]
         },
+        "func:0x01/sub:0x4C": {
+          "id": "func:0x01/sub:0x4C",
+          "namespace": "func1_sub",
+          "func": "0x01",
+          "subOp": "0x4C",
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "DP §2.7; telemetry.ops[\"func:0x01/sub:0x4C\"] connector meters (present-validated, fw 13.00-beta-3)"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §2.7; telemetry.ops[\"func:0x01/sub:0x4C\"] connector meters (present-validated, fw 13.00-beta-3)"
+          ]
+        },
         "func:0x01/sub:0x9B": {
           "id": "func:0x01/sub:0x9B",
           "namespace": "func1_sub",
@@ -1330,6 +1413,66 @@
           },
           "evidence": [
             "DP §2.7"
+          ]
+        },
+        "func:0x5D": {
+          "id": "func:0x5D",
+          "namespace": "external_top",
+          "func": "0x5D",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "DP §2.9 transfer triad 5D/5E/5F (chunk upload A); SPEC §namespaceCollisions 0x5D"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §2.9 transfer triad 5D/5E/5F (chunk upload A); SPEC §namespaceCollisions 0x5D"
+          ]
+        },
+        "func:0x5E": {
+          "id": "func:0x5E",
+          "namespace": "external_top",
+          "func": "0x5E",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "DP §2.9 transfer triad 5D/5E/5F (chunk upload A)"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §2.9 transfer triad 5D/5E/5F (chunk upload A)"
+          ]
+        },
+        "func:0x5F": {
+          "id": "func:0x5F",
+          "namespace": "external_top",
+          "func": "0x5F",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "DP §2.9 transfer triad 5D/5E/5F (chunk upload A)"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §2.9 transfer triad 5D/5E/5F (chunk upload A)"
           ]
         },
         "func:0x01/sub:0x9F": {
@@ -1906,6 +2049,66 @@
           },
           "evidence": [
             "no FM9 error frame observed — cannot prove absence"
+          ]
+        },
+        "func:0x67": {
+          "id": "func:0x67",
+          "namespace": "external_top",
+          "func": "0x67",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "ARCHITECTURE §7.2 row 0x67/68/69 (FM9 FullRes family is live; the SPEC-v2 coverage universe does not enumerate the group)"
+              ]
+            }
+          },
+          "evidence": [
+            "ARCHITECTURE §7.2 row 0x67/68/69 (FM9 FullRes family is live; the SPEC-v2 coverage universe does not enumerate the group)"
+          ]
+        },
+        "func:0x68": {
+          "id": "func:0x68",
+          "namespace": "external_top",
+          "func": "0x68",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "ARCHITECTURE §7.2 row 0x67/68/69 (FM9 FullRes family is live)"
+              ]
+            }
+          },
+          "evidence": [
+            "ARCHITECTURE §7.2 row 0x67/68/69 (FM9 FullRes family is live)"
+          ]
+        },
+        "func:0x69": {
+          "id": "func:0x69",
+          "namespace": "external_top",
+          "func": "0x69",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "ARCHITECTURE §7.2 row 0x67/68/69 (FM9 FullRes family is live)"
+              ]
+            }
+          },
+          "evidence": [
+            "ARCHITECTURE §7.2 row 0x67/68/69 (FM9 FullRes family is live)"
           ]
         }
       },

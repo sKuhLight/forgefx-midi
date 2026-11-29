@@ -265,7 +265,7 @@ export const DEVICE_DIVERGENCE_FIXTURE: readonly DeviceDivergence[] = Object.fre
     registryKey: 'func:0x01/sub:0x4C',
     source: 'ARCHITECTURE §7.2 row 0x4C; DP §2.7/§3.7',
     devices: Object.freeze([
-      Object.freeze({ device: 'fm3', availability: 'unknown', semantic: 'connector meters: 16 f32 words (physical; telemetry table says present-validated)', note: 'registry gap: the telemetry.ops entry is present-validated but DeviceProfile.availability has no func:0x01/sub:0x4C record (C10/C16)' }),
+      Object.freeze({ device: 'fm3', availability: 'supported', semantic: 'connector meters: 16 f32 words (physical; present-validated on fw 13.00-beta-3)', note: 'reconciled in package 19: telemetry.ops says present-validated, so availability now records it (was the C10/C16 gap)' }),
       Object.freeze({ device: 'fm9', availability: 'unknown', semantic: 'NO evidence (DP §3.7)' }),
       Object.freeze({ device: 'axe-fx-iii', availability: 'unknown', semantic: 'editor candidate only; never captured' }),
       Object.freeze({ device: 'am4', availability: 'unknown', semantic: 'not in the live function set' }),
@@ -280,7 +280,7 @@ export const DEVICE_DIVERGENCE_FIXTURE: readonly DeviceDivergence[] = Object.fre
     registryKey: 'func:0x5D',
     source: 'ARCHITECTURE §7.2 row 0x5D/5E/5F; P-VP4 §4/§9',
     devices: Object.freeze([
-      Object.freeze({ device: 'fm3', availability: 'unknown', semantic: 'chunk upload A (begin/block/end); evidenced by the transfer profile triad 5D/5E/5F', note: 'registry gap: the triad is in DeviceProfile.transfer but availability has no func:0x5D record (C10/C16)' }),
+      Object.freeze({ device: 'fm3', availability: 'supported', semantic: 'chunk upload A (begin/block/end); evidenced by the transfer profile triad 5D/5E/5F', note: 'reconciled in package 19: the triad is in DeviceProfile.transfer and the availability table now records the three funcs' }),
       Object.freeze({ device: 'fm9', availability: 'unknown', semantic: 'discovery-blocked: the top-level table is not found' }),
       Object.freeze({ device: 'axe-fx-iii', availability: 'unknown', semantic: 'DynaCab pack (container-verified); the triad family is evidenced, not the top-level func' }),
       Object.freeze({ device: 'am4', availability: 'supported', semantic: 'live, generic transfer triad 5D/5E/5F' }),
@@ -311,7 +311,7 @@ export const DEVICE_DIVERGENCE_FIXTURE: readonly DeviceDivergence[] = Object.fre
     source: 'ARCHITECTURE §7.2 row 0x67/68/69',
     devices: Object.freeze([
       Object.freeze({ device: 'fm3', availability: 'confirmed-unsupported', semantic: 'absent from the fw13 127-entry table (error 5)' }),
-      Object.freeze({ device: 'fm9', availability: 'unknown', semantic: 'LIVE (FullRes family) — the registry does not assess the top-level op (C9/C10 gap)', note: 'registry gap: discovery says live, availability table has no entry' }),
+      Object.freeze({ device: 'fm9', availability: 'supported', semantic: 'LIVE (FullRes family) — the SPEC-v2 coverage universe does not enumerate the group', note: 'reconciled in package 19: ARCHITECTURE §7.2 says the FM9 FullRes family is live, so availability records supported (was an unassessed gap)' }),
       Object.freeze({ device: 'axe-fx-iii', availability: 'unknown', semantic: 'LIVE (USB firmware family) — not assessed in the registry' }),
       Object.freeze({ device: 'am4', availability: 'unknown', semantic: 'not in the live set' }),
       Object.freeze({ device: 'vp4', availability: 'unknown', semantic: 'not in the live set' }),

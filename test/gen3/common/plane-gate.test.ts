@@ -185,12 +185,13 @@ cases.push(() => {
   expectThrow('buildTransferFrame(0x13)', () => buildTransferFrame(0x13, 0x5d, payload), /unsupported model byte/i);
 });
 
-// 5 ── import-graph: nothing under src/gen3/** constructs the AM4 PLANE.
-//    `src/gen3/axe-fx-iii/enumOverlay.ts` deliberately shares the AM4 ENUM
-//    CATALOGUE (`src/am4/cacheEnums.ts`, provenance 'am4-shared') — catalogue
-//    data is not a plane. The prohibition is on the AM4 parameter/preset codec.
+// 5 ── import-graph: nothing under src/gen3/** constructs OR imports the AM4
+//    plane. The catalogue exception package 18 recorded (`enumOverlay.ts` →
+//    `src/am4/cacheEnums.ts`) is gone: package 19 moved the audited effect-type
+//    vocabulary into `src/gen3/axe-fx-iii/effectTypeVocabulary.ts`, so the gen-3
+//    tree has no `src/am4/**` import at all (C7 + C15).
 cases.push(() => {
-  const planeModules = /\/am4\/(?:readFrame|setParam|presetDump|presetBinary|definitionWalk|liveDecode|livePolls|parameterBridge)\.(?:js|ts)['"]/;
+  const am4Import = /(?:from|import)\s*\(?\s*['"][^'"]*\/am4\//;
   const offenders: string[] = [];
   const walk = (dir: string): void => {
     for (const entry of readdirSync(dir)) {
@@ -201,18 +202,11 @@ cases.push(() => {
       }
       if (!entry.endsWith('.ts')) continue;
       const text = readFileSync(full, 'utf8');
-      if (planeModules.test(text)) offenders.push(full);
+      if (am4Import.test(text)) offenders.push(full);
     }
   };
   walk(SRC_GEN3);
-  assert(offenders.length === 0, `src/gen3 constructs the AM4 plane: ${offenders.join(', ')}`);
-
-  // The shared fn-1 container layer must not touch src/am4 at all.
-  const commonDir = join(SRC_GEN3, 'common');
-  const commonOffenders = readdirSync(commonDir)
-    .filter((entry) => entry.endsWith('.ts'))
-    .filter((entry) => /from\s+['"][^'"]*\/am4\//.test(readFileSync(join(commonDir, entry), 'utf8')));
-  assert(commonOffenders.length === 0, `src/gen3/common imports src/am4: ${commonOffenders.join(', ')}`);
+  assert(offenders.length === 0, `src/gen3 imports src/am4 (plane or catalogue): ${offenders.join(', ')}`);
 });
 
 export const PLANE_GATE_CASE_COUNT = cases.length;

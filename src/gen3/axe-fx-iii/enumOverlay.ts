@@ -7,13 +7,16 @@
  * and have not been mined from the Axe-Edit III editor's
  * string pools yet (a substantial workstream).
  *
- * This overlay fills the gap with three layers of evidence-tagged data:
+ * This overlay fills the gap with four layers of evidence-tagged data:
  *
- *   1. **Hardware-verified AM4 join**. Symbols whose stem matches an
- *      AM4 entry with a confirmed `enumValues` table are reused
- *      verbatim. Tag: `'am4-shared'`. Caveat: III firmware may extend
- *      these (e.g. adding amp models post-AM4); the AM4 vocabulary
- *      is the verified *subset*, not necessarily the complete list.
+ *   1. **Shared audited vocabularies**. Seven effect-type lists whose
+ *      ordinals were compared label-for-label against the complete
+ *      FM3/FM9/Axe-Fx III device lists and kept because they agree.
+ *      Tag: `'shared-vocabulary'`. They live in the gen-3 module
+ *      `effectTypeVocabulary.ts`; this overlay no longer reads the AM4
+ *      catalogue (`src/gen3/**` must not depend on `src/am4/**`).
+ *      Caveat: III firmware may extend these (new models); the audited
+ *      table is a verified *subset*, not necessarily the complete list.
  *   2. **Universal Fractal convention** (suffix-driven). Every
  *      Fractal device uses the same vocabulary for binary toggles
  *      (`_BYP`, `_MUTE`, `_ENABLE`), channel pickers (A/B/C/D),
@@ -53,17 +56,17 @@
  */
 
 import {
-  PHASER_TYPES_VALUES,
-  WAH_TYPES_VALUES,
-  GEQ_TYPES_VALUES,
-  FILTER_TYPES_VALUES,
-  TREMOLO_TYPES_VALUES,
-  ENHANCER_TYPES_VALUES,
-  GATE_TYPES_VALUES,
-} from '../../am4/cacheEnums.js';
+  PHASER_TYPE_VOCABULARY,
+  WAH_TYPE_VOCABULARY,
+  GEQ_TYPE_VOCABULARY,
+  FILTER_TYPE_VOCABULARY,
+  TREMOLO_TYPE_VOCABULARY,
+  ENHANCER_TYPE_VOCABULARY,
+  GATE_TYPE_VOCABULARY,
+} from './effectTypeVocabulary.js';
 
 /** Provenance tag for each overlay entry. */
-export type EnumProvenance = 'am4-shared' | 'fractal-convention' | 'iii-spec' | 'device-true';
+export type EnumProvenance = 'shared-vocabulary' | 'fractal-convention' | 'iii-spec' | 'device-true';
 
 /** Overlay entry — values map + provenance. */
 export interface EnumOverlayEntry {
@@ -93,10 +96,10 @@ const FILTER_SLOPE: EnumOverlayEntry = {
   provenance: 'fractal-convention',
 };
 
-/** Reverb low/high cut slope — Normal/Steep (AM4-verified, shared with III). */
+/** Reverb low/high cut slope — Normal/Steep (audited on the FM3/FM9/III lists). */
 const REVERB_CUT_SLOPE: EnumOverlayEntry = {
   values: { 0: 'Normal', 1: 'Steep' },
-  provenance: 'am4-shared',
+  provenance: 'shared-vocabulary',
 };
 
 /** Input-select stereo picker (L+R / LEFT / RIGHT) — the stereo effect blocks; the amp and volume blocks define their own (see DEVICE_DEFINED). */
@@ -258,9 +261,11 @@ const DEVICE_DEFINED: ReadonlySet<string> = new Set([
 // the gen-3 state-broadcast / GET wire carries, and the discrete-SET value (a
 // gen-3 discrete SET carries float32(read-ordinal) at payload pos 12, sub 09 00:
 // set-by-name resolves off the same table). The lists below are the effect types
-// whose AM4-heritage table AGREES with the complete label list of the FM3, FM9 and
-// Axe-Fx III (audited ordinal by ordinal). They are a fallback for parameters
-// without a device list; a device list always replaces them.
+// whose ordinals were audited LABEL-FOR-LABEL against the complete label list of
+// the FM3, FM9 and Axe-Fx III and kept because they agree. They are a fallback for
+// parameters without a device list; a device list always replaces them. The data
+// lives in the gen-3 module `effectTypeVocabulary.ts` — the overlay does not read
+// the AM4 catalogue.
 //
 // RETIRED (the AM4-heritage list contradicted all three device lists, so it was
 // wrong or dead wherever a device list exists): REVERB_TYPE (naming: 'Room, Small'
@@ -275,16 +280,16 @@ const DEVICE_DEFINED: ReadonlySet<string> = new Set([
 // the VP4 config (`enum_overrides`), unverified, instead of in this shared overlay.
 
 const EFFECT_TYPE_NOTE =
-  'Effect-type ordinals reused from AM4 by family where they agree with the FM3/FM9/Axe-Fx III ' +
-  'device lists (audited). The ordinal is also the discrete-SET value, so these set by name.';
+  'Effect-type ordinals audited ordinal-by-ordinal against the FM3/FM9/Axe-Fx III device lists. ' +
+  'The ordinal is also the discrete-SET value, so these set by name.';
 
 function effectType(values: Readonly<Record<number, string>>): EnumOverlayEntry {
-  return { values, provenance: 'am4-shared', note: EFFECT_TYPE_NOTE };
+  return { values, provenance: 'shared-vocabulary', note: EFFECT_TYPE_NOTE };
 }
 
 const EFFECT_TYPE_OVERRIDES: Record<string, EnumOverlayEntry> = {
-  PHASER_TYPE: effectType(PHASER_TYPES_VALUES),
-  WAH_TYPE: effectType(WAH_TYPES_VALUES),
+  PHASER_TYPE: effectType(PHASER_TYPE_VOCABULARY),
+  WAH_TYPE: effectType(WAH_TYPE_VOCABULARY),
   // DISTORT_TYPE deliberately has NO entry. On gen-3 the DISTORT family is
   // the AMP block, so DISTORT_TYPE is the amp MODEL selector, not a drive-
   // pedal picker. The AM4 DRIVE/AMP_TYPES tables are NOT a valid ordinal
@@ -294,11 +299,11 @@ const EFFECT_TYPE_OVERRIDES: Record<string, EnumOverlayEntry> = {
   // (and, below it, the shared gen-3 read roster); this overlay just stays out
   // of amp's way. FUZZ_TYPE (the drive/fuzz pedal selector) has no entry either:
   // the AM4 drive table disagrees with the device list from ordinal 31 on.
-  GEQ_TYPE: effectType(GEQ_TYPES_VALUES),
-  FILTER_TYPE: effectType(FILTER_TYPES_VALUES),
-  TREMOLO_TYPE: effectType(TREMOLO_TYPES_VALUES),
-  ENHANCER_TYPE: effectType(ENHANCER_TYPES_VALUES),
-  GATE_TYPE: effectType(GATE_TYPES_VALUES),
+  GEQ_TYPE: effectType(GEQ_TYPE_VOCABULARY),
+  FILTER_TYPE: effectType(FILTER_TYPE_VOCABULARY),
+  TREMOLO_TYPE: effectType(TREMOLO_TYPE_VOCABULARY),
+  ENHANCER_TYPE: effectType(ENHANCER_TYPE_VOCABULARY),
+  GATE_TYPE: effectType(GATE_TYPE_VOCABULARY),
 };
 
 // ── Direct-name overrides ────────────────────────────────────────
@@ -314,7 +319,7 @@ const DIRECT_OVERRIDES: Record<string, EnumOverlayEntry> = {
   GLOBAL_USETUNEOFFSETS: BINARY_OFF_ON,
   REVERB_HOLD: {
     values: { 0: 'OFF', 1: 'STACK', 2: 'HOLD' },
-    provenance: 'am4-shared',
+    provenance: 'shared-vocabulary',
   },
   // The delay ROUTING list (the model list is DELAY_MODEL, see the effect-type notes).
   DELAY_TYPE: {

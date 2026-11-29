@@ -24,6 +24,7 @@ const ENTRIES = [
   'src/shared/index.ts',
   'src/convert/index.ts',
   'src/core/index.ts',
+  'src/core/protocol/registry/index.ts',
   'src/am4/index.ts',
   'src/gen1/index.ts',
   'src/gen2/axe-fx-ii/index.ts',

@@ -1,0 +1,2813 @@
+{
+  "registryVersion": "1.0.0",
+  "generatedAt": "2026-11-29",
+  "generatedBy": "W-CORE synthesis transcribed into forgefx-midi (package 14)",
+  "$comment": "Device facts only. Catalogues are referenced, never inlined. Availability is five-state: unknown and discovery-blocked must never be read as confirmed-unsupported.",
+  "evidenceLadder": {
+    "order": [
+      "Physical-device-validated",
+      "Offline-validated",
+      "Dynamically-observed(offline)",
+      "Statically-identified",
+      "Documented",
+      "Editor-only",
+      "Hypothesis",
+      "Blocked/Unresolved",
+      "Not-applicable"
+    ],
+    "note": "Rank order is meaningful. Editor-only is weaker than Documented for protocol purposes: an editor string is not device behaviour."
+  },
+  "facets": [
+    {
+      "facet": "discovery",
+      "definition": "The operation is known to exist from an artifact (static or captured)."
+    },
+    {
+      "facet": "wire-format",
+      "definition": "Frame fields and layout are decoded for this device."
+    },
+    {
+      "facet": "codec",
+      "definition": "The value/container packing is identified and round-trip checked."
+    },
+    {
+      "facet": "semantic",
+      "definition": "The meaning of the fields (what the device does) is understood."
+    },
+    {
+      "facet": "api",
+      "definition": "A library entry point exposes the operation."
+    },
+    {
+      "facet": "offline-test",
+      "definition": "An offline golden/fixture pins the encoding."
+    },
+    {
+      "facet": "editor-evidence",
+      "definition": "The vendor editor carries the operation (never device proof)."
+    },
+    {
+      "facet": "firmware-evidence",
+      "definition": "The device firmware carries the handler or data table."
+    },
+    {
+      "facet": "captured-behaviour",
+      "definition": "A device capture shows the operation executing."
+    },
+    {
+      "facet": "physical-qualification",
+      "definition": "The operation was exercised on this device’s own hardware."
+    },
+    {
+      "facet": "transfer-state-machine",
+      "definition": "The begin/block/end behaviour was observed and its errors understood."
+    }
+  ],
+  "sharedCore": {
+    "components": [
+      {
+        "name": "envelope + manufacturer id",
+        "sharedBy": [
+          "fm3",
+          "fm9",
+          "axe-fx-iii",
+          "am4",
+          "vp4"
+        ],
+        "counterexample": "model byte differs per device; VP4 silently drops a foreign model while FM3 answers error 3"
+      },
+      {
+        "name": "XOR & 0x7F checksum with masked receive compare",
+        "sharedBy": [
+          "fm3",
+          "fm9",
+          "axe-fx-iii",
+          "am4",
+          "vp4"
+        ],
+        "counterexample": "none observed — the algorithm is identical; only the frame sizes differ"
+      },
+      {
+        "name": "127-slot pc-indexed func space",
+        "sharedBy": [
+          "fm3",
+          "fm9",
+          "axe-fx-iii",
+          "am4",
+          "vp4"
+        ],
+        "counterexample": "AM4 routes 82 slots to a generic reply builder; VP4 has 42 implemented and 85 default"
+      },
+      {
+        "name": "xD/xE/xF three-phase transfer idiom",
+        "sharedBy": [
+          "fm3",
+          "fm9",
+          "axe-fx-iii",
+          "am4",
+          "vp4"
+        ],
+        "counterexample": "VP4 moves the first triad from 5D/5E/5F to 60/61/62; AM4 has five triads and no CRC-32"
+      },
+      {
+        "name": "error/ACK frame shape",
+        "sharedBy": [
+          "fm3",
+          "fm9",
+          "axe-fx-iii",
+          "am4",
+          "vp4"
+        ],
+        "counterexample": "AM4 uses a numeric status; III has no error frame on disk; FM9’s carrying frame is unobserved"
+      },
+      {
+        "name": "container profile",
+        "sharedBy": [
+          "fm3",
+          "fm9",
+          "axe-fx-iii",
+          "am4",
+          "vp4"
+        ],
+        "counterexample": "P650 (4-in-5 word packing) for FM3/FM9 vs P490 (8→7 MSB stream) for III/AM4/VP4"
+      },
+      {
+        "name": "parameter plane",
+        "sharedBy": [],
+        "counterexample": "NOT shared: gen3-subop (FM3/FM9/III), am4-action-header (AM4), vp4-length-header (VP4)"
+      },
+      {
+        "name": "topology",
+        "sharedBy": [
+          "fm3",
+          "fm9",
+          "axe-fx-iii"
+        ],
+        "counterexample": "VP4 and AM4 are linear slot chains with no row dimension"
+      }
+    ]
+  },
+  "devices": {
+    "axe-fx-iii": {
+      "displayName": "Axe-Fx III",
+      "modelByte": {
+        "v": 16,
+        "e": "Physical-device-validated",
+        "pv": true,
+        "src": "P-III §1 (single value across 202,352 frames)",
+        "hex": "0x10"
+      },
+      "generationVerdict": {
+        "v": "Gen 3 is a shared host-facing envelope and service model — not a shared binary format and not a shared DSP architecture",
+        "e": "Offline-validated",
+        "pv": false,
+        "src": "G-III §0"
+      },
+      "discovery": {
+        "hostCpu": "host application (not in any artifact on disk) + TI C64x+/C674x DSP",
+        "dsp": "TI C64x+ / C674x (SYS/BIOS c64p)",
+        "parserLocation": "host application — external SysEx is parsed outside the DSP image",
+        "dispatchTableLocated": false,
+        "dispatchTableAddress": null,
+        "evidenceRoute": "artifact = DSP program + parameter/label database; no host parser => container/token layer + parameter-service semantics only",
+        "builds": [
+          {
+            "build": "33.01",
+            "role": "firmware image analysis (no definition capture)",
+            "evidence": "Offline-validated"
+          },
+          {
+            "build": "32.06",
+            "role": "definition/enum capture",
+            "evidence": "Physical-device-validated"
+          }
+        ],
+        "errorVocabulary": {
+          "v": {
+            "frame": "none on disk",
+            "note": "not one error frame exists in the artifacts; FM3 codes must not classify III functions"
+          },
+          "e": "Blocked/Unresolved",
+          "pv": false,
+          "src": "P-III §5"
+        }
+      },
+      "transport": {
+        "containerProfile": "P490",
+        "media": [
+          "usb-midi",
+          "din-midi"
+        ],
+        "oneRequestInFlight": {
+          "v": false,
+          "e": "Physical-device-validated",
+          "pv": true,
+          "src": "P-III §4.2 (replies echo ids; out-of-order correlation)"
+        },
+        "unsolicitedTraffic": {
+          "v": "yes",
+          "e": "Statically-identified",
+          "pv": false,
+          "src": "DP §4.7 (0x74 burst on front-panel edits)"
+        },
+        "evidence": "Offline-validated"
+      },
+      "parameterPlane": {
+        "shape": "gen3-subop",
+        "fields": [
+          {
+            "name": "subOp",
+            "wireBytes": "body 0-1",
+            "widthBits": 14,
+            "meaning": "14-bit sub-op (two septets; >= 0x80 split)",
+            "evidence": "Physical-device-validated"
+          },
+          {
+            "name": "effectId",
+            "wireBytes": "body 2-3",
+            "widthBits": 14,
+            "meaning": "block/effect id",
+            "evidence": "Physical-device-validated"
+          },
+          {
+            "name": "paramId",
+            "wireBytes": "body 4-5",
+            "widthBits": 14,
+            "meaning": "parameter id",
+            "evidence": "Physical-device-validated"
+          },
+          {
+            "name": "value",
+            "wireBytes": "body 6+",
+            "widthBits": 32,
+            "meaning": "f32 as five septets",
+            "evidence": "Physical-device-validated"
+          }
+        ],
+        "readWriteSelector": "sub-op + request shape (0x52 continuous set, 0x09 typed set)",
+        "valueCodec": {
+          "name": "f32-5septet",
+          "state": "validated",
+          "detail": "continuous SET hardware-confirmed (owner test 2026-06-17)"
+        },
+        "evidence": "Physical-device-validated"
+      },
+      "topology": {
+        "kind": "grid",
+        "rows": 6,
+        "cols": 14,
+        "cellEncoding": {
+          "state": "unknown",
+          "layout": null,
+          "evidence": "Documented"
+        },
+        "statusPayloadBytes": 640,
+        "statusFrameBytes": 755,
+        "evidence": "Documented",
+        "physicalValidated": false
+      },
+      "blocks": {
+        "evidence": "Statically-identified",
+        "perDeviceTableEarned": {
+          "v": true,
+          "e": "Statically-identified",
+          "src": "DP §4A.3 (47-row III table, not an FM3 alias)"
+        },
+        "instanceCounts": {
+          "input": 5,
+          "output": 4,
+          "most_audio": 4,
+          "multiplexer": 4,
+          "singleton": 1
+        }
+      },
+      "catalogue": {
+        "ref": "catalog/axe-fx-iii.json",
+        "counts": {
+          "params": 2216,
+          "families": 48,
+          "range_sections": 45,
+          "enum_families": 44,
+          "enum_lists": 591
+        },
+        "definitionsFromDevice": true,
+        "evidence": "Offline-validated"
+      },
+      "telemetry": {
+        "ops": {
+          "func:0x01/sub:0x2E": {
+            "state": "present-editor",
+            "detail": "640 B status + grid blob; CPU f32 at +0x0C",
+            "physicalValidated": false,
+            "evidence": "Statically-identified"
+          },
+          "func:0x01/sub:0x19": {
+            "state": "present-editor",
+            "detail": "get_param read path hardware-confirmed; 0x19 values never captured",
+            "physicalValidated": false,
+            "evidence": "Statically-identified"
+          },
+          "func:0x01/sub:0x20": {
+            "state": "present-editor",
+            "detail": "editor builder candidate",
+            "physicalValidated": false,
+            "evidence": "Statically-identified"
+          },
+          "func:0x01/sub:0x21": {
+            "state": "present-editor",
+            "detail": "editor builder candidate",
+            "physicalValidated": false,
+            "evidence": "Statically-identified"
+          },
+          "func:0x01/sub:0x4C": {
+            "state": "present-editor",
+            "detail": "editor builder candidate; no meter run",
+            "physicalValidated": false,
+            "evidence": "Statically-identified"
+          },
+          "func:0x01/sub:0x4D": {
+            "state": "no-evidence",
+            "physicalValidated": false,
+            "evidence": "Blocked/Unresolved"
+          },
+          "func:0x01/sub:0x9B": {
+            "state": "no-evidence",
+            "physicalValidated": false,
+            "evidence": "Blocked/Unresolved"
+          },
+          "func:0x01/sub:0x23": {
+            "state": "present-editor",
+            "detail": "RTA/cab graph, 512-B reply cap",
+            "physicalValidated": false,
+            "evidence": "Statically-identified"
+          }
+        },
+        "pushesEdits": {
+          "v": true,
+          "e": "Statically-identified",
+          "pv": false,
+          "src": "DP §4.7"
+        },
+        "evidence": "Statically-identified",
+        "cpuField": {
+          "v": "f32 at +0x0C; no separate CPU/meter message family exists",
+          "e": "Statically-identified",
+          "pv": false,
+          "src": "DP §4.9 item 2"
+        }
+      },
+      "presets": {
+        "presetSlots": {
+          "v": 1024,
+          "e": "Documented",
+          "pv": false,
+          "src": "DP §4.5"
+        },
+        "scenes": {
+          "v": 8,
+          "e": "Documented",
+          "pv": false,
+          "src": "DP §4.5"
+        },
+        "channels": {
+          "v": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ],
+          "e": "Documented",
+          "pv": false,
+          "src": "DP §4.5"
+        },
+        "evidence": "Documented"
+      },
+      "storage": {
+        "containerCodec": {
+          "name": "pack8to7-msb",
+          "integrity": "no CRC-32 identified"
+        },
+        "evidence": "Offline-validated"
+      },
+      "operations": {
+        "func:0x01": {
+          "id": "func:0x01",
+          "namespace": "external_top",
+          "func": "0x01",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "P-III §2.2; DP §4.2"
+              ]
+            }
+          },
+          "evidence": [
+            "P-III §2.2; DP §4.2"
+          ]
+        },
+        "func:0x01/sub:0x1C": {
+          "id": "func:0x01/sub:0x1C",
+          "namespace": "func1_sub",
+          "func": "0x01",
+          "subOp": "0x1C",
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "P-III §2.2 (3,724 replies)"
+              ]
+            }
+          },
+          "evidence": [
+            "P-III §2.2 (3,724 replies)"
+          ]
+        },
+        "func:0x01/sub:0x1F": {
+          "id": "func:0x01/sub:0x1F",
+          "namespace": "func1_sub",
+          "func": "0x01",
+          "subOp": "0x1F",
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "P-III §2.2 (14,729 replies)"
+              ]
+            }
+          },
+          "evidence": [
+            "P-III §2.2 (14,729 replies)"
+          ]
+        },
+        "func:0x01/sub:0x2E": {
+          "id": "func:0x01/sub:0x2E",
+          "namespace": "func1_sub",
+          "func": "0x01",
+          "subOp": "0x2E",
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "DP §4.6"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §4.6"
+          ]
+        },
+        "func:0x1C": {
+          "id": "func:0x1C",
+          "namespace": "external_top",
+          "func": "0x1C",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "unknown",
+          "facets": {
+            "discovery": {
+              "class": "Blocked/Unresolved",
+              "sources": [
+                "P-III §3 — only fn 0x01 was exercised; no evidence either way"
+              ]
+            }
+          },
+          "evidence": [
+            "P-III §3 — only fn 0x01 was exercised; no evidence either way"
+          ]
+        },
+        "func:0x1F": {
+          "id": "func:0x1F",
+          "namespace": "external_top",
+          "func": "0x1F",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "unknown",
+          "facets": {
+            "discovery": {
+              "class": "Blocked/Unresolved",
+              "sources": [
+                "P-III §3 — only fn 0x01 was exercised"
+              ]
+            }
+          },
+          "evidence": [
+            "P-III §3 — only fn 0x01 was exercised"
+          ]
+        },
+        "func:0x4C": {
+          "id": "func:0x4C",
+          "namespace": "external_top",
+          "func": "0x4C",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "unknown",
+          "facets": {
+            "discovery": {
+              "class": "Blocked/Unresolved",
+              "sources": [
+                "DP §4.7 — editor candidate only"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §4.7 — editor candidate only"
+          ]
+        },
+        "func:0x09": {
+          "id": "func:0x09",
+          "namespace": "external_top",
+          "func": "0x09",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "unknown",
+          "facets": {
+            "discovery": {
+              "class": "Blocked/Unresolved",
+              "sources": [
+                "P-III §5 — no error frame exists, so absence cannot be proven"
+              ]
+            }
+          },
+          "evidence": [
+            "P-III §5 — no error frame exists, so absence cannot be proven"
+          ]
+        }
+      },
+      "restrictions": [
+        {
+          "id": "iii-length-regime",
+          "rule": "Transfer families carry frame[6]|frame[7]<<7 as a length; the 0x01 parameter service uses that slot for the SUB-OP — never run a 0x7E-style length parse over a 0x01 frame.",
+          "kind": "encoding-trap",
+          "evidence": "Offline-validated"
+        },
+        {
+          "id": "iii-label-encoding",
+          "rule": "The 0x1F payload is not ASCII (max byte 0x68); do not print it as text.",
+          "kind": "encoding-trap",
+          "evidence": "Blocked/Unresolved"
+        }
+      ],
+      "globalSettings": {
+        "state": "partial",
+        "note": "FC/modifier bases mapped; full settings surface not exhaustively mapped"
+      },
+      "qualification": {
+        "physicalValidated": true,
+        "physicalScope": "model byte; fn 0x01 continuous set/get (owner test 2026-06-17); fw 32.6 definition/enum capture; tuner push DIN-only",
+        "notValidated": "live grid read; 0x19/0x20/0x21/0x4C/0x4D/0x9B; 0x2E CPU value; storage checks; effect-ID/instance mapping as device facts; body layout; firmware dispatch",
+        "evidence": "Physical-device-validated"
+      },
+      "unknowns": [
+        {
+          "state": "discovery-blocked",
+          "what": "III host application image that would carry the 127-entry function table",
+          "closingEvidence": "the host binary (not on disk); the DSP image has no protocol vocabulary",
+          "hazardIfGuessed": "a func-only key would present live functions as absent"
+        },
+        {
+          "state": "unknown",
+          "what": "0x2E cell-word layout (never captured)",
+          "closingEvidence": "one III 0x2E response over a known grid",
+          "hazardIfGuessed": "silent wrong block placement"
+        },
+        {
+          "state": "unknown",
+          "what": "error/ACK frame vocabulary (none on disk)",
+          "closingEvidence": "any III error frame captured",
+          "hazardIfGuessed": "FM3 error codes would mark live III functions dead"
+        }
+      ]
+    },
+    "fm3": {
+      "displayName": "Fractal FM3",
+      "modelByte": {
+        "v": 17,
+        "e": "Physical-device-validated",
+        "pv": true,
+        "src": "SPEC §devices.fm3; DP §2.1",
+        "hex": "0x11"
+      },
+      "generationVerdict": {
+        "v": "gen-3 reference profile; the only hardware-qualified device",
+        "e": "Physical-device-validated",
+        "pv": true,
+        "src": "LEDGER; DP §0.1"
+      },
+      "discovery": {
+        "hostCpu": "ARM Cortex-A5 (ARMv7-A) host + SHARC+ ADSP-SC58x",
+        "dsp": "ADI SHARC+ (ADSP-SC58x)",
+        "parserLocation": "host ARM stream in the DSP update image",
+        "dispatchTableLocated": true,
+        "dispatchTableAddress": "0xC44526D4 (127 entries, fw 13.00-beta-3)",
+        "evidenceRoute": "ARM stream present in the DSP update image => full static dispatch; live unit => physical reads",
+        "builds": [
+          {
+            "build": "12.0",
+            "role": "physical read validation",
+            "evidence": "Physical-device-validated"
+          },
+          {
+            "build": "13.00-beta-3",
+            "role": "static dispatch analysis",
+            "evidence": "Statically-identified"
+          },
+          {
+            "build": "13.0",
+            "role": "physical read validation (live)",
+            "evidence": "Physical-device-validated"
+          }
+        ],
+        "errorVocabulary": {
+          "v": {
+            "frame": "F0 00 01 74 11 64 <func> <code> <cs> F7",
+            "codes": "0,1,3,5,6,0xF,0x10,0x11,0x13,0x3E"
+          },
+          "e": "Physical-device-validated",
+          "pv": true,
+          "src": "DP §2.7/§2.8"
+        }
+      },
+      "transport": {
+        "containerProfile": "P650",
+        "media": [
+          "usb-cdc-serial",
+          "usb-midi",
+          "din-midi"
+        ],
+        "pacingMs": {
+          "v": 3,
+          "e": "Physical-device-validated",
+          "pv": true,
+          "src": "SPEC §transport.session"
+        },
+        "timeoutMs": {
+          "v": 3000,
+          "e": "Physical-device-validated",
+          "pv": true,
+          "src": "SPEC §transport.session"
+        },
+        "oneRequestInFlight": {
+          "v": true,
+          "e": "Physical-device-validated",
+          "pv": true,
+          "src": "SPEC §transport.session"
+        },
+        "unsolicitedTraffic": {
+          "v": "none",
+          "e": "Physical-device-validated",
+          "pv": true,
+          "src": "DP §2.7 (5 s passive listen = 0 bytes)"
+        },
+        "evidence": "Physical-device-validated"
+      },
+      "parameterPlane": {
+        "shape": "gen3-subop",
+        "fields": [
+          {
+            "name": "subOp",
+            "wireBytes": "body 0-1",
+            "widthBits": 14,
+            "meaning": "14-bit sub-op (two septets; >= 0x80 split)",
+            "evidence": "Physical-device-validated"
+          },
+          {
+            "name": "effectId",
+            "wireBytes": "body 2-3",
+            "widthBits": 14,
+            "meaning": "block/effect id",
+            "evidence": "Physical-device-validated"
+          },
+          {
+            "name": "paramId",
+            "wireBytes": "body 4-5",
+            "widthBits": 14,
+            "meaning": "parameter id",
+            "evidence": "Physical-device-validated"
+          },
+          {
+            "name": "value",
+            "wireBytes": "body 6+",
+            "widthBits": 32,
+            "meaning": "f32 as five septets",
+            "evidence": "Physical-device-validated"
+          }
+        ],
+        "readWriteSelector": "sub-op + request-dependent routing (local typed block vs DSP mailbox)",
+        "valueCodec": {
+          "name": "f32-5septet",
+          "state": "validated",
+          "detail": "v=b0|b1<<7|b2<<14|b3<<21|b4<<28"
+        },
+        "evidence": "Physical-device-validated"
+      },
+      "topology": {
+        "kind": "grid",
+        "rows": 4,
+        "cols": 12,
+        "cellOrdering": "column-major, gridPos=(col-1)*rows+(row-1)",
+        "cellEncoding": {
+          "state": "validated",
+          "layout": "32-bit LE: low u16 effectId (shunt 0x400+index), high u16 0x0002 when occupied",
+          "evidence": "Physical-device-validated"
+        },
+        "statusPayloadBytes": 496,
+        "statusFrameBytes": 590,
+        "evidence": "Physical-device-validated",
+        "physicalValidated": true
+      },
+      "blocks": {
+        "evidence": "Physical-device-validated",
+        "perDeviceTableEarned": {
+          "v": true,
+          "e": "Physical-device-validated",
+          "src": "DP §2.3"
+        },
+        "instanceCounts": {
+          "input": 1,
+          "output": 1,
+          "most_audio": 4,
+          "multiplexer": 3,
+          "virtual_singleton": 1
+        }
+      },
+      "catalogue": {
+        "ref": "catalog/fm3.json",
+        "counts": {
+          "params": 2021,
+          "families": 47,
+          "range_sections": 39
+        },
+        "definitionsFromDevice": true,
+        "evidence": "Offline-validated"
+      },
+      "telemetry": {
+        "ops": {
+          "func:0x01/sub:0x19": {
+            "state": "present-validated",
+            "detail": "monitor read: addr x field -> one f32",
+            "physicalValidated": true,
+            "evidence": "Physical-device-validated"
+          },
+          "func:0x01/sub:0x20": {
+            "state": "present-validated",
+            "detail": "grid INPUT level, 2 x f32 L/R",
+            "physicalValidated": true,
+            "evidence": "Physical-device-validated"
+          },
+          "func:0x01/sub:0x21": {
+            "state": "present-validated",
+            "detail": "grid OUTPUT level",
+            "physicalValidated": true,
+            "evidence": "Physical-device-validated"
+          },
+          "func:0x01/sub:0x2E": {
+            "state": "present-validated",
+            "detail": "status + grid blob, 496 B / 590 B frame",
+            "physicalValidated": true,
+            "evidence": "Physical-device-validated"
+          },
+          "func:0x01/sub:0x2F": {
+            "state": "present-validated",
+            "detail": "48 cells, 243 B / plen 192",
+            "physicalValidated": true,
+            "evidence": "Physical-device-validated"
+          },
+          "func:0x01/sub:0x31": {
+            "state": "present-validated",
+            "detail": "selector read",
+            "physicalValidated": true,
+            "evidence": "Physical-device-validated"
+          },
+          "func:0x01/sub:0x4C": {
+            "state": "present-validated",
+            "detail": "connector meters, 16 f32 words",
+            "physicalValidated": true,
+            "evidence": "Physical-device-validated"
+          },
+          "func:0x01/sub:0x4D": {
+            "state": "present-validated",
+            "detail": "4 x u16 LE 10-bit ADC",
+            "physicalValidated": true,
+            "evidence": "Physical-device-validated"
+          },
+          "func:0x01/sub:0x79": {
+            "state": "present-validated",
+            "detail": "block-instance flag byte",
+            "physicalValidated": true,
+            "evidence": "Physical-device-validated"
+          },
+          "func:0x01/sub:0x9B": {
+            "state": "present-validated",
+            "detail": "CPU-limit-muted, encoded 1B 01",
+            "physicalValidated": true,
+            "evidence": "Physical-device-validated"
+          },
+          "func:0x01/sub:0x23": {
+            "state": "present-validated",
+            "detail": "graph curve / looper waveform / RTA bands",
+            "physicalValidated": true,
+            "evidence": "Physical-device-validated"
+          }
+        },
+        "pushesEdits": {
+          "v": false,
+          "e": "Physical-device-validated",
+          "pv": true,
+          "src": "DP §2.7 (5 s passive listen = 0 bytes)"
+        },
+        "evidence": "Physical-device-validated",
+        "cpuField": {
+          "v": "f32 at status payload +0x0C (71.84 % golden)",
+          "e": "Physical-device-validated",
+          "pv": true,
+          "src": "DP §2.7"
+        }
+      },
+      "presets": {
+        "presetSlots": {
+          "v": 512,
+          "e": "Physical-device-validated",
+          "pv": true,
+          "src": "DP §2.5"
+        },
+        "scenes": {
+          "v": 8,
+          "e": "Physical-device-validated",
+          "pv": true,
+          "src": "DP §2.5"
+        },
+        "channels": {
+          "v": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ],
+          "e": "Physical-device-validated",
+          "pv": true,
+          "src": "DP §2.5"
+        },
+        "evidence": "Physical-device-validated"
+      },
+      "storage": {
+        "containerCodec": {
+          "name": "pack5to4-lsb",
+          "integrity": "CRC-32 trailer"
+        },
+        "evidence": "Physical-device-validated"
+      },
+      "operations": {
+        "func:0x01": {
+          "id": "func:0x01",
+          "namespace": "external_top",
+          "func": "0x01",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "DP §2.4"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §2.4"
+          ]
+        },
+        "func:0x03": {
+          "id": "func:0x03",
+          "namespace": "external_top",
+          "func": "0x03",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "DP §2.5 (preset dump)"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §2.5 (preset dump)"
+          ]
+        },
+        "func:0x08": {
+          "id": "func:0x08",
+          "namespace": "external_top",
+          "func": "0x08",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "DP §0.1 physical scope"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §0.1 physical scope"
+          ]
+        },
+        "func:0x0A": {
+          "id": "func:0x0A",
+          "namespace": "external_top",
+          "func": "0x0A",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "DP §0.1 physical scope"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §0.1 physical scope"
+          ]
+        },
+        "func:0x0C": {
+          "id": "func:0x0C",
+          "namespace": "external_top",
+          "func": "0x0C",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "DP §0.1 physical scope"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §0.1 physical scope"
+          ]
+        },
+        "func:0x13": {
+          "id": "func:0x13",
+          "namespace": "external_top",
+          "func": "0x13",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "DP §0.1 physical scope"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §0.1 physical scope"
+          ]
+        },
+        "func:0x15": {
+          "id": "func:0x15",
+          "namespace": "external_top",
+          "func": "0x15",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "DP §0.1 physical scope"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §0.1 physical scope"
+          ]
+        },
+        "func:0x1F": {
+          "id": "func:0x1F",
+          "namespace": "external_top",
+          "func": "0x1F",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "DP §0.1 physical scope"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §0.1 physical scope"
+          ]
+        },
+        "func:0x04": {
+          "id": "func:0x04",
+          "namespace": "external_top",
+          "func": "0x04",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "DP §2.8 (SysEx re-emit primitive)"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §2.8 (SysEx re-emit primitive)"
+          ]
+        },
+        "func:0x09": {
+          "id": "func:0x09",
+          "namespace": "external_top",
+          "func": "0x09",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "SPEC §unsupportedRequests"
+              ]
+            }
+          },
+          "evidence": [
+            "SPEC §unsupportedRequests"
+          ],
+          "unsupportedBasis": "fw 13.00-beta-3 dispatch table has no fn 0x09; rename uses fn 0x01 sub 0x28"
+        },
+        "func:0x5A": {
+          "id": "func:0x5A",
+          "namespace": "external_top",
+          "func": "0x5A",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "SPEC §unsupportedRequests"
+              ]
+            }
+          },
+          "evidence": [
+            "SPEC §unsupportedRequests"
+          ],
+          "unsupportedBasis": "absent from the fw 13.00-beta-3 127-entry table"
+        },
+        "func:0x5B": {
+          "id": "func:0x5B",
+          "namespace": "external_top",
+          "func": "0x5B",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "SPEC §unsupportedRequests"
+              ]
+            }
+          },
+          "evidence": [
+            "SPEC §unsupportedRequests"
+          ],
+          "unsupportedBasis": "absent from the fw 13.00-beta-3 127-entry table"
+        },
+        "func:0x5C": {
+          "id": "func:0x5C",
+          "namespace": "external_top",
+          "func": "0x5C",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "SPEC §unsupportedRequests"
+              ]
+            }
+          },
+          "evidence": [
+            "SPEC §unsupportedRequests"
+          ],
+          "unsupportedBasis": "absent from the fw 13.00-beta-3 127-entry table"
+        },
+        "func:0x67": {
+          "id": "func:0x67",
+          "namespace": "external_top",
+          "func": "0x67",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "SPEC §unsupportedRequests"
+              ]
+            }
+          },
+          "evidence": [
+            "SPEC §unsupportedRequests"
+          ],
+          "unsupportedBasis": "absent from the fw 13.00-beta-3 table (build-scoped, not family-level)"
+        },
+        "func:0x68": {
+          "id": "func:0x68",
+          "namespace": "external_top",
+          "func": "0x68",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "SPEC §unsupportedRequests"
+              ]
+            }
+          },
+          "evidence": [
+            "SPEC §unsupportedRequests"
+          ],
+          "unsupportedBasis": "absent from the fw 13.00-beta-3 table (build-scoped, not family-level)"
+        },
+        "func:0x69": {
+          "id": "func:0x69",
+          "namespace": "external_top",
+          "func": "0x69",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "SPEC §unsupportedRequests"
+              ]
+            }
+          },
+          "evidence": [
+            "SPEC §unsupportedRequests"
+          ],
+          "unsupportedBasis": "absent from the fw 13.00-beta-3 table (build-scoped, not family-level)"
+        },
+        "func:0x01/sub:0x2E": {
+          "id": "func:0x01/sub:0x2E",
+          "namespace": "func1_sub",
+          "func": "0x01",
+          "subOp": "0x2E",
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "DP §2.6/§2.7"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §2.6/§2.7"
+          ]
+        },
+        "func:0x01/sub:0x9B": {
+          "id": "func:0x01/sub:0x9B",
+          "namespace": "func1_sub",
+          "func": "0x01",
+          "subOp": "0x9B",
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "DP §2.7"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §2.7"
+          ]
+        },
+        "func:0x01/sub:0x9F": {
+          "id": "func:0x01/sub:0x9F",
+          "namespace": "func1_sub",
+          "func": "0x01",
+          "subOp": "0x9F",
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "unknown",
+          "facets": {
+            "discovery": {
+              "class": "Blocked/Unresolved",
+              "sources": [
+                "SPEC §conflicts C-01"
+              ]
+            }
+          },
+          "evidence": [
+            "SPEC §conflicts C-01"
+          ]
+        }
+      },
+      "restrictions": [
+        {
+          "id": "fm3-one-in-flight",
+          "rule": "One request in flight; the mailbox is a single slot (no-timeout spin hazard).",
+          "kind": "timing",
+          "evidence": "Physical-device-validated"
+        },
+        {
+          "id": "fm3-rta-freeze",
+          "rule": "eids 174-177 exist in the catalogue but forcing 174 freezes the unit; no usable live RTA.",
+          "kind": "hardware-gate",
+          "evidence": "Physical-device-validated"
+        },
+        {
+          "id": "fm3-high-subop",
+          "rule": "sub-op >= 0x80 must be two septets (0x9B -> 1B 01); a bare 9B dispatches sub 0x1B.",
+          "kind": "encoding-trap",
+          "evidence": "Physical-device-validated"
+        }
+      ],
+      "globalSettings": {
+        "state": "partial",
+        "note": "system/FC dumps exist; not exhaustively mapped in the registry"
+      },
+      "qualification": {
+        "physicalValidated": true,
+        "physicalScope": "framing/model; fn01 SET/GET discrete+continuous; 0x0A/0x0C; 0x03 dump; 0x08; 0x13; 0x1F; store ACK; sub 0x19/0x20/0x21/0x2E/0x2F/0x31/0x4C/0x4D/0x79/0x9B/0x23; 4x12 grid; 429-dump body parity; tuner Hz; tempo via param write",
+        "notValidated": "writes are 0 device-qualified; enum/roster drift; 0x9F reply; 0x39/0x4B/0x56/0x7B payload semantics; 0x4D jack binding; no captured 0x0B request",
+        "evidence": "Physical-device-validated"
+      },
+      "unknowns": [
+        {
+          "state": "unknown",
+          "what": "fn 0x01 sub 0x9F: preset header vs cab/IR record read (conflict C-01)",
+          "closingEvidence": "a captured 0x9F request/reply pair",
+          "hazardIfGuessed": "the cab metadata path may address the wrong record"
+        },
+        {
+          "state": "unknown",
+          "what": "tuner note/cents/octave are serviced with validity 0 (stale); only Hz works",
+          "closingEvidence": "a tuner capture with a valid note/cents frame",
+          "hazardIfGuessed": "the UI would show a stale note"
+        }
+      ]
+    },
+    "fm9": {
+      "displayName": "Fractal FM9",
+      "modelByte": {
+        "v": 18,
+        "e": "Physical-device-validated",
+        "pv": true,
+        "src": "P-FM9 §1/§3 (9,971 live frames)",
+        "hex": "0x12"
+      },
+      "generationVerdict": {
+        "v": "Gen-3 family: shared specification/source line, different transport target and device data — not a byte-for-byte FM3 reuse",
+        "e": "Offline-validated",
+        "pv": false,
+        "src": "G-FM9 §0"
+      },
+      "discovery": {
+        "hostCpu": "SHARC+ ADSP-2158x class (no ARM stream)",
+        "dsp": "ADI SHARC+ (two load streams: Core1, Core2)",
+        "parserLocation": "SHARC+ Core 2 (the SysEx validator is not on an MCU)",
+        "dispatchTableLocated": false,
+        "dispatchTableAddress": null,
+        "evidenceRoute": "protocol module compiled onto SHARC+ Core 2; located by string->immediate xrefs; PC/short-word window unresolved so no call graph",
+        "builds": [
+          {
+            "build": "12.00",
+            "role": "offline container/catalogue analysis",
+            "evidence": "Offline-validated"
+          },
+          {
+            "build": "11.0",
+            "role": "community owner probe (model echo, scene, continuous set/get)",
+            "evidence": "Physical-device-validated"
+          }
+        ],
+        "errorVocabulary": {
+          "v": {
+            "strings": "MIDI_ERROR_BAD_MSG_LENGTH, MIDI_ERROR_BAD_CHKSUM located",
+            "frame": "the carrying frame is NOT observed"
+          },
+          "e": "Blocked/Unresolved",
+          "pv": false,
+          "src": "P-FM9 §2/§6 item 4"
+        }
+      },
+      "transport": {
+        "containerProfile": "P650",
+        "media": [
+          "usb-midi"
+        ],
+        "oneRequestInFlight": {
+          "v": null,
+          "e": "Blocked/Unresolved",
+          "pv": false,
+          "src": "not tested on FM9; do not inherit the FM3 fact"
+        },
+        "unsolicitedTraffic": {
+          "v": "yes",
+          "e": "Statically-identified",
+          "pv": false,
+          "src": "DP §3.7 (0x74/0x75/0x76 burst on front-panel edits)"
+        },
+        "evidence": "Offline-validated"
+      },
+      "parameterPlane": {
+        "shape": "gen3-subop",
+        "fields": [
+          {
+            "name": "subOp",
+            "wireBytes": "body 0-1",
+            "widthBits": 14,
+            "meaning": "14-bit sub-op (two septets; >= 0x80 split)",
+            "evidence": "Physical-device-validated"
+          },
+          {
+            "name": "effectId",
+            "wireBytes": "body 2-3",
+            "widthBits": 14,
+            "meaning": "block/effect id",
+            "evidence": "Physical-device-validated"
+          },
+          {
+            "name": "paramId",
+            "wireBytes": "body 4-5",
+            "widthBits": 14,
+            "meaning": "parameter id",
+            "evidence": "Physical-device-validated"
+          },
+          {
+            "name": "value",
+            "wireBytes": "body 6+",
+            "widthBits": 32,
+            "meaning": "f32 as five septets",
+            "evidence": "Physical-device-validated"
+          }
+        ],
+        "readWriteSelector": "inherited sub-op model; independently proven only on the continuous path",
+        "valueCodec": {
+          "name": "f32-5septet",
+          "state": "validated",
+          "detail": "same 15-byte header as FM3 on the continuous path"
+        },
+        "evidence": "Physical-device-validated"
+      },
+      "topology": {
+        "kind": "grid",
+        "rows": 6,
+        "cols": 14,
+        "cellEncoding": {
+          "state": "contested",
+          "layout": null,
+          "evidence": "Physical-device-validated"
+        },
+        "statusPayloadBytes": 640,
+        "statusFrameBytes": 755,
+        "evidence": "Physical-device-validated",
+        "physicalValidated": true
+      },
+      "blocks": {
+        "evidence": "Statically-identified",
+        "perDeviceTableEarned": {
+          "v": false,
+          "e": "Statically-identified",
+          "src": "DP §3.3/§3A.3 — the table is a literal alias of FM3_EFFECT_ID_TABLE"
+        },
+        "instanceCounts": {
+          "state": "unknown",
+          "what": "per-family instance counts (FM9 currently inherits the FM3/III roster)",
+          "closingEvidence": "an instance-addressed 0x1C/0x1F sweep on FM9 hardware",
+          "hazardIfGuessed": "an instance-addressed write could land on a nonexistent instance"
+        }
+      },
+      "catalogue": {
+        "ref": "catalog/fm9.json",
+        "counts": {
+          "params": 2052,
+          "families": 47,
+          "range_sections": 40,
+          "enum_families": 39,
+          "enum_lists": 539
+        },
+        "definitionsFromDevice": true,
+        "evidence": "Offline-validated"
+      },
+      "telemetry": {
+        "ops": {
+          "func:0x01/sub:0x2E": {
+            "state": "present-validated",
+            "detail": "grid decode P; CPU f32 at +0x0C (static)",
+            "physicalValidated": true,
+            "evidence": "Physical-device-validated"
+          },
+          "func:0x01/sub:0x19": {
+            "state": "present-editor",
+            "detail": "23-byte reply, cnt=0, f32 in header c — value/state read, not the FM3 meter family",
+            "physicalValidated": false,
+            "evidence": "Statically-identified"
+          },
+          "func:0x01/sub:0x2F": {
+            "state": "no-evidence",
+            "physicalValidated": false,
+            "evidence": "Blocked/Unresolved"
+          },
+          "func:0x01/sub:0x31": {
+            "state": "no-evidence",
+            "physicalValidated": false,
+            "evidence": "Blocked/Unresolved"
+          },
+          "func:0x01/sub:0x4C": {
+            "state": "no-evidence",
+            "detail": "not an FM9-Edit candidate; do not infer from FM3",
+            "physicalValidated": false,
+            "evidence": "Blocked/Unresolved"
+          },
+          "func:0x01/sub:0x4D": {
+            "state": "no-evidence",
+            "physicalValidated": false,
+            "evidence": "Blocked/Unresolved"
+          },
+          "func:0x01/sub:0x9B": {
+            "state": "no-evidence",
+            "physicalValidated": false,
+            "evidence": "Blocked/Unresolved"
+          }
+        },
+        "pushesEdits": {
+          "v": true,
+          "e": "Statically-identified",
+          "pv": false,
+          "src": "DP §3.7"
+        },
+        "evidence": "Physical-device-validated",
+        "cpuField": {
+          "v": "f32 at +0x0C (static); copied only when the rest of the blob changes",
+          "e": "Statically-identified",
+          "pv": false,
+          "src": "DP §3.6"
+        }
+      },
+      "presets": {
+        "presetSlots": {
+          "v": 512,
+          "e": "Documented",
+          "pv": false,
+          "src": "DP §3.5 (the code itself calls it a beta assumption)"
+        },
+        "scenes": {
+          "v": 8,
+          "e": "Physical-device-validated",
+          "pv": true,
+          "src": "DP §3.1 (0x0C round-trip)"
+        },
+        "channels": {
+          "v": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ],
+          "e": "Physical-device-validated",
+          "pv": true,
+          "src": "DP §3.1"
+        },
+        "evidence": "Physical-device-validated"
+      },
+      "storage": {
+        "containerCodec": {
+          "name": "pack5to4-lsb",
+          "integrity": "CRC-32 trailer"
+        },
+        "evidence": "Offline-validated"
+      },
+      "operations": {
+        "func:0x01": {
+          "id": "func:0x01",
+          "namespace": "external_top",
+          "func": "0x01",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "P-FM9 §3"
+              ]
+            }
+          },
+          "evidence": [
+            "P-FM9 §3"
+          ]
+        },
+        "func:0x0C": {
+          "id": "func:0x0C",
+          "namespace": "external_top",
+          "func": "0x0C",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "DP §3.1 scene round-trip"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §3.1 scene round-trip"
+          ]
+        },
+        "func:0x13": {
+          "id": "func:0x13",
+          "namespace": "external_top",
+          "func": "0x13",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "DP §0.1 framing"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §0.1 framing"
+          ]
+        },
+        "func:0x01/sub:0x1C": {
+          "id": "func:0x01/sub:0x1C",
+          "namespace": "func1_sub",
+          "func": "0x01",
+          "subOp": "0x1C",
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "P-FM9 §3 (parameter-definition read)"
+              ]
+            }
+          },
+          "evidence": [
+            "P-FM9 §3 (parameter-definition read)"
+          ]
+        },
+        "func:0x01/sub:0x1F": {
+          "id": "func:0x01/sub:0x1F",
+          "namespace": "func1_sub",
+          "func": "0x01",
+          "subOp": "0x1F",
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "P-FM9 §3 (block bulk read)"
+              ]
+            }
+          },
+          "evidence": [
+            "P-FM9 §3 (block bulk read)"
+          ]
+        },
+        "func:0x01/sub:0x2E": {
+          "id": "func:0x01/sub:0x2E",
+          "namespace": "func1_sub",
+          "func": "0x01",
+          "subOp": "0x2E",
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "DP §3.2"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §3.2"
+          ]
+        },
+        "func:0x1F": {
+          "id": "func:0x1F",
+          "namespace": "external_top",
+          "func": "0x1F",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "captured-behaviour": {
+              "class": "Physical-device-validated",
+              "sources": [
+                "P-FM9 catalogue-draft correction #1"
+              ]
+            }
+          },
+          "evidence": [
+            "P-FM9 catalogue-draft correction #1"
+          ],
+          "unsupportedBasis": "FM9 block bulk read is fn 0x01 sub 0x1F, not top-level fn 0x1F (6,928 observed)"
+        },
+        "func:0x01/sub:0x4C": {
+          "id": "func:0x01/sub:0x4C",
+          "namespace": "func1_sub",
+          "func": "0x01",
+          "subOp": "0x4C",
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "unknown",
+          "facets": {
+            "discovery": {
+              "class": "Blocked/Unresolved",
+              "sources": [
+                "DP §3.7"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §3.7"
+          ]
+        },
+        "func:0x01/sub:0x4D": {
+          "id": "func:0x01/sub:0x4D",
+          "namespace": "func1_sub",
+          "func": "0x01",
+          "subOp": "0x4D",
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "unknown",
+          "facets": {
+            "discovery": {
+              "class": "Blocked/Unresolved",
+              "sources": [
+                "DP §3.7"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §3.7"
+          ]
+        },
+        "func:0x01/sub:0x9B": {
+          "id": "func:0x01/sub:0x9B",
+          "namespace": "func1_sub",
+          "func": "0x01",
+          "subOp": "0x9B",
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "unknown",
+          "facets": {
+            "discovery": {
+              "class": "Blocked/Unresolved",
+              "sources": [
+                "DP §3.7"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §3.7"
+          ]
+        },
+        "func:0x01/sub:0x2F": {
+          "id": "func:0x01/sub:0x2F",
+          "namespace": "func1_sub",
+          "func": "0x01",
+          "subOp": "0x2F",
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "unknown",
+          "facets": {
+            "discovery": {
+              "class": "Blocked/Unresolved",
+              "sources": [
+                "DP §3A.2"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §3A.2"
+          ]
+        },
+        "func:0x01/sub:0x31": {
+          "id": "func:0x01/sub:0x31",
+          "namespace": "func1_sub",
+          "func": "0x01",
+          "subOp": "0x31",
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "unknown",
+          "facets": {
+            "discovery": {
+              "class": "Blocked/Unresolved",
+              "sources": [
+                "DP §3.7"
+              ]
+            }
+          },
+          "evidence": [
+            "DP §3.7"
+          ]
+        },
+        "func:0x09": {
+          "id": "func:0x09",
+          "namespace": "external_top",
+          "func": "0x09",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "unknown",
+          "facets": {
+            "discovery": {
+              "class": "Blocked/Unresolved",
+              "sources": [
+                "no FM9 error frame observed — cannot prove absence"
+              ]
+            }
+          },
+          "evidence": [
+            "no FM9 error frame observed — cannot prove absence"
+          ]
+        }
+      },
+      "restrictions": [
+        {
+          "id": "fm9-cell-word",
+          "rule": "The 0x2E cell word is contested: bit-packed 14x6 vs 32-bit LE low-u16 effectId. Both cannot be right.",
+          "kind": "semantic",
+          "evidence": "Blocked/Unresolved"
+        },
+        {
+          "id": "fm9-no-error-frame",
+          "rule": "A missing ACK must be a warning, not a failure: the carrying error frame is unobserved.",
+          "kind": "error-model",
+          "evidence": "Blocked/Unresolved"
+        }
+      ],
+      "globalSettings": {
+        "state": "partial",
+        "note": "foot-controller and modifier bases are mapped; not the full settings surface"
+      },
+      "qualification": {
+        "physicalValidated": true,
+        "physicalScope": "model-byte echo; fn 0x01 continuous set/get and channel reads; fn 0x0C scene round-trip; fn 0x13 framing; preset-dump read shape; sub 0x2E live grid (10 responses); fw 12.0 definition/enum/roster capture; bank select CC0/MSB",
+        "notValidated": "per-family effect IDs; instance counts; 0x19/0x20/0x21/0x4C/0x4D/0x9B values; 0x2E CPU; 0x2F/0x31/0x79; cell-word layout; storage limits; body layout; 0x9F/0xA4 cab reply; store ACK; tempo",
+        "evidence": "Physical-device-validated"
+      },
+      "unknowns": [
+        {
+          "state": "discovery-blocked",
+          "what": "FM9 MCU/host image that would carry the top-level function table and validator flow",
+          "closingEvidence": "the missing host/MCU image (Core-2 window unresolved)",
+          "hazardIfGuessed": "a func-only key would classify live functions dead"
+        },
+        {
+          "state": "unknown",
+          "what": "0x2E cell-word layout (14x6 bit-packed vs 32-bit LE)",
+          "closingEvidence": "a differentiated 0x2E capture with a known non-trivial grid",
+          "hazardIfGuessed": "wrong block/cable placement decode"
+        }
+      ]
+    },
+    "vp4": {
+      "displayName": "Fractal VP4",
+      "modelByte": {
+        "v": 20,
+        "e": "Statically-identified",
+        "pv": false,
+        "src": "P-VP4 §1; G-VP4 §D2",
+        "hex": "0x14"
+      },
+      "generationVerdict": {
+        "v": "YES at the protocol layer — a genuine gen-3 member, but a reduced/variant member; gen-3 is a software-lineage claim, not a hardware one",
+        "e": "Statically-identified",
+        "pv": false,
+        "src": "G-VP4 verdict"
+      },
+      "discovery": {
+        "hostCpu": "ARMv7-A + NEON + divide extension (A7/A15/A17 class)",
+        "dsp": "TI C674x (C64x+), TI SYS/BIOS",
+        "parserLocation": "ARM A32 application (static dispatch table)",
+        "dispatchTableLocated": true,
+        "dispatchTableAddress": "0x80010A68 (127 slots, 42 implemented)",
+        "evidenceRoute": "ARM A32 code in the image => full static dispatch table + handler entries + ack shapes; handler bodies largely undecoded",
+        "builds": [
+          {
+            "build": "4.04",
+            "role": "firmware image analysis (version from file name only)",
+            "evidence": "Offline-validated"
+          }
+        ],
+        "errorVocabulary": {
+          "v": {
+            "frame": "F0 00 01 74 14 64 <echoed func> <code> <xor> F7 (10 bytes)",
+            "codes": "0x00 OK, 0x01 bad checksum, 0x05 unsupported function, 0x10 unknown, 0x11 framing, 0x15 value/transfer overflow",
+            "absentVsFm3": "6, 0xF, 0x13, 0x3E",
+            "note": "0x64 is outbound-only; a foreign model byte is SILENTLY DROPPED (FM3 answers error 3)"
+          },
+          "e": "Statically-identified",
+          "pv": false,
+          "src": "P-VP4 §2/§3/§4"
+        }
+      },
+      "transport": {
+        "containerProfile": "P490",
+        "media": [],
+        "oneRequestInFlight": {
+          "v": null,
+          "e": "Blocked/Unresolved",
+          "pv": false,
+          "src": "no VP4 capture"
+        },
+        "unsolicitedTraffic": {
+          "v": "none",
+          "e": "Hypothesis",
+          "pv": false,
+          "src": "P-VP4 §7 — static-only; absence of an unsolicited path is weaker than a positive find"
+        },
+        "evidence": "Offline-validated"
+      },
+      "parameterPlane": {
+        "shape": "vp4-length-header",
+        "fields": [
+          {
+            "name": "eid",
+            "wireBytes": "6-7",
+            "widthBits": 14,
+            "meaning": "effect id",
+            "evidence": "Statically-identified"
+          },
+          {
+            "name": "pid",
+            "wireBytes": "8-9",
+            "widthBits": 14,
+            "meaning": "parameter id",
+            "evidence": "Statically-identified"
+          },
+          {
+            "name": "tc",
+            "wireBytes": "10-11",
+            "widthBits": 14,
+            "meaning": "type code (1 discrete, 2 continuous, 0x1B save, 0x1F structure)",
+            "evidence": "Statically-identified"
+          },
+          {
+            "name": "field3",
+            "wireBytes": "12-13",
+            "widthBits": 14,
+            "meaning": "0 in every documented case",
+            "evidence": "Statically-identified"
+          },
+          {
+            "name": "len",
+            "wireBytes": "14-15",
+            "widthBits": 14,
+            "meaning": "value length in 8-bit words; 0 = read, != 0 = write",
+            "evidence": "Statically-identified"
+          },
+          {
+            "name": "value",
+            "wireBytes": "16+",
+            "widthBits": 32,
+            "meaning": "len words as 7-bit groups",
+            "evidence": "Statically-identified"
+          }
+        ],
+        "readWriteSelector": "len == 0 => READ; len != 0 => WRITE",
+        "valueCodec": {
+          "name": "open",
+          "state": "open",
+          "detail": "VP4-F7: two self-consistent readings — 4-in-5 LSB with the top two septets swapped gives 0.515625; the same bytes as an MSB-first 8->7 bitstream give exactly 1.0f"
+        },
+        "evidence": "Statically-identified",
+        "pseudoBlocks": [
+          {
+            "selector": "eid==0xCE && tc==1",
+            "selectors": {
+              "0x0A": "preset switch",
+              "0x0D": "scene switch"
+            },
+            "guard": "tc==1",
+            "evidence": "Statically-identified"
+          }
+        ]
+      },
+      "topology": {
+        "kind": "linear",
+        "slots": 4,
+        "evidence": "Statically-identified",
+        "physicalValidated": false,
+        "instancesPerSlot": 1,
+        "routingOptions": "serial FX1->FX2->FX3->FX4 chain, each slot single-instance, optional parallel tap on slots 2-4",
+        "note": "there is no 2-D grid and no row count on the VP4 (firmware strings FX1..FX4, Scene 1..4)"
+      },
+      "blocks": {
+        "evidence": "Statically-identified",
+        "perDeviceTableEarned": {
+          "v": false,
+          "e": "Statically-identified",
+          "src": "a 180-slot typecode space is not a block roster (G-VP4 shared-list item 8)"
+        },
+        "rosterAlternative": "typecode space: 180 slots, selector 2..0xB5, default x135, 13 distinct; plus a 31-slot second-level dispatch"
+      },
+      "catalogue": {
+        "ref": "src/gen3/vp4/params.ts",
+        "counts": {
+          "params_in_file": 1690,
+          "hostable_families": 42,
+          "quarantined_families": 6,
+          "quarantined_params": 423
+        },
+        "definitionsFromDevice": false,
+        "evidence": "Statically-identified"
+      },
+      "telemetry": {
+        "ops": {},
+        "pushesEdits": {
+          "v": null,
+          "e": "Blocked/Unresolved",
+          "pv": false,
+          "src": "P-VP4 §7 (static absence only)"
+        },
+        "evidence": "Blocked/Unresolved"
+      },
+      "presets": {
+        "presetSlots": {
+          "v": null,
+          "e": "Blocked/Unresolved",
+          "pv": false,
+          "src": "not established"
+        },
+        "scenes": {
+          "v": 4,
+          "e": "Statically-identified",
+          "pv": false,
+          "src": "P-VP4 §8 ('Scene 1'..'Scene 4', no 5-8)"
+        },
+        "channels": {
+          "v": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ],
+          "e": "Statically-identified",
+          "pv": false,
+          "src": "P-VP4 §8 ('Reset Channel A'..'Reset Channel D')"
+        },
+        "evidence": "Statically-identified"
+      },
+      "storage": {
+        "containerCodec": {
+          "name": "pack8to7-msb",
+          "integrity": "no CRC-32 identified"
+        },
+        "evidence": "Offline-validated"
+      },
+      "operations": {
+        "func:0x01": {
+          "id": "func:0x01",
+          "namespace": "external_top",
+          "func": "0x01",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-VP4 §5"
+              ]
+            }
+          },
+          "evidence": [
+            "P-VP4 §5"
+          ]
+        },
+        "func:0x0C": {
+          "id": "func:0x0C",
+          "namespace": "external_top",
+          "func": "0x0C",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-VP4 §4 (handler implemented; payload semantics undecoded)"
+              ]
+            }
+          },
+          "evidence": [
+            "P-VP4 §4 (handler implemented; payload semantics undecoded)"
+          ]
+        },
+        "func:0x60": {
+          "id": "func:0x60",
+          "namespace": "external_top",
+          "func": "0x60",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-VP4 §6 (replaces 0x5D as the first transfer triad)"
+              ]
+            }
+          },
+          "evidence": [
+            "P-VP4 §6 (replaces 0x5D as the first transfer triad)"
+          ]
+        },
+        "func:0x61": {
+          "id": "func:0x61",
+          "namespace": "external_top",
+          "func": "0x61",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-VP4 §6"
+              ]
+            }
+          },
+          "evidence": [
+            "P-VP4 §6"
+          ]
+        },
+        "func:0x62": {
+          "id": "func:0x62",
+          "namespace": "external_top",
+          "func": "0x62",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-VP4 §6"
+              ]
+            }
+          },
+          "evidence": [
+            "P-VP4 §6"
+          ]
+        },
+        "func:0x7F": {
+          "id": "func:0x7F",
+          "namespace": "external_top",
+          "func": "0x7F",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-VP4 §3 (broadcast answered before the model gate)"
+              ]
+            }
+          },
+          "evidence": [
+            "P-VP4 §3 (broadcast answered before the model gate)"
+          ]
+        },
+        "func:0x5D": {
+          "id": "func:0x5D",
+          "namespace": "external_top",
+          "func": "0x5D",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-VP4 §4/§9"
+              ]
+            }
+          },
+          "evidence": [
+            "P-VP4 §4/§9"
+          ],
+          "unsupportedBasis": "VP4 fw 4.04: slot 0x5D routes to the default (error 5); 0x60/0x61/0x62 replaces it"
+        },
+        "func:0x5E": {
+          "id": "func:0x5E",
+          "namespace": "external_top",
+          "func": "0x5E",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-VP4 §4/§9"
+              ]
+            }
+          },
+          "evidence": [
+            "P-VP4 §4/§9"
+          ],
+          "unsupportedBasis": "VP4 fw 4.04: slot 0x5E routes to the default (error 5)"
+        },
+        "func:0x5F": {
+          "id": "func:0x5F",
+          "namespace": "external_top",
+          "func": "0x5F",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-VP4 §4/§9"
+              ]
+            }
+          },
+          "evidence": [
+            "P-VP4 §4/§9"
+          ],
+          "unsupportedBasis": "VP4 fw 4.04: slot 0x5F routes to the default (error 5)"
+        },
+        "func:0x04": {
+          "id": "func:0x04",
+          "namespace": "external_top",
+          "func": "0x04",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-VP4 §9"
+              ]
+            }
+          },
+          "evidence": [
+            "P-VP4 §9"
+          ],
+          "unsupportedBasis": "no SysEx re-emit primitive exists in the VP4 image"
+        },
+        "func:0x6D": {
+          "id": "func:0x6D",
+          "namespace": "external_top",
+          "func": "0x6D",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-VP4 §9"
+              ]
+            }
+          },
+          "evidence": [
+            "P-VP4 §9"
+          ],
+          "unsupportedBasis": "pre-table silent drop: unreachable by any frame even though it is in the error-5 set"
+        },
+        "func:0x6E": {
+          "id": "func:0x6E",
+          "namespace": "external_top",
+          "func": "0x6E",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-VP4 §9"
+              ]
+            }
+          },
+          "evidence": [
+            "P-VP4 §9"
+          ],
+          "unsupportedBasis": "pre-table silent drop: unreachable by any frame"
+        },
+        "func:0x6F": {
+          "id": "func:0x6F",
+          "namespace": "external_top",
+          "func": "0x6F",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-VP4 §9"
+              ]
+            }
+          },
+          "evidence": [
+            "P-VP4 §9"
+          ],
+          "unsupportedBasis": "pre-table silent drop: unreachable by any frame"
+        },
+        "func:0x1B": {
+          "id": "func:0x1B",
+          "namespace": "external_top",
+          "func": "0x1B",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "unknown",
+          "facets": {
+            "discovery": {
+              "class": "Blocked/Unresolved",
+              "sources": [
+                "P-VP4 §10 item 3 (VP4-only handler 0x8000f2dc, unreverse-engineered)"
+              ]
+            }
+          },
+          "evidence": [
+            "P-VP4 §10 item 3 (VP4-only handler 0x8000f2dc, unreverse-engineered)"
+          ]
+        }
+      },
+      "restrictions": [
+        {
+          "id": "vp4-silent-drop",
+          "rule": "A foreign model byte is silently dropped (no error 3). A probe loop must use a timeout, never an error-3 branch.",
+          "kind": "error-model",
+          "evidence": "Statically-identified"
+        },
+        {
+          "id": "vp4-no-grid",
+          "rule": "Topology is a linear 4-slot chain; a row/column path must throw, never default to 6 rows.",
+          "kind": "semantic",
+          "evidence": "Statically-identified"
+        },
+        {
+          "id": "vp4-f7-open",
+          "rule": "The value bit order is OPEN (0.515625 vs 1.0f). Write values must not be presented as qualified.",
+          "kind": "encoding-trap",
+          "evidence": "Blocked/Unresolved"
+        },
+        {
+          "id": "vp4-0x1b-collision",
+          "rule": "TC_SAVE=0x1B (an fn-1 tc value) and top-level func 0x1B are unrelated firmware objects.",
+          "kind": "semantic",
+          "evidence": "Statically-identified"
+        }
+      ],
+      "globalSettings": {
+        "state": "unknown"
+      },
+      "qualification": {
+        "physicalValidated": false,
+        "physicalScope": "none",
+        "notValidated": "no VP4 capture exists; handler bodies 0x0C/0x19/0x1B/0x43/0x51-0x53/0x74-0x76/0x77-0x7C; typecode selector semantics; preset slots; VP4-F7",
+        "evidence": "Blocked/Unresolved"
+      },
+      "unknowns": [
+        {
+          "state": "unknown",
+          "what": "VP4-F7 value bit order (4-in-5 LSB + swap vs MSB-first 8->7)",
+          "closingEvidence": "one capture with a non-round value",
+          "hazardIfGuessed": "wrong values written to the device"
+        },
+        {
+          "state": "unknown",
+          "what": "cab/IR surface — the image ships IR-editing strings (\"IR 1:\", \"Select IR\", \"1x4..4x12\", \"Downloading Dyna-Cabs…\"); live block or dead shared UI text",
+          "closingEvidence": "a VP4 capture touching the IR/cab surface, or the editor’s block list",
+          "hazardIfGuessed": "asserting \"no cab\" could hide a real block"
+        },
+        {
+          "state": "unknown",
+          "what": "top-level func 0x1B semantics (handler 0x8000f2dc)",
+          "closingEvidence": "a targeted 0x1B capture or a handler-body disassembly",
+          "hazardIfGuessed": "unknown VP4-only operation treated as benign"
+        },
+        {
+          "state": "unknown",
+          "what": "preset slot count",
+          "closingEvidence": "a VP4 preset-select capture",
+          "hazardIfGuessed": "invented slots would refuse valid locations"
+        },
+        {
+          "state": "unknown",
+          "what": "typecode 180-slot / 31-slot selector semantics",
+          "closingEvidence": "a definition walk against VP4 hardware",
+          "hazardIfGuessed": "selector values mapped as sub-ops would mis-dispatch"
+        }
+      ]
+    },
+    "am4": {
+      "displayName": "Fractal AM4",
+      "modelByte": {
+        "v": 21,
+        "e": "Statically-identified",
+        "pv": false,
+        "src": "P-AM4 §1 (instruction-level gate at 0x7FFE3200)",
+        "hex": "0x15"
+      },
+      "generationVerdict": {
+        "v": "Gen-3 protocol family lineage on a non-Gen-3 silicon platform, with a DEVICE-SPECIFIC parameter plane — not a Gen-3 device profile, not a protocol island",
+        "e": "Statically-identified",
+        "pv": false,
+        "src": "G-AM4 verdict"
+      },
+      "discovery": {
+        "hostCpu": "TI 66AK2G (Keystone II): ARM Cortex-A15 app + C66x DSP + PRU-ICSS",
+        "dsp": "TI C66x",
+        "parserLocation": "ARM A32 application (fully static)",
+        "dispatchTableLocated": true,
+        "dispatchTableAddress": "0x7FFE3280 (127 x u32, 45 distinct)",
+        "evidenceRoute": "ARM A32 code present in the image => full static dispatch; no captures => nothing behaviour-qualified",
+        "builds": [
+          {
+            "build": "2.02",
+            "role": "firmware image analysis",
+            "evidence": "Offline-validated"
+          }
+        ],
+        "errorVocabulary": {
+          "v": {
+            "shape": "numeric status, not the editor error enum",
+            "badChecksum": "code 1",
+            "midiStrings": "not present in firmware (editor-only)"
+          },
+          "e": "Statically-identified",
+          "pv": false,
+          "src": "P-AM4 §2/§5; G-AM4 §3"
+        }
+      },
+      "transport": {
+        "containerProfile": "P490",
+        "media": [],
+        "oneRequestInFlight": {
+          "v": null,
+          "e": "Blocked/Unresolved",
+          "pv": false,
+          "src": "no AM4 capture"
+        },
+        "unsolicitedTraffic": {
+          "v": "unknown",
+          "e": "Blocked/Unresolved",
+          "pv": false,
+          "src": "no AM4 capture"
+        },
+        "evidence": "Offline-validated"
+      },
+      "parameterPlane": {
+        "shape": "am4-action-header",
+        "fields": [
+          {
+            "name": "hdr0",
+            "wireBytes": "6-7",
+            "widthBits": 14,
+            "meaning": "pidLow — block type",
+            "evidence": "Statically-identified"
+          },
+          {
+            "name": "hdr1",
+            "wireBytes": "8-9",
+            "widthBits": 14,
+            "meaning": "pidHigh — parameter index / sub-op",
+            "evidence": "Statically-identified"
+          },
+          {
+            "name": "hdr2",
+            "wireBytes": "10-11",
+            "widthBits": 14,
+            "meaning": "action",
+            "evidence": "Statically-identified"
+          },
+          {
+            "name": "hdr3",
+            "wireBytes": "12-13",
+            "widthBits": 14,
+            "meaning": "reserved",
+            "evidence": "Statically-identified"
+          },
+          {
+            "name": "hdr4",
+            "wireBytes": "14-15",
+            "widthBits": 14,
+            "meaning": "raw value byte count",
+            "evidence": "Statically-identified"
+          }
+        ],
+        "readWriteSelector": "action field; only action==1 is branched, and only on pidLow 0xCE — ordinary params appear to apply regardless of action",
+        "valueCodec": {
+          "name": "sliding-8to7",
+          "state": "static",
+          "detail": "septet count = ceil(hdr4*8/7); hdr4 is the raw byte count, not count-1"
+        },
+        "evidence": "Statically-identified",
+        "pseudoBlocks": [
+          {
+            "selector": "pidLow==0xCE && action==1",
+            "selectors": {
+              "0x0A": "preset switch",
+              "0x0D": "scene switch"
+            },
+            "guard": "action==1",
+            "evidence": "Statically-identified"
+          }
+        ]
+      },
+      "topology": {
+        "kind": "linear",
+        "slots": 4,
+        "evidence": "Editor-only",
+        "physicalValidated": false,
+        "instancesPerSlot": 1,
+        "routingOptions": "fixed serial chain; block identity is pidLow (no effect-id roster)",
+        "note": "editor/library-derived topology; firmware does not contain the topology table"
+      },
+      "blocks": {
+        "evidence": "Statically-identified",
+        "perDeviceTableEarned": {
+          "v": false,
+          "e": "Statically-identified",
+          "src": "no separate effect-ID roster — block identity IS pidLow"
+        },
+        "rosterAlternative": "pidLow is the block type (amp 0x3A, delay 0x46, …); 18 editor block types"
+      },
+      "catalogue": {
+        "ref": "src/am4 + editor cache effectDefinitions_15_2p0.cache",
+        "counts": {
+          "known_params": 908,
+          "enums": 17,
+          "block_types": 18
+        },
+        "definitionsFromDevice": false,
+        "evidence": "Editor-only"
+      },
+      "telemetry": {
+        "ops": {},
+        "pushesEdits": {
+          "v": null,
+          "e": "Blocked/Unresolved",
+          "pv": false,
+          "src": "no AM4 capture"
+        },
+        "evidence": "Blocked/Unresolved"
+      },
+      "presets": {
+        "presetSlots": {
+          "v": null,
+          "e": "Blocked/Unresolved",
+          "pv": false,
+          "src": "not established"
+        },
+        "scenes": {
+          "v": null,
+          "e": "Blocked/Unresolved",
+          "pv": false,
+          "src": "fn 0x0C is live but its semantics are not decoded"
+        },
+        "channels": {
+          "v": null,
+          "e": "Blocked/Unresolved",
+          "pv": false,
+          "src": "no channel op decoded"
+        },
+        "evidence": "Blocked/Unresolved"
+      },
+      "storage": {
+        "containerCodec": {
+          "name": "pack8to7-msb",
+          "integrity": "no CRC-32 identified"
+        },
+        "evidence": "Offline-validated"
+      },
+      "operations": {
+        "func:0x01": {
+          "id": "func:0x01",
+          "namespace": "external_top",
+          "func": "0x01",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-AM4 §3/§4"
+              ]
+            }
+          },
+          "evidence": [
+            "P-AM4 §3/§4"
+          ]
+        },
+        "func:0x0C": {
+          "id": "func:0x0C",
+          "namespace": "external_top",
+          "func": "0x0C",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-AM4 §3 (semantics undecoded)"
+              ]
+            }
+          },
+          "evidence": [
+            "P-AM4 §3 (semantics undecoded)"
+          ]
+        },
+        "func:0x5D": {
+          "id": "func:0x5D",
+          "namespace": "external_top",
+          "func": "0x5D",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-AM4 §3 (transfer triad 5D/5E/5F)"
+              ]
+            }
+          },
+          "evidence": [
+            "P-AM4 §3 (transfer triad 5D/5E/5F)"
+          ]
+        },
+        "func:0x60": {
+          "id": "func:0x60",
+          "namespace": "external_top",
+          "func": "0x60",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "available",
+          "availability": "supported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-AM4 §3 (transfer triad 60/61/62)"
+              ]
+            }
+          },
+          "evidence": [
+            "P-AM4 §3 (transfer triad 60/61/62)"
+          ]
+        },
+        "func:0x6D": {
+          "id": "func:0x6D",
+          "namespace": "external_top",
+          "func": "0x6D",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-AM4 §2"
+              ]
+            }
+          },
+          "evidence": [
+            "P-AM4 §2"
+          ],
+          "unsupportedBasis": "explicitly rejected before dispatch (0x7FFE3C1C path)"
+        },
+        "func:0x6E": {
+          "id": "func:0x6E",
+          "namespace": "external_top",
+          "func": "0x6E",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-AM4 §2"
+              ]
+            }
+          },
+          "evidence": [
+            "P-AM4 §2"
+          ],
+          "unsupportedBasis": "explicitly rejected before dispatch (0x7FFE3C1C path)"
+        },
+        "func:0x6F": {
+          "id": "func:0x6F",
+          "namespace": "external_top",
+          "func": "0x6F",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "confirmed-unsupported",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "P-AM4 §2"
+              ]
+            }
+          },
+          "evidence": [
+            "P-AM4 §2"
+          ],
+          "unsupportedBasis": "explicitly rejected before dispatch (0x7FFE3C1C path)"
+        },
+        "func:0x02": {
+          "id": "func:0x02",
+          "namespace": "external_top",
+          "func": "0x02",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "unknown",
+          "facets": {
+            "discovery": {
+              "class": "Blocked/Unresolved",
+              "sources": [
+                "editor action namespace; firmware has no branch table"
+              ]
+            }
+          },
+          "evidence": [
+            "editor action namespace; firmware has no branch table"
+          ]
+        },
+        "func:0xCE": {
+          "id": "func:0xCE",
+          "namespace": "external_top",
+          "func": "0xCE",
+          "subOp": null,
+          "direction": "both",
+          "operationClass": "capability-gated",
+          "availability": "unknown",
+          "facets": {
+            "firmware-evidence": {
+              "class": "Statically-identified",
+              "sources": [
+                "pseudo-block: only actions 0x0A/0x0D at action==1 are decoded"
+              ]
+            }
+          },
+          "evidence": [
+            "pseudo-block: only actions 0x0A/0x0D at action==1 are decoded"
+          ]
+        }
+      },
+      "restrictions": [
+        {
+          "id": "am4-generic-default",
+          "rule": "82 of 127 slots route to a generic reply builder (\"accepted but handled generically\"); this is NOT the VP4/FM3 error 5.",
+          "kind": "error-model",
+          "evidence": "Statically-identified"
+        },
+        {
+          "id": "am4-action-namespace",
+          "rule": "Only action==1 is branched, and only on pidLow 0xCE; SET_NORM/INCR/DECR/TOGGLE stay editor-derived.",
+          "kind": "semantic",
+          "evidence": "Blocked/Unresolved"
+        },
+        {
+          "id": "am4-read-only",
+          "rule": "The library exposes a read-only definition walk; no write builder is exported.",
+          "kind": "hardware-gate",
+          "evidence": "Statically-identified"
+        }
+      ],
+      "globalSettings": {
+        "state": "unknown"
+      },
+      "qualification": {
+        "physicalValidated": false,
+        "physicalScope": "none",
+        "notValidated": "no AM4 capture or hardware in this campaign",
+        "evidence": "Blocked/Unresolved"
+      },
+      "unknowns": [
+        {
+          "state": "unknown",
+          "what": "action namespace semantics (0x02-0x1B)",
+          "closingEvidence": "an AM4 capture sweeping action codes",
+          "hazardIfGuessed": "a guessed SET/INCR/DECR could corrupt state"
+        },
+        {
+          "state": "unknown",
+          "what": "preset slot count, scene count, channel count",
+          "closingEvidence": "AM4 hardware capture / editor cache field map",
+          "hazardIfGuessed": "invented counts would mis-address presets"
+        },
+        {
+          "state": "unknown",
+          "what": "any telemetry/monitor op",
+          "closingEvidence": "an AM4 monitor capture",
+          "hazardIfGuessed": "a meter path could be presented as live"
+        }
+      ]
+    }
+  }
+}

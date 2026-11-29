@@ -64,6 +64,10 @@
       "types": "./dist/core/midi/index.d.ts",
       "default": "./dist/core/midi/index.js"
     },
+    "./core/protocol/registry": {
+      "types": "./dist/core/protocol/registry/index.d.ts",
+      "default": "./dist/core/protocol/registry/index.js"
+    },
     "./devices/gen1": {
       "types": "./dist/devices/gen1/index.d.ts",
       "default": "./dist/devices/gen1/index.js"
@@ -96,6 +100,7 @@
     "prepack": "npm run build",
     "catalog:export": "tsx scripts/export-catalog.ts",
     "catalog:check": "tsx scripts/export-catalog.ts --check",
+    "registry:export": "tsx scripts/export-registry.ts",
     "cache:check": "tsx scripts/cache-check.ts"
   },
   "devDependencies": {

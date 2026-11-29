@@ -20,6 +20,9 @@ const COPIES: AssetCopy[] = [
   // core/fractal-shared/loudness.ts reads lineage/loudness.json at runtime
   // relative to its own compiled location.
   { src: 'src/core/fractal-shared/lineage', dst: 'dist/core/fractal-shared/lineage' },
+  // The capability registry ships its JSON document + schema alongside the JS
+  // entry so consumers can validate/ingest them without a build step.
+  { src: 'src/core/protocol/registry', dst: 'dist/core/protocol/registry' },
 ];
 
 function safeExists(p: string): boolean {

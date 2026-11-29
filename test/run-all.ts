@@ -78,6 +78,7 @@ import { runAxe3ModifierTests, AXE3_MOD_CASE_COUNT } from './gen3/axe-fx-iii/mod
 import { runAxe3EffectIdsTests, AXE3_EFFECT_IDS_CASE_COUNT } from './gen3/axe-fx-iii/effect-ids.test.js';
 import { runVp4SetParamTests, VP4_SETPARAM_CASE_COUNT } from './gen3/vp4/setparam.test.js';
 import { runVp4StructureBlobTests, VP4_STRUCTUREBLOB_CASE_COUNT } from './gen3/vp4/structureblob.test.js';
+import { runVp4CorrectnessTests, VP4_CORRECTNESS_CASE_COUNT } from './gen3/vp4/correctness.test.js';
 import { runDiscreteOverlayTests, DISCRETE_OVERLAY_CASE_COUNT } from './gen3/discrete-overlay.test.js';
 import { runGen3TypeNameTests, GEN3_TYPENAME_CASE_COUNT } from './gen3/axe-fx-iii/typename.test.js';
 import { runGen3ChannelPathTests, GEN3_CHANNEL_PATH_CASE_COUNT } from './gen3/axe-fx-iii/channel-path.test.js';
@@ -86,6 +87,8 @@ import { runAxeFxIIApplicabilityTests, AXEFX2_APPLICABILITY_CASE_COUNT } from '.
 import { runSharedDisplayScaleTests, SHARED_DISPLAYSCALE_CASE_COUNT } from './shared/displayscale.test.js';
 import { runSysExAssemblerTests, SYSEX_ASSEMBLER_CASE_COUNT } from './shared/sysexassembler.test.js';
 import { runDevicesSmokeTests, DEVICES_SMOKE_CASE_COUNT } from './devices-smoke.test.js';
+import { runRegistryTests, REGISTRY_CASE_COUNT } from './core/registry/registry.test.js';
+import { runRegistrySchemaTests, REGISTRY_SCHEMA_CASE_COUNT } from './core/registry/schema.test.js';
 import { runRecords, RECORDS_CASE_COUNT } from './cache/records.test.js';
 import { runAssign, runAssignLive, ASSIGN_CASE_COUNT, ASSIGN_LIVE_CASE_COUNT } from './cache/assign.test.js';
 import { runBuildProfile, BUILDPROFILE_CASE_COUNT } from './cache/buildprofile.test.js';
@@ -306,6 +309,7 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `axe-fx-iii/effect-ids (${AXE3_EFFECT_IDS_CASE_COUNT} cases)`, run: runAxe3EffectIdsTests },
   { name: `vp4/setparam (${VP4_SETPARAM_CASE_COUNT} goldens)`, run: runVp4SetParamTests },
   { name: `vp4/structureblob (${VP4_STRUCTUREBLOB_CASE_COUNT} goldens)`, run: runVp4StructureBlobTests },
+  { name: `vp4/correctness (${VP4_CORRECTNESS_CASE_COUNT} cases: linear topology, grid refusal, device-true enums, catalog quarantine)`, run: runVp4CorrectnessTests },
   { name: `gen3/discrete-overlay (${DISCRETE_OVERLAY_CASE_COUNT} cases)`, run: runDiscreteOverlayTests },
   { name: `gen3/typename (${GEN3_TYPENAME_CASE_COUNT} goldens)`, run: runGen3TypeNameTests },
   { name: `gen3/channel-path (${GEN3_CHANNEL_PATH_CASE_COUNT} cases: 0x16 gated, func 0x0B is the channel write)`, run: runGen3ChannelPathTests },
@@ -315,6 +319,8 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `axe-fx-ii/applicability (${AXEFX2_APPLICABILITY_CASE_COUNT} cases)`, run: runAxeFxIIApplicabilityTests },
   { name: `shared/displayScale (${SHARED_DISPLAYSCALE_CASE_COUNT} cases)`, run: runSharedDisplayScaleTests },
   { name: `shared/sysexAssembler (${SYSEX_ASSEMBLER_CASE_COUNT} inbound-fragment cases)`, run: runSysExAssemblerTests },
+  { name: `core/registry (${REGISTRY_CASE_COUNT} cases: profiles, throw-on-unknown, topology union, availability)`, run: runRegistryTests },
+  { name: `core/registry/schema (${REGISTRY_SCHEMA_CASE_COUNT} cases: JSON-Schema validation + generation drift)`, run: runRegistrySchemaTests },
   { name: `devices/smoke (${DEVICES_SMOKE_CASE_COUNT} descriptors, from dist)`, run: runDevicesSmokeTests },
   { name: `cache/records (${RECORDS_CASE_COUNT} cases)`, run: runRecords },
   { name: `cache/assign (${ASSIGN_CASE_COUNT} oracle cases)`, run: runAssign },

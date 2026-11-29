@@ -71,6 +71,7 @@ const ROUNDTRIP_DISCRETE_BY_MODEL: Readonly<Record<number, Readonly<Record<strin
   0x12: FM9_ROUNDTRIP_DISCRETE, // FM9
 };
 import { createModernCatalog, type AxeFxIIIParam, type DeviceRangeTable } from './catalog.js';
+import type { ParamAddressDevice } from '../../gen3/common/paramAddress.js';
 import { makeReader } from './reader.js';
 import { makeWriter } from './writer.js';
 
@@ -251,6 +252,9 @@ export function createModernFractalDescriptor(config: FractalModernConfig): Devi
     blocks: AXE_FX_III_BLOCKS,
     paramsByFamily: config.params_by_family,
     resolveEffectId,
+    // Which device's declared canonical/legacy alias table governs name
+    // resolution (FM3 22 + III 30 FLANGER groups; FM9/VP4 have none).
+    deviceId: config.id as ParamAddressDevice,
     dropEmptyMappedBlocks: config.device_true_roster ?? false,
     deviceEnumOverrides: config.enum_overrides,
     sharedEnumRosters: config.grid !== undefined ? GEN3_READ_ROSTERS : config.enum_fallbacks,

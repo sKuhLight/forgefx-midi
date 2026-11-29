@@ -234,7 +234,7 @@ export async function runKnobRule(): Promise<void> {
     } as never;
     const schemaFor = (row: object) => {
       const ranges = { DISTORT: { 1: { kind: 'float', ...row } } } as unknown as DeviceRangeTable;
-      const c = createModernCatalog({ blocks: AXE_FX_III_BLOCKS, paramsByFamily: params, resolveEffectId: () => 58, deviceRanges: ranges });
+      const c = createModernCatalog({ blocks: AXE_FX_III_BLOCKS, paramsByFamily: params, resolveEffectId: () => 58, deviceId: 'axe-fx-iii', deviceRanges: ranges });
       return c.blocks['amp']!.params['clarity']!;
     };
     const lin = schemaFor({ displayMin: 0, displayMax: 10, taper: 'linear' });

@@ -259,6 +259,11 @@ import {
   runEditorSupplementaryTests,
   EDITOR_SUPPLEMENTARY_CASE_COUNT,
 } from './catalog/editor-supplementary.test.js';
+import { runParamAddressTests, PARAM_ADDRESS_CASE_COUNT } from './gen3/param-address.test.js';
+import {
+  runVp4DisplayContractTests,
+  VP4_DISPLAY_CONTRACTS_CASE_COUNT,
+} from './gen3/vp4/display-contracts.test.js';
 
 const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   {
@@ -454,6 +459,8 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `gen3/common typed reads (${GEN3_TYPED_READS_CASE_COUNT} cases: sub 0x00 read half, len-0 echo, D-04 string rejected)`, run: runGen3TypedReadsTests },
   { name: `catalog/support-status (${SUPPORT_STATUS_CASE_COUNT} cases: derived label == render(support), no device-wide wording, evidence paths, AM4 scoped / VP4 uncalibrated / II+gen1 pinned)`, run: runSupportStatusTests },
   { name: `catalog/editor-supplementary (${EDITOR_SUPPLEMENTARY_CASE_COUNT} cases: tier-C has no wire id, no PARAMS leak, enum vocab untouched, FM9 tier-B provenance, JSON mirrors source)`, run: runEditorSupplementaryTests },
+  { name: `gen3/param-address (${PARAM_ADDRESS_CASE_COUNT} cases: 22 FM3 + 30 III duplicate-address aliases, canonical/reverse guard, undeclared-collision refusal, integrity sweep)`, run: runParamAddressTests },
+  { name: `gen3/vp4/display-contracts (${VP4_DISPLAY_CONTRACTS_CASE_COUNT} cases: 1,267 params calibrated-or-unqualified, labels/widgets recovered, 6 meter controls / 9 dB ranges, JSON mirrors source)`, run: runVp4DisplayContractTests },
 ];
 
 let failures = 0;

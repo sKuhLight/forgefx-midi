@@ -35,6 +35,10 @@ import {
   normalizeLabel,
 } from '../../gen3/axe-fx-iii/index.js';
 import { type Param as AxeFxIIIParam } from '../../gen3/axe-fx-iii/index.js';
+import {
+  resolveParamByName,
+  type ParamAddressDevice,
+} from '../../gen3/common/paramAddress.js';
 import { displayToWire, wireToDisplay } from '../../shared/index.js';
 
 export type { AxeFxIIIBlock, AxeFxIIIParam };
@@ -624,6 +628,15 @@ export function createModernCatalog(opts: {
   paramsByFamily: Readonly<Record<string, readonly AxeFxIIIParam[]>>;
   resolveEffectId: (name: string, instance?: number) => number;
   /**
+   * Device whose declared duplicate-address table (`GEN3_PARAM_ADDRESS_ALIASES`)
+   * governs name resolution. Name → param resolution runs through
+   * `resolveParamByName`, so an address that carries more than one catalog row
+   * MUST be declared canonical/legacy for this device — an undeclared duplicate
+   * throws instead of silently resolving to whichever row the array lists first.
+   * FM3 22 + III 30 groups are declared; FM9/VP4 have none.
+   */
+  deviceId: ParamAddressDevice;
+  /**
    * When true, a block whose groupCode maps to a catalog family that has
    * ZERO params on this device drops off the `blocks` surface (device-true
    * roster: e.g. FM3/FM9 lack DYNDIST, so the Dynamic Distortion block drops;
@@ -686,7 +699,7 @@ export function createModernCatalog(opts: {
    */
   roundtripDiscreteOrdinals?: Readonly<Record<string, number>>;
 }): ModernCatalog {
-  const { blocks, paramsByFamily, resolveEffectId, dropEmptyMappedBlocks = false, deviceEnumOverrides, sharedEnumRosters, excludeBlocks, deviceRanges, roundtripDiscreteOrdinals } = opts;
+  const { blocks, paramsByFamily, resolveEffectId, deviceId, dropEmptyMappedBlocks = false, deviceEnumOverrides, sharedEnumRosters, excludeBlocks, deviceRanges, roundtripDiscreteOrdinals } = opts;
   const excluded = new Set((excludeBlocks ?? []).map((s) => s.toLowerCase()));
 
   const slugToFamily: Record<string, string> = {};
@@ -783,11 +796,15 @@ export function createModernCatalog(opts: {
       );
     }
     const catalogEntries = paramsByFamily[family] ?? [];
-    for (const p of catalogEntries) {
-      if (stripFamilyPrefix(family, p.name) === name && p.paramId < 0x3fff) {
-        return { family, param: p };
-      }
-    }
+    // Name → param resolution goes through the declared-address guard (FM3 22 +
+    // III 30 firmware-legacy alias groups). A duplicate (family, paramId) that
+    // is NOT declared throws here instead of resolving to the first array row;
+    // a declared legacy name still resolves to the right row (same paramId).
+    const addressable = catalogEntries.filter((p) => p.paramId < 0x3fff);
+    const hit = resolveParamByName(deviceId, addressable, family, name, (p) =>
+      stripFamilyPrefix(family, p.name),
+    );
+    if (hit !== undefined) return { family, param: hit.param };
     const knownNames: string[] = [];
     for (const p of catalogEntries) {
       if (p.paramId < 0x3fff) {

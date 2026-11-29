@@ -57,6 +57,7 @@ import {
   AXE3_ENUM_OVERRIDES,
   AXE3_RANGES,
   AXE3_CAB_IRS,
+  AXE3_PARAM_ADDRESS_ALIASES,
 } from '../src/gen3/axe-fx-iii/index.js';
 import {
   FM3_PARAMS,
@@ -64,6 +65,7 @@ import {
   FM3_ROSTERS,
   FM3_ENUM_OVERRIDES,
   FM3_CAB_IRS,
+  FM3_PARAM_ADDRESS_ALIASES,
 } from '../src/gen3/fm3/index.js';
 import {
   FM9_PARAMS,
@@ -77,6 +79,10 @@ import {
   FM9_REVERB_TYPE_ROSTER,
 } from '../src/gen3/fm9/rosters.generated.js';
 import { VP4_PARAMS } from '../src/gen3/vp4/index.js';
+import {
+  VP4_DISPLAY_CONTRACTS,
+  VP4_METER_CONTROLS,
+} from '../src/gen3/vp4/displayContracts.js';
 import {
   VP4_EDITOR_SUPPLEMENTARY,
   VP4_EDITOR_TYPE_TABLES,
@@ -224,6 +230,10 @@ const CATALOGS: DeviceCatalog[] = [
       'editor_supplementary carries 36 tier-C editor controls (27 NAM Player + 5 FILTER ' +
         'Moog-ladder + 2 PITCH formant + PHASER lamp drive + GLOBAL digital output). None has ' +
         'a wire paramId: they are post-fw-33 and deliberately absent from PARAMS.',
+      'PARAM_ADDRESS_ALIASES declares the 30 duplicate (family, paramId) addresses in PARAMS: ' +
+        'every one is a FLANGER firmware-legacy alias (FLANGER_* canonical + FLANGER_OLD_* ' +
+        'legacy symbol at the same paramId). Use resolveParamAddress / resolveParamByName ' +
+        '(gen3/common) — never a first-match over PARAMS.',
     ],
     data: {
       PARAMS: AXEFX3_PARAMS,
@@ -232,6 +242,7 @@ const CATALOGS: DeviceCatalog[] = [
       AXE3_ENUM_OVERRIDES,
       AXE3_RANGES,
       AXE3_CAB_IRS,
+      PARAM_ADDRESS_ALIASES: AXE3_PARAM_ADDRESS_ALIASES,
     },
   },
   {
@@ -255,6 +266,10 @@ const CATALOGS: DeviceCatalog[] = [
         'FM3 editor UI configuration data.',
       "The delay block's user-facing model selector is DELAY_MODEL (paramId 6, 27 models); " +
         "the table's DELAY_TYPE (paramId 7) is the 8-value MONO/STEREO/PING-PONG routing enum.",
+      'PARAM_ADDRESS_ALIASES declares the 22 duplicate (family, paramId) addresses in ' +
+        'FM3_PARAMS: every one is a FLANGER firmware-legacy alias (FLANGER_* canonical + ' +
+        'OLD_FLANGER_* legacy symbol at the same paramId). Use resolveParamAddress / ' +
+        'resolveParamByName (gen3/common) — never a first-match over FM3_PARAMS.',
     ],
     data: {
       FM3_PARAMS,
@@ -262,6 +277,7 @@ const CATALOGS: DeviceCatalog[] = [
       FM3_ROSTERS,
       FM3_ENUM_OVERRIDES,
       FM3_CAB_IRS,
+      PARAM_ADDRESS_ALIASES: FM3_PARAM_ADDRESS_ALIASES,
     },
   },
   {
@@ -310,9 +326,17 @@ const CATALOGS: DeviceCatalog[] = [
         'surface (GLOBAL_HOMEPAGE_STYLE) plus 9 display-only editor effect-type tables ' +
         '(152 rows, 149 value-tagged). Neither carries a wire id: the type tables are UI ' +
         'grouping, NOT enum overrides / set-by-name vocabularies.',
+      'VP4_DISPLAY_CONTRACTS carries one editor-derived display contract per VP4_PARAMS row ' +
+        '(1,267): catalogue/editor label, verbatim per-context label alternates, verbatim ' +
+        'widget kinds and the six meter-widget flags. EVERY row is calibration ' +
+        '"unqualified" + rawPassthrough true — the editor declares no wire→display transform ' +
+        '(0 of 1,267) and VP4-F7 stays open. VP4_METER_CONTROLS holds the only numeric editor ' +
+        'ranges (6 controls / 9 dB ranges) as meter scales, never as displayMin/displayMax.',
     ],
     data: {
       VP4_PARAMS,
+      VP4_DISPLAY_CONTRACTS,
+      VP4_METER_CONTROLS,
     },
   },
   {

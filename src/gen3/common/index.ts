@@ -58,6 +58,34 @@ export type { Func1Request, Func1Reply, Func1ReplyMatch } from './container.js';
 
 export { requireDeviceModel } from './model.js';
 
+// Parameter-ADDRESS identity: the declared canonical-vs-legacy alias table
+// (FM3 22 + III 30 `FLANGER_*` / `OLD_*` pairs) and the two lookups that cannot
+// silently pick the wrong row — `resolveParamAddress` (paramId → canonical +
+// explicit aliases) and `resolveParamByName` (name → row + role). An undeclared
+// duplicate address throws instead of resolving.
+export {
+  GEN3_PARAM_ADDRESS_ALIASES,
+  FM3_PARAM_ADDRESS_ALIASES,
+  AXE3_PARAM_ADDRESS_ALIASES,
+  ParamAddressIntegrityError,
+  UndeclaredParamAddressDuplicateError,
+  ParamAddressAliasDeclarationError,
+  auditParamAddresses,
+  paramAddressAliasRows,
+  paramAddressRole,
+  resolveParamAddress,
+  resolveParamByName,
+} from './paramAddress.js';
+export type {
+  ParamAddressAlias,
+  ParamAddressAliasBasis,
+  ParamAddressDevice,
+  ParamAddressResolution,
+  ParamAddressRow,
+  ParamNameResolution,
+  ParamNameRole,
+} from './paramAddress.js';
+
 // C8 — namespace-qualified command registry (13 collisions + 9 device divergences).
 export {
   GEN3_COMMAND_REGISTRY,

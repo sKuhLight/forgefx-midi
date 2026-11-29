@@ -251,7 +251,8 @@
     "Gen-3 block effect IDs are family-shared: the block table lives in axe-fx-iii.json (AXE_FX_III_BLOCKS). paramIds are DEVICE-SPECIFIC — never reuse another gen-3 device's paramIds; always use this file's params for this device.",
     "FM3_RANGES carries device-true display ranges (display = value * scale), derived from the FM3 editor UI configuration data (community-beta, hardware-unverified beyond the anchors).",
     "FM3_ROSTERS are the device-true model lists per block slug (amp/cab/drive/...), carrying manufacturer + basedOn lineage; the ordinal IS the discrete-SET value. FM3_ENUM_OVERRIDES are device-true enum labels (family -> paramId -> labels[]) and FM3_CAB_IRS are the cabinet IR names per bank. All three are derived from the FM3 editor UI configuration data.",
-    "The delay block's user-facing model selector is DELAY_MODEL (paramId 6, 27 models); the table's DELAY_TYPE (paramId 7) is the 8-value MONO/STEREO/PING-PONG routing enum."
+    "The delay block's user-facing model selector is DELAY_MODEL (paramId 6, 27 models); the table's DELAY_TYPE (paramId 7) is the 8-value MONO/STEREO/PING-PONG routing enum.",
+    "PARAM_ADDRESS_ALIASES declares the 22 duplicate (family, paramId) addresses in FM3_PARAMS: every one is a FLANGER firmware-legacy alias (FLANGER_* canonical + OLD_FLANGER_* legacy symbol at the same paramId). Use resolveParamAddress / resolveParamByName (gen3/common) — never a first-match over FM3_PARAMS."
   ],
   "data": {
     "FM3_PARAMS": [
@@ -51089,6 +51090,250 @@
         "<EMPTY>",
         "<EMPTY>"
       ]
-    }
+    },
+    "PARAM_ADDRESS_ALIASES": [
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 1,
+        "canonical": "FLANGER_RATE",
+        "legacy": [
+          "OLD_FLANGER_RATE"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 2,
+        "canonical": "FLANGER_TEMPO",
+        "legacy": [
+          "OLD_FLANGER_TEMPO"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 3,
+        "canonical": "FLANGER_DEPTH",
+        "legacy": [
+          "OLD_FLANGER_DEPTH"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 4,
+        "canonical": "FLANGER_FEEDBACK",
+        "legacy": [
+          "OLD_FLANGER_FEEDBACK"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 5,
+        "canonical": "FLANGER_MANUAL",
+        "legacy": [
+          "OLD_FLANGER_DELAYTIME"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 6,
+        "canonical": "FLANGER_DRYDELAY",
+        "legacy": [
+          "OLD_FLANGER_MANUAL"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 7,
+        "canonical": "FLANGER_LFOPHASE",
+        "legacy": [
+          "OLD_FLANGER_LFOPHASE"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 8,
+        "canonical": "FLANGER_LFOTYPE",
+        "legacy": [
+          "OLD_FLANGER_LFOTYPE"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 9,
+        "canonical": "FLANGER_LFOFILTER",
+        "legacy": [
+          "OLD_FLANGER_LFOFILTER"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 10,
+        "canonical": "FLANGER_AUTO",
+        "legacy": [
+          "OLD_FLANGER_AUTO"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 11,
+        "canonical": "FLANGER_MIX",
+        "legacy": [
+          "OLD_FLANGER_MIX"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 12,
+        "canonical": "FLANGER_LEVEL",
+        "legacy": [
+          "OLD_FLANGER_LEVEL"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 13,
+        "canonical": "FLANGER_PAN",
+        "legacy": [
+          "OLD_FLANGER_PAN"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 14,
+        "canonical": "FLANGER_BYPASSMODE",
+        "legacy": [
+          "OLD_FLANGER_BYPASSMODE"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 16,
+        "canonical": "FLANGER_BYPASS",
+        "legacy": [
+          "OLD_FLANGER_BYPASS"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 17,
+        "canonical": "FLANGER_PHASEREV",
+        "legacy": [
+          "OLD_FLANGER_PHASEREV"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 18,
+        "canonical": "FLANGER_THRUZERO",
+        "legacy": [
+          "OLD_FLANGER_THRUZERO"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 19,
+        "canonical": "FLANGER_LPFREQ",
+        "legacy": [
+          "OLD_FLANGER_HICUT"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 20,
+        "canonical": "FLANGER_DRIVE",
+        "legacy": [
+          "OLD_FLANGER_DRIVE"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 21,
+        "canonical": "FLANGER_HPFREQ",
+        "legacy": [
+          "OLD_FLANGER_LOWCUT"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 22,
+        "canonical": "FLANGER_SPREAD",
+        "legacy": [
+          "OLD_FLANGER_SPREAD"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "fm3",
+        "family": "FLANGER",
+        "paramId": 23,
+        "canonical": "FLANGER_LFORESET",
+        "legacy": [
+          "OLD_FLANGER_LFORESET"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/fm3/params.ts — FLANGER keeps OLD_FLANGER_* (older symbol) next to FLANGER_* at the same paramId; FM3-Edit layouts still join the OLD_* names (src/gen3/fm3/layouts.generated.ts FLANGER)."
+      }
+    ]
   }
 }

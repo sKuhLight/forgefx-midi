@@ -203,11 +203,99 @@ III's 88 (FM9 88 = `DELAY_HOLDFDBK`).
 |---|---|
 | `am4` | `KNOWN_PARAMS` (Record `"block.name"` → param: pidLow/pidHigh, unit, displayMin/Max, scaling, enumValues, displayLabel), `PARAM_ALIASES`, `BLOCK_TYPE_VALUES`, `BLOCK_NAMES_BY_VALUE`, `enums.*_VALUES` (ordinal → display name rosters) |
 | `axe-fx-ii` | `KNOWN_PARAMS` (Record `"block.name"` → param: paramId, controlType, enumValues, displayMin/Max, displayScale, xmlLabel…), `AXE_FX_II_BLOCKS` (effectId, name, groupCode…), `PARAM_ALIASES_AXEFX2` |
-| `axe-fx-iii` | `PARAMS` (array: family, paramId, name, displayLabel, unit…), `AXE_FX_III_BLOCKS` (gen-3 family-shared effect IDs), `GEN3_READ_ROSTERS` (enum ordinal → display name; the ordinal IS the wire set value, sent as float32(ordinal)) |
-| `fm3` | `FM3_PARAMS` (same shape as III `PARAMS`, paramIds FM3-true) |
+| `axe-fx-iii` | `PARAMS` (array: family, paramId, name, displayLabel, unit…), `AXE_FX_III_BLOCKS` (gen-3 family-shared effect IDs), `GEN3_READ_ROSTERS` (enum ordinal → display name; the ordinal IS the wire set value, sent as float32(ordinal)), `PARAM_ADDRESS_ALIASES` (30 duplicate `(family, paramId)` alias groups — see below) |
+| `fm3` | `FM3_PARAMS` (same shape as III `PARAMS`, paramIds FM3-true), `PARAM_ADDRESS_ALIASES` (22 duplicate `(family, paramId)` alias groups) |
 | `fm9` | `FM9_PARAMS`, `FM9_RANGES` (per family+paramId: kind, displayMin/Max, scale, step, typecode, optional enumCount/defaultRaw/unit/taper/taperPoints), `FM9_ENUM_OVERRIDES`, `FM9_AMP_ROSTER`, `FM9_DRIVE_ROSTER`, `FM9_REVERB_TYPE_ROSTER` |
-| `vp4` | `VP4_PARAMS` (paramIds VP4-true; display calibration pending — write raw wire values) |
+| `vp4` | `VP4_PARAMS` (paramIds VP4-true; display calibration pending — write raw wire values), `VP4_DISPLAY_CONTRACTS` (one editor-derived display contract per param, every row explicitly unqualified), `VP4_METER_CONTROLS` (the six editor meter scales / nine dB ranges) |
 | `axe-fx-gen1` | `KNOWN_PARAMS` (paramId, controlType, display, scaling — `"pending"` means the display curve is unknown, pass raw wire 0..254), `AXE_FX_GEN1_BLOCKS` |
+
+## Duplicate addresses (`PARAM_ADDRESS_ALIASES`, FM3 + III)
+
+`(family, paramId)` is a wire address, and on the FM3 and the Axe-Fx III it is **not
+unique** in the catalog: the FLANGER family keeps a firmware-legacy symbol next to the
+current one at the same paramId — 22 groups on the FM3 (`FLANGER_*` + `OLD_FLANGER_*`),
+30 on the III (`FLANGER_*` + `FLANGER_OLD_*`). Both rows stay: older presets store under
+the legacy symbols and both editors' layouts join them. `PARAM_ADDRESS_ALIASES` declares
+every group so an address can never resolve to the wrong row silently:
+
+```jsonc
+"PARAM_ADDRESS_ALIASES": [
+  {
+    "device": "axe-fx-iii",
+    "family": "FLANGER",
+    "paramId": 5,
+    "canonical": "FLANGER_MANUAL",   // the address's current symbol
+    "legacy": ["FLANGER_OLD_DELAYTIME"], // older symbol(s) at the same paramId
+    "basis": "firmware-legacy-symbol",
+    "evidence": "src/gen3/axe-fx-iii/params.ts header …"
+  }
+]
+```
+
+Rules the TypeScript source enforces (`src/gen3/common/paramAddress.ts`, pinned by
+`test/gen3/param-address.test.ts`):
+
+- **Canonical lookup is address-first.** `resolveParamAddress(device, params, family,
+  paramId)` returns `{ canonical, aliases }`; `canonical` comes from the declaration, not
+  from array order. An **undeclared** duplicate address throws
+  `UndeclaredParamAddressDuplicateError` (with the address and both symbols printed)
+  instead of picking one. A declaration that no longer matches the catalog throws
+  `ParamAddressAliasDeclarationError`.
+- **Reverse lookup keeps legacy writes working.** `resolveParamByName(device, params,
+  family, name)` returns `{ param, role, canonical }`; a legacy name still resolves to the
+  *right* paramId and reports `role: "legacy"`. The dispatcher's `set_param` / `get_param`
+  name path runs through it.
+- **No collision in the shipped catalogs.** All 52 groups are legitimate aliases. A
+  genuine collision (two different parameters at one address) has no declaration and
+  makes both lookups throw — it is an integrity finding, never a silent winner.
+- `FM9` and `VP4` are empty (`PARAM_ADDRESS_ALIASES` absent): they have zero duplicate
+  addresses.
+- Do not derive the table by name pattern: six III pairs (and the FM3's pids 5/6/19/21)
+  cross concepts (`FLANGER_MANUAL` 5 ↔ `FLANGER_OLD_DELAYTIME`,
+  `FLANGER_LPF_ORDER` 24 ↔ `FLANGER_OLD_DRY_LPFREQ`, …).
+
+## VP4 display contracts (`VP4_DISPLAY_CONTRACTS`)
+
+VP4 has 1,267 wire params and **0 calibrations**. The VP4-Edit v1.01.12 extraction
+recovers display metadata only — labels (canonical + per-context), widget kinds, and the
+six meter controls / nine dB ranges — and the editor declares **no** knob
+min/max/default/step or scaling word (0 of 1,267). `VP4_DISPLAY_CONTRACTS` carries one
+row per `VP4_PARAMS` row:
+
+```jsonc
+{
+  "name": "DELAY_TIME",
+  "family": "DELAY",
+  "paramId": 3,
+  "displayLabel": "Time",                 // the catalogue row's own label (null: none exists)
+  "editorLabel": "Time",                  // the editor's most-common context label
+  "labelAlternates": [                    // every verbatim editor label + context count
+    { "label": "Time", "contexts": 13 },
+    { "label": "Time L", "contexts": 2 },
+    { "label": "Head 1 Time", "contexts": 1 }
+  ],
+  "widgetKinds": [ { "kind": "knob", "contexts": 8 }, { "kind": "sliderExpert", "contexts": 8 } ],
+  "calibration": "unqualified",           // literal — no wire→display transform is claimed
+  "rawPassthrough": true                  // literal — the raw 16-bit wire value is surfaced
+}
+```
+
+- **Never a guessed value.** `calibration` is the literal `"unqualified"` and
+  `rawPassthrough` is `true` on every row; `VP4_PARAMS` keeps `unit: "unverified"` and no
+  `displayMin`/`displayMax`/`scaling`. A future calibration may only enter the
+  TypeScript-side `VP4_CALIBRATED_DISPLAY` table with numeric bounds **and** a cited
+  evidence source (empty today). `test/gen3/vp4/display-contracts.test.ts` asserts every
+  param is exactly one of calibrated-with-evidence or explicitly unqualified.
+- **`VP4_METER_CONTROLS` is not a calibration.** Six controls declare a meter dB scale
+  (`COMP_GAINMONITOR` 4 ranges, `FILTER_DETMON`, `GATE_GAINMONITOR`, `INPUT_GAINMONITOR`,
+  `OUTPUT_VUL`, `OUTPUT_VUR`; 9 ranges total). That is the meter's range, not a
+  wire→display law for the knob — it is never copied onto `displayMin`/`displayMax`.
+- **VP4-F7 stays open.** The 5-septet float bit order is unresolved, so even a continuous
+  write value is ambiguous; do not calibrate on top of it.
+- **Labels are not "filled in".** 924 of 1,267 params carry an editor label; all 343
+  unlabelled rows have no editor label either. 43 in the shipped surface (46 across the
+  whole 1,030-id editor mine, including quarantined families) use a different *context*
+  than the catalogue's label — both are real editor labels, so neither is "corrected".
 
 ## What the catalog is NOT
 

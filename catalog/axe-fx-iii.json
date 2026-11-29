@@ -905,7 +905,8 @@
     "AXE3_ENUM_OVERRIDES is the DEVICE-TRUE enum vocabulary (family -> paramId -> labels[], uniform with FM3/FM9), derived from the III editor effectDefinitions cache (fw 32.6 era) — it supersedes GEN3_READ_ROSTERS spellings where both exist.",
     "AXE3_RANGES carries device-true display ranges (display = value * scale) from the same cache. Placeholder rows (all-zero float rows mirroring unused wire slots) are kept 1:1 for fn=0x1F stride math; consumers should ignore float rows with displayMin === displayMax.",
     "AXE3_CAB_IRS bundles the FACTORY 1/2 + LEGACY IR bank names; USER banks are per-device content and must be read live from the connected unit.",
-    "editor_supplementary carries 36 tier-C editor controls (27 NAM Player + 5 FILTER Moog-ladder + 2 PITCH formant + PHASER lamp drive + GLOBAL digital output). None has a wire paramId: they are post-fw-33 and deliberately absent from PARAMS."
+    "editor_supplementary carries 36 tier-C editor controls (27 NAM Player + 5 FILTER Moog-ladder + 2 PITCH formant + PHASER lamp drive + GLOBAL digital output). None has a wire paramId: they are post-fw-33 and deliberately absent from PARAMS.",
+    "PARAM_ADDRESS_ALIASES declares the 30 duplicate (family, paramId) addresses in PARAMS: every one is a FLANGER firmware-legacy alias (FLANGER_* canonical + FLANGER_OLD_* legacy symbol at the same paramId). Use resolveParamAddress / resolveParamByName (gen3/common) — never a first-match over PARAMS."
   ],
   "data": {
     "PARAMS": [
@@ -52802,6 +52803,338 @@
         "4x12 Recto Room L (YA)",
         "4x12 Recto Room R (YA)"
       ]
-    }
+    },
+    "PARAM_ADDRESS_ALIASES": [
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 0,
+        "canonical": "FLANGER_TYPE",
+        "legacy": [
+          "FLANGER_OLD_TYPE"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 1,
+        "canonical": "FLANGER_RATE",
+        "legacy": [
+          "FLANGER_OLD_RATE"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 2,
+        "canonical": "FLANGER_TEMPO",
+        "legacy": [
+          "FLANGER_OLD_TEMPO"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 3,
+        "canonical": "FLANGER_DEPTH",
+        "legacy": [
+          "FLANGER_OLD_DEPTH"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 4,
+        "canonical": "FLANGER_FEEDBACK",
+        "legacy": [
+          "FLANGER_OLD_FEEDBACK"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 5,
+        "canonical": "FLANGER_MANUAL",
+        "legacy": [
+          "FLANGER_OLD_DELAYTIME"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 6,
+        "canonical": "FLANGER_DRYDELAY",
+        "legacy": [
+          "FLANGER_OLD_MANUAL"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 7,
+        "canonical": "FLANGER_LFOPHASE",
+        "legacy": [
+          "FLANGER_OLD_LFOPHASE"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 8,
+        "canonical": "FLANGER_LFOTYPE",
+        "legacy": [
+          "FLANGER_OLD_LFOTYPE"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 9,
+        "canonical": "FLANGER_LFOFILTER",
+        "legacy": [
+          "FLANGER_OLD_LFOFILTER"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 10,
+        "canonical": "FLANGER_AUTO",
+        "legacy": [
+          "FLANGER_OLD_AUTO"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 11,
+        "canonical": "FLANGER_MIX",
+        "legacy": [
+          "FLANGER_OLD_MIX"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 12,
+        "canonical": "FLANGER_LEVEL",
+        "legacy": [
+          "FLANGER_OLD_LEVEL"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 13,
+        "canonical": "FLANGER_PAN",
+        "legacy": [
+          "FLANGER_OLD_PAN"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 14,
+        "canonical": "FLANGER_BYPASSMODE",
+        "legacy": [
+          "FLANGER_OLD_BYPASSMODE"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 15,
+        "canonical": "FLANGER_GLOBALMIX",
+        "legacy": [
+          "FLANGER_OLD_GLOBALMIX"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 16,
+        "canonical": "FLANGER_BYPASS",
+        "legacy": [
+          "FLANGER_OLD_BYPASS"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 17,
+        "canonical": "FLANGER_PHASEREV",
+        "legacy": [
+          "FLANGER_OLD_PHASEREV"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 18,
+        "canonical": "FLANGER_THRUZERO",
+        "legacy": [
+          "FLANGER_OLD_THRUZERO"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 19,
+        "canonical": "FLANGER_LPFREQ",
+        "legacy": [
+          "FLANGER_OLD_LPFREQ"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 20,
+        "canonical": "FLANGER_DRIVE",
+        "legacy": [
+          "FLANGER_OLD_DRIVE"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 21,
+        "canonical": "FLANGER_HPFREQ",
+        "legacy": [
+          "FLANGER_OLD_HPFREQ"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 22,
+        "canonical": "FLANGER_SPREAD",
+        "legacy": [
+          "FLANGER_OLD_SPREAD"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 23,
+        "canonical": "FLANGER_LFORESET",
+        "legacy": [
+          "FLANGER_OLD_LFORESET"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 24,
+        "canonical": "FLANGER_LPF_ORDER",
+        "legacy": [
+          "FLANGER_OLD_DRY_LPFREQ"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 25,
+        "canonical": "FLANGER_HPF_ORDER",
+        "legacy": [
+          "FLANGER_OLD_DRY_HPFREQ"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 26,
+        "canonical": "FLANGER_FOCUS",
+        "legacy": [
+          "FLANGER_OLD_LPF_ORDER"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 27,
+        "canonical": "FLANGER_VCO_CURVE",
+        "legacy": [
+          "FLANGER_OLD_HPF_ORDER"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 28,
+        "canonical": "FLANGER_TMIN",
+        "legacy": [
+          "FLANGER_OLD_DRY_LPF_ORDER"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      },
+      {
+        "device": "axe-fx-iii",
+        "family": "FLANGER",
+        "paramId": 29,
+        "canonical": "FLANGER_TMAX",
+        "legacy": [
+          "FLANGER_OLD_DRY_HPF_ORDER"
+        ],
+        "basis": "firmware-legacy-symbol",
+        "evidence": "src/gen3/axe-fx-iii/params.ts header (\"Firmware-legacy overlays\") — FLANGER_OLD_* rows are older preset symbols at the canonical paramId; Axe-Edit III layouts join the FLANGER_OLD_* names (src/gen3/axe-fx-iii/layouts.generated.ts FLANGER)."
+      }
+    ]
   }
 }

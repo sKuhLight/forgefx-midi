@@ -11,6 +11,27 @@ export type {
   EditorSupplementaryEntry,
   EditorSupplementaryTypeTable,
 } from '../../editorSupplementary.js';
+// Editor-derived DISPLAY CONTRACTS (label / widget / meter scale) — one row per
+// VP4 param, every row EXPLICITLY unqualified (raw passthrough). No calibration:
+// the editor declares no wire→display transform and VP4-F7 stays open.
+export {
+  VP4_DISPLAY_SOURCE,
+  VP4_DISPLAY_UNQUALIFIED_REASON,
+  VP4_DISPLAY_CONTRACTS,
+  VP4_CALIBRATED_DISPLAY,
+  VP4_METER_CONTROLS,
+  VP4_METER_RANGE_COUNT,
+  vp4DisplayContract,
+  vp4MeterControl,
+  vp4IsDisplayCalibrated,
+} from './displayContracts.js';
+export type {
+  Vp4CalibratedDisplay,
+  Vp4DisplayContract,
+  Vp4LabelContext,
+  Vp4MeterRange,
+  Vp4WidgetContext,
+} from './displayContracts.js';
 export {
   VP4_UNHOSTABLE_FAMILIES,
   VP4_MINE_PARAMS_RAW,

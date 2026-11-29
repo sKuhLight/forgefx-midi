@@ -1,4 +1,9 @@
 export { FM3_PARAMS, FM3_PARAMS_BY_FAMILY, FM3_FAMILIES } from './params.js';
+// Declared duplicate-address table for this device: 22 FLANGER canonical/legacy
+// alias groups (`FLANGER_*` current symbol, `OLD_FLANGER_*` firmware-legacy
+// symbol at the same paramId). Consumed by `resolveParamAddress` /
+// `resolveParamByName`; exported here so the JSON catalog can ship it.
+export { FM3_PARAM_ADDRESS_ALIASES, type ParamAddressAlias } from '../common/paramAddress.js';
 // Discrete-ordinal classification overlay (param firmware symbol -> maxOrdinal),
 // FM3 family-join: the enum-flow correction routed DISCRETE (sub 09 00).
 export {

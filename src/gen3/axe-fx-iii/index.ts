@@ -34,6 +34,11 @@ export {
 } from './effectIds.js';
 export { PARAMS, PARAMS_BY_FAMILY, PARAM_BY_KEY, FAMILIES } from './params.js';
 export type { Unit, Param } from './params.js';
+// Declared duplicate-address table for this device: 30 FLANGER canonical/legacy
+// alias groups (`FLANGER_*` current symbol, `FLANGER_OLD_*` firmware-legacy
+// symbol at the same paramId). Consumed by `resolveParamAddress` /
+// `resolveParamByName`; exported here so the JSON catalog can ship it.
+export { AXE3_PARAM_ADDRESS_ALIASES, type ParamAddressAlias } from '../common/paramAddress.js';
 
 /**
  * Firmware the bundled Axe-Fx III tables (ranges, enum labels, layouts) were derived from.

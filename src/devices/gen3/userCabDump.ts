@@ -223,10 +223,15 @@ function hex(n: number): string {
  * and answers error `0x16` above it; the user-cab bank destinations
  * (`0x0800..0x09FF`, see `userCabSlot`) are the fixture-proven ids. FM3 only —
  * the FM9/III trigger is not qualified, so another model byte is refused.
+ *
+ * The model byte is REQUIRED (C2/R11): there is no FM3 default. A caller that
+ * omitted it used to emit an FM3 frame by inheritance, which is exactly the
+ * silent cross-device default the de-hardcode campaign forbids — even though
+ * this builder only accepts the FM3 value, the caller must state it.
  */
 export function buildUserCabDumpRequest(
   slot: number,
-  modelId: number = USER_CAB_READ_MODEL_FM3,
+  modelId: number,
 ): Uint8Array {
   if (modelId !== USER_CAB_READ_MODEL_FM3) {
     throw new Error(

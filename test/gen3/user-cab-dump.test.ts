@@ -198,19 +198,26 @@ export function runUserCabDumpTests(): void {
   }
 
   // 2 ── the 0x19 read trigger: goldens, bank mapping, FM3-only gate
-  const req = buildUserCabDumpRequest(0x800);
+  const req = buildUserCabDumpRequest(0x800, USER_CAB_READ_MODEL_FM3);
   const reqHex = [...req].map((b) => b.toString(16).padStart(2, '0')).join('');
   if (reqHex !== 'f0000174111900101df7') fail(`0x800 request golden: ${reqHex}`);
   if (req.length !== 10) fail('request length');
   for (let index = 0; index < USER_CAB_BANK_SIZE; index++) {
     if (userCabIndex(userCabSlot(index)) !== index) fail(`slot round-trip ${index}`);
   }
-  const last = buildUserCabDumpRequest(USER_CAB_READ_ID_LIMIT - 1);
+  const last = buildUserCabDumpRequest(USER_CAB_READ_ID_LIMIT - 1, USER_CAB_READ_MODEL_FM3);
   if (decode14(last[6] ?? 0, last[7] ?? 0) !== USER_CAB_READ_ID_LIMIT - 1) fail('max id payload');
-  expectThrow(() => buildUserCabDumpRequest(USER_CAB_READ_ID_LIMIT), /out of range/, 'id 0xA00');
-  expectThrow(() => buildUserCabDumpRequest(-1), /out of range/, 'negative id');
+  expectThrow(() => buildUserCabDumpRequest(USER_CAB_READ_ID_LIMIT, USER_CAB_READ_MODEL_FM3), /out of range/, 'id 0xA00');
+  expectThrow(() => buildUserCabDumpRequest(-1, USER_CAB_READ_MODEL_FM3), /out of range/, 'negative id');
   expectThrow(() => buildUserCabDumpRequest(0x800, 0x12), /FM3-qualified/, 'FM9 trigger');
   expectThrow(() => buildUserCabDumpRequest(0x800, 0x10), /FM3-qualified/, 'III trigger');
+  // C2/R11: no FM3 default. An untyped caller that omits the model must NOT get
+  // an FM3 frame by inheritance — the FM3-qualified gate refuses it.
+  expectThrow(
+    () => (buildUserCabDumpRequest as unknown as (slot: number) => Uint8Array)(0x800),
+    /FM3-qualified/,
+    'omitted model (no default)',
+  );
   expectThrow(() => userCabSlot(512), /out of range/, 'index 512');
   expectThrow(() => userCabIndex(0x7ff), /outside user-cab bank 1/, 'slot 0x7FF');
 

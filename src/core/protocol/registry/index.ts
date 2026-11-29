@@ -15,6 +15,27 @@ export {
   profileBySlug,
 } from './profiles.js';
 export { buildRegistryDocument } from './registryDocument.js';
+export {
+  OPERATION_NAMESPACES,
+  OPERATION_NAMESPACE_PREFIX,
+  assertNoNumericOperationKey,
+  canonicalOperationKey,
+  canonicalToRegistryKey,
+  deviceOperationKey,
+  isCanonicalOperationKey,
+  toCanonicalOperationKey,
+} from './operationKeys.js';
+export type { OperationNamespace } from './operationKeys.js';
+export {
+  DEVICE_DIVERGENCE_FIXTURE,
+  NAMESPACE_COLLISION_FIXTURE,
+} from './operationFixtures.js';
+export type {
+  CollisionMember,
+  DeviceDivergence,
+  DivergenceDevice,
+  NamespaceCollision,
+} from './operationFixtures.js';
 
 import type {
   Availability,
@@ -24,6 +45,7 @@ import type {
   DeviceSlug,
   OperationKeyParts,
 } from './types.js';
+import { canonicalOperationKey, canonicalToRegistryKey, toCanonicalOperationKey } from './operationKeys.js';
 import { DEVICE_PROFILES, profileByModelByte, profileBySlug, SUPPORTED_MODEL_BYTES } from './profiles.js';
 
 /** Raised when a model byte is not one of the five registry devices. */
@@ -68,45 +90,57 @@ export function deviceProfileBySlug(slug: string): DeviceProfile {
 }
 
 /**
- * Build a namespace-qualified operation key (W-CORE C8). A func-only key is
- * provably ambiguous, so a sub-op plane is always keyed `func:.. /sub:..`.
+ * Build a namespace-qualified operation key (W-CORE C8).
+ *
+ * The flat capability-registry vocabulary is kept for the two namespaces the
+ * availability tables cover (`func:0x5D`, `func:0x01/sub:0x2E`) so the ForgeFX/
+ * AXIS contract does not change. Every OTHER namespace now returns its explicit
+ * prefix, because the package-14 placeholders collided:
+ *
+ *   monitor_addr 0x19  was `func:0x19` (the SAME key as top-level 0x19) → `mon:0x19`
+ *   internal_ipc 0x10  was `func:0x10` (the SAME key as top-level 0x10) → `ipc:0x10`
+ *   pseudo_block 0xCE  was `func:0xCE`                                → `pseudo:0xCE`
+ *   parameter_plane    was `param:*`                                  → `param:<device>`
+ *   transfer           was `transfer:*`                               → `xfer:0x5D`
+ *   firmware_container was `transfer:*`                               → `container:0x1C`
+ *
+ * Use {@link canonicalOperationKey} when an explicit `top:`/`sub:` spelling is
+ * wanted; this function is the availability-table builder.
  */
 export function operationKey(
   namespace: OperationKeyParts['namespace'],
   func: number,
   sub?: number,
+  device?: DeviceSlug | '*',
 ): string {
-  if (!Number.isInteger(func) || func < 0 || func > 0x7f) {
-    throw new Error(`operationKey: func must be a 7-bit integer: ${func}`);
-  }
-  if (namespace === 'func1_sub' && sub === undefined) {
-    throw new Error('operationKey: func1_sub requires a sub-op (a func-only key is ambiguous)');
-  }
-  if (sub !== undefined) {
-    if (!Number.isInteger(sub) || sub < 0 || sub > 0x7f) {
-      throw new Error(`operationKey: sub must be a 7-bit integer: ${sub}`);
+  if (namespace === 'external_top' || namespace === 'func1_sub') {
+    if (!Number.isInteger(func) || func < 0 || func > 0x7f) {
+      throw new Error(`operationKey: func must be a 7-bit integer: ${func}`);
     }
-    return `func:0x${hex2(func)}/sub:0x${hex2(sub)}`;
+    if (namespace === 'func1_sub' && sub === undefined) {
+      throw new Error('operationKey: func1_sub requires a sub-op (a func-only key is ambiguous)');
+    }
+    if (sub !== undefined) {
+      if (!Number.isInteger(sub) || sub < 0 || sub > 0x7f) {
+        throw new Error(`operationKey: sub must be a 7-bit integer: ${sub}`);
+      }
+      return `func:0x${hex2(func)}/sub:0x${hex2(sub)}`;
+    }
+    return `func:0x${hex2(func)}`;
   }
-  switch (namespace) {
-    case 'external_top':
-    case 'pseudo_block':
-    case 'internal_ipc':
-      return `func:0x${hex2(func)}`;
-    case 'parameter_plane':
-      return 'param:*';
-    case 'transfer':
-      return 'transfer:*';
-    case 'monitor_addr':
-      return `func:0x${hex2(func)}`;
-    case 'firmware_container':
-      return 'transfer:*';
-    default:
-      return `func:0x${hex2(func)}`;
-  }
+  return canonicalOperationKey(namespace, func, sub, device);
 }
 
-/** Normalise a caller-supplied operation reference to a registry key. */
+/**
+ * Normalise a caller-supplied operation reference to the flat registry key used
+ * by `DeviceProfile.availability`.
+ *
+ * Accepts the legacy references (`0x5D`, `func:0x01/sub:0x2E`) AND the canonical
+ * C8 keys (`top:0x5D`, `sub:0x01/0x2E`, `fm3|top:0x5D`). A canonical namespace
+ * the availability tables do not cover (monitor address, IPC word, editor path,
+ * event) is returned in canonical form and simply has no entry — which is
+ * `unknown`, never `confirmed-unsupported`.
+ */
 export function normalizeOperationId(operationId: string | number): string {
   if (typeof operationId === 'number') {
     if (!Number.isInteger(operationId) || operationId < 0 || operationId > 0x7f) {
@@ -127,9 +161,12 @@ export function normalizeOperationId(operationId: string | number): string {
     return fn[2] === undefined ? head : `${head}/sub:0x${fn[2].toUpperCase()}`;
   }
   if (raw === 'param:*' || raw === 'transfer:*' || raw === 'func:unmapped/*') return raw;
-  throw new Error(
-    `normalizeOperationId: unrecognised operation reference "${operationId}" — use '0x5D' or 'func:0x01/sub:0x2E'`,
-  );
+
+  // Canonical C8 keys (`top:…`, `sub:…`, `mon:…`, …). Map the two namespaces the
+  // availability tables cover onto their flat form; anything else stays canonical
+  // (and therefore unassessed → unknown).
+  const canonical = toCanonicalOperationKey(raw);
+  return canonicalToRegistryKey(canonical) ?? canonical;
 }
 
 function resolveProfile(device: number | string): DeviceProfile {

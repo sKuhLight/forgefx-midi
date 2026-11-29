@@ -34,6 +34,7 @@
  */
 import { fractalChecksum } from '../../shared/index.js';
 import { packValue16 } from '../../gen3/axe-fx-iii/index.js';
+import { canonicalOperationKey } from '../../core/protocol/registry/operationKeys.js';
 
 const SYSEX_START = 0xf0;
 const SYSEX_END = 0xf7;
@@ -77,30 +78,59 @@ export const SUB_CELL_SELECT = 0x30;
 export const SUB_STORE_PRESET = 0x26;
 export const SUB_ROUTING = 0x35;
 
+/** `0x19` in the fn-1 sub plane — the monitor read, NOT the top-level `0x19` cab dump. */
+const SUB_MONITOR_READ = 0x19;
+/** `0x39` scalar read. */
+const SUB_SCALAR_READ = 0x39;
+/** `0x25` enum/definition companion. */
+const SUB_DEFINITION_COMPANION = 0x25;
+/** `0x27` switch-preset companion. */
+const SUB_SWITCH_PRESET_COMPANION = 0x27;
+
+/** The qualified key of one fn-1 sub-action (`sub:0x01/0x19`). */
+function subKey(subOp: number): string {
+  return canonicalOperationKey('func1_sub', FN_PARAMETER_SETGET, subOp);
+}
+
 /**
  * Expected response byte-length per fn=0x01 sub-action, from the FM9 capture.
  * The simulator's M0 golden gates each served frame's length against this so a
  * shape error is caught offline, not as a confusing non-render. Subs the editor
  * only WRITES (insert/select/store/routing) are absent — they get no length gate.
+ *
+ * C8: keyed by the NAMESPACE-QUALIFIED sub-op (`sub:0x01/0x19`), never by the
+ * bare number. The map used to be a numeric-keyed record, which merged this
+ * `0x19` (monitor read) with the top-level `0x19` cab/IR dump and the `0x19`
+ * token in any other namespace. Use {@link gen3ResponseLength} to query it.
  */
-export const GEN3_RESPONSE_LENGTHS: Readonly<Record<number, number>> = Object.freeze({
-  [SUB_LAYOUT_MAP]: 755,
-  [SUB_BLOCK_DESCRIPTOR]: 115,
-  [SUB_PARAM_INFO]: 60,
-  [SUB_TYPED_GET]: 60,
-  [SUB_PRESET_DIRECTORY]: 60,
-  [SUB_GLOBAL_TABLE]: 60,
-  [SUB_ENUM_LIST]: 60,
-  [0x00]: 60,
-  [SUB_PLACED_FLAG]: 23,
-  [SUB_PARAM_FLAGS]: 23,
-  [SUB_STREAM]: 23,
-  [0x39]: 23,
-  [0x19]: 23,
-  [0x25]: 23,
-  [0x27]: 23,
-  [SUB_DEFINITION_RECORD]: 65,
+export const GEN3_RESPONSE_LENGTHS: Readonly<Record<string, number>> = Object.freeze({
+  [subKey(SUB_LAYOUT_MAP)]: 755,
+  [subKey(SUB_BLOCK_DESCRIPTOR)]: 115,
+  [subKey(SUB_PARAM_INFO)]: 60,
+  [subKey(SUB_TYPED_GET)]: 60,
+  [subKey(SUB_PRESET_DIRECTORY)]: 60,
+  [subKey(SUB_GLOBAL_TABLE)]: 60,
+  [subKey(SUB_ENUM_LIST)]: 60,
+  [subKey(0x00)]: 60,
+  [subKey(SUB_PLACED_FLAG)]: 23,
+  [subKey(SUB_PARAM_FLAGS)]: 23,
+  [subKey(SUB_STREAM)]: 23,
+  [subKey(SUB_SCALAR_READ)]: 23,
+  [subKey(SUB_MONITOR_READ)]: 23,
+  [subKey(SUB_DEFINITION_COMPANION)]: 23,
+  [subKey(SUB_SWITCH_PRESET_COMPANION)]: 23,
+  [subKey(SUB_DEFINITION_RECORD)]: 65,
 });
+
+/**
+ * Expected response length for one fn-1 sub-action, or `undefined` when the
+ * capture gives no length gate. The only supported lookup: it names the plane
+ * (`sub:0x01/…`) so it cannot collide with a top-level function of the same
+ * number.
+ */
+export function gen3ResponseLength(subOp: number): number | undefined {
+  return GEN3_RESPONSE_LENGTHS[subKey(subOp)];
+}
 
 /** Bodies page every 256 values (FM9-confirmed: a 588-value burst paged 256+256+76). */
 export const BROADCAST_BODY_PAGE = 256;

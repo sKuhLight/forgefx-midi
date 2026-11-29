@@ -298,6 +298,19 @@ export interface AvailabilityResult {
   readonly basis?: string;
 }
 
+/**
+ * Positional namespace of a protocol operation (W-CORE C8).
+ *
+ * A `func` number alone is provably ambiguous: the canonical spec's
+ * `namespaceCollisions` list contains 13 numbers that mean different things at
+ * different frame positions (top-level vs fn-1 sub vs monitor address vs
+ * internal IPC vs editor path). Every table/lookup that names an operation is
+ * keyed by this namespace + the number(s), never by the number alone.
+ *
+ * `editor_cab_path` and `event` were added by C8: the editor's cab/IR record
+ * path (conflict C-01 OPEN) and UI control events emitted inside replies were
+ * already participating in the collision list without a namespace member.
+ */
 export interface OperationKeyParts {
   readonly namespace:
     | 'external_top'
@@ -307,7 +320,9 @@ export interface OperationKeyParts {
     | 'pseudo_block'
     | 'internal_ipc'
     | 'firmware_container'
-    | 'transfer';
+    | 'transfer'
+    | 'editor_cab_path'
+    | 'event';
   readonly func: number;
   readonly sub?: number;
 }

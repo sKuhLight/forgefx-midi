@@ -58,6 +58,7 @@
 import { DEVICE_MODELS } from '../../shared/identify.js';
 import { buildFunc1Request, encodeSubOp14, parseFunc1Reply } from './container.js';
 import type { Func1Reply } from './container.js';
+import { canonicalOperationKey } from '../../core/protocol/registry/operationKeys.js';
 
 /** Evidence classes used by the canonical spec (`evidenceModel`). */
 export type Gen3Evidence =
@@ -173,9 +174,24 @@ export const GEN3_TELEMETRY_OPS: readonly Gen3TelemetryOp[] = Object.freeze([
   }),
 ]);
 
-/** The catalogued telemetry op for a logical sub-op, if it is one of the six. */
+/** The qualified fn-1 sub-plane key for a logical sub-op (`sub:0x01/0x20`). */
+function subOpKey(subOp: number): string {
+  return canonicalOperationKey('func1_sub', 0x01, subOp);
+}
+
+/** C8 lookup index: qualified key -> telemetry op (never a bare number). */
+const GEN3_TELEMETRY_OPS_BY_KEY: ReadonlyMap<string, Gen3TelemetryOp> = new Map(
+  GEN3_TELEMETRY_OPS.map((op) => [subOpKey(op.subOp), op]),
+);
+
+/**
+ * The catalogued telemetry op for a logical sub-op, if it is one of the six.
+ *
+ * C8: the lookup is keyed `sub:0x01/<sub>` — the fn-1 monitor/telemetry plane —
+ * so `0x19` here can never resolve the top-level `0x19` cab/IR dump.
+ */
 export function gen3TelemetryOp(subOp: number): Gen3TelemetryOp | undefined {
-  return GEN3_TELEMETRY_OPS.find((op) => op.subOp === subOp);
+  return GEN3_TELEMETRY_OPS_BY_KEY.get(subOpKey(subOp));
 }
 
 function requireTelemetryOp(subOp: number, what: string): Gen3TelemetryOp {
@@ -280,7 +296,9 @@ export interface Gen3GatedSubOp {
   readonly exemptContexts?: readonly Gen3SubOpNamespace[];
 }
 
-/** The gated list: known ops with no builder in this module, and why. */
+/**
+ * The gated list: known ops with no builder in this module, and why.
+ */
 export const GEN3_GATED_SUBOPS: readonly Gen3GatedSubOp[] = Object.freeze([
   Object.freeze({
     subOp: 0xa0,
@@ -309,16 +327,29 @@ export const GEN3_GATED_SUBOPS: readonly Gen3GatedSubOp[] = Object.freeze([
   }),
 ]);
 
+/** Qualified gate identity: the fn-1 sub-op plane key (context is an exemption axis, not the key). */
+function gateKey(subOp: number): string {
+  return subOpKey(subOp);
+}
+
+/** C8 lookup index for gates: `sub:0x01/0xA0` -> gate (never a bare number). */
+const GEN3_GATED_SUBOPS_BY_KEY: ReadonlyMap<string, Gen3GatedSubOp> = new Map(
+  GEN3_GATED_SUBOPS.map((entry) => [gateKey(entry.subOp), entry]),
+);
+
 /**
  * The gate entry for `subOp` in `context` (`func1-generic` by default), or
  * `undefined` when the op is not gated there. An op exempted in `context` is
  * reported as not gated IN THAT CONTEXT — it may still be gated elsewhere.
+ *
+ * C8: the lookup index is the qualified `sub:0x01/<sub>` key plus the context,
+ * never the bare sub-op number.
  */
 export function gen3GatedSubOp(
   subOp: number,
   context: Gen3SubOpNamespace = GEN3_NAMESPACE_GENERIC,
 ): Gen3GatedSubOp | undefined {
-  const gate = GEN3_GATED_SUBOPS.find((entry) => entry.subOp === subOp);
+  const gate = GEN3_GATED_SUBOPS_BY_KEY.get(gateKey(subOp));
   if (!gate) return undefined;
   return (gate.exemptContexts ?? []).includes(context) ? undefined : gate;
 }

@@ -58,6 +58,20 @@ export type { Func1Request, Func1Reply, Func1ReplyMatch } from './container.js';
 
 export { requireDeviceModel } from './model.js';
 
+// C8 — namespace-qualified command registry (13 collisions + 9 device divergences).
+export {
+  GEN3_COMMAND_REGISTRY,
+  GEN3_FAMILY_DEVICES,
+  gen3Command,
+  gen3CommandKey,
+  requireGen3Command,
+} from './operationRegistry.js';
+export type {
+  Gen3CommandContract,
+  OperationDirection,
+  OperationPlane,
+} from './operationRegistry.js';
+
 // C7 — the PARAMETER-PLANE gate: the gen-3 fn-1 container serves only its own
 // plane, AM4's `am4-action-header` plane is refused, and the shared TRANSFER
 // plane stays available to every registry device (AM4 included).

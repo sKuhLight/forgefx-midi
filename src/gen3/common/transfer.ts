@@ -19,6 +19,25 @@
  * refuses a destructive commit unless the caller passes an explicit
  * `TransferAuthorization`.
  *
+ * THE WIRE SHAPE IS A DEVICE FACT (W-CORE C5)
+ * -------------------------------------------
+ * One state machine, instantiated by parameters from
+ * `deviceProfile(modelByte).transfer`:
+ *
+ *   parameter                 source            FM3        AM4 / VP4
+ *   triads (begin/block/end)  profile.triads    5D/6A/71/7D  5D+60+6A+71+7D / 60+6A+71+7D
+ *   blockSeptets              profile           640 (P650)  480 (P490)
+ *   headerPayloadSeptets      profile           8           5
+ *   countUnit                 profile           words       bytes
+ *   integrity                 profile           crc32       none identified
+ *   maxBytes                  profile           null        0x4000 (VP4)
+ *
+ * There is no per-device triad literal in this file: `transferTriadOf()` and
+ * `resolveTransferTriad()` read the registry, and a triad the build proves absent
+ * (VP4 `0x5D/0x5E/0x5F` is the error-5 default) is refused rather than inherited.
+ * The FM3 output is byte-identical: every byte-identity fixture of package 11
+ * still round-trips, and the deterministic preset plan is pinned by hash.
+ *
  * WHAT IS EXECUTABLE VS WHAT IS ONLY PLANNED
  * ------------------------------------------
  * `executable` is this campaign's evidence gate; `deviceExecution` is the
@@ -37,6 +56,10 @@
  * - FM9 / Axe-Fx III restore plans are `gated-unqualified`: the `0x64` model
  *   byte on those builds is UNKNOWN (D-23), so no automatic ack correlation is
  *   claimed. Their plans can be inspected but not executed.
+ * - AM4 / VP4 transfer plans (`buildTriadTransferPlan`) are emitted from the
+ *   profile triad and stay `gated-unqualified`: AM4's carrying ack frame is not
+ *   observed (numeric status only) and VP4's is PARTIAL, and neither commit
+ *   finalisation is decoded. Every payload is caller-supplied.
  * - The user-cab device restore keeps the package-7 `USER_CAB_DEVICE_RESTORE_GATE`
  *   (`0x7C` commits; `0xA0` bodies are ciphertext; `cursor != total` is a
  *   silent non-commit). Dry-run only.
@@ -84,6 +107,13 @@ import {
   encodeLargeRecordFooterPayload,
   xor32Words,
 } from '../../shared/largeRecord.js';
+import { deviceProfile, DEVICE_PROFILES, DEVICE_SLUGS } from '../../core/protocol/registry/index.js';
+import type {
+  DeviceSlug,
+  EvidenceClass,
+  TransferProfile,
+  TransferTriadProfile,
+} from '../../core/protocol/registry/index.js';
 import { parseGen3Ack, GEN3_ACK_MODEL } from './ack.js';
 import type { Gen3Ack } from './ack.js';
 import {
@@ -103,20 +133,117 @@ import { MODEL_AXE_FX_III, MODEL_FM3, MODEL_FM9 } from './telemetry.js';
 import type { Gen3Evidence } from './telemetry.js';
 
 /* ------------------------------------------------------------------------- *
+ * Transfer profile — the ONE parameter source (W-CORE C5)
+ * ------------------------------------------------------------------------- */
+
+/**
+ * The device transfer profile, straight from the capability registry (W-CORE
+ * C1/C5). The engine never holds a per-device triad: every begin/block/end, the
+ * block size in septets, the header payload width, the count unit and the
+ * integrity rule come from here.
+ *
+ * THROWS `UnsupportedModelError` for a model the registry does not cover — there
+ * is no FM3 fallback.
+ */
+export function transferProfileOf(modelId: number): TransferProfile {
+  if (typeof modelId !== 'number' || !Number.isInteger(modelId)) {
+    throw new Error(
+      `transferProfileOf: a model byte is REQUIRED (got ${String(modelId)}) — the transfer profile ` +
+        'is a device fact, never a default (W-CORE C1/C5).',
+    );
+  }
+  return deviceProfile(modelId).transfer;
+}
+
+/** One profile-sourced triad, flattened for the plan shape view. */
+export interface TransferPlanShapeTriad {
+  readonly id: string;
+  readonly payloadKind: string;
+  readonly begin: number;
+  readonly block: number;
+  readonly end: number;
+}
+
+/**
+ * The C5 transfer-plan parameters, resolved for one device + family. This is the
+ * `TransferPlan` header from the de-hardcoding brief:
+ *
+ *   kind = the family id · triads = the device's triads · blockSeptets ·
+ *   headerPayloadSeptets · countUnit · integrity · maxBytes
+ */
+export interface TransferPlanShape {
+  readonly modelId: number;
+  readonly kind: TransferFamilyId;
+  readonly containerProfile: TransferProfile['containerProfile'];
+  readonly triads: readonly TransferPlanShapeTriad[];
+  readonly blockSeptets: number | null;
+  readonly headerPayloadSeptets: number | null;
+  readonly countUnit: 'words' | 'bytes' | null;
+  readonly integrity: 'crc32' | 'none-identified' | null;
+  readonly maxBytes: number | null;
+  readonly evidence: EvidenceClass;
+}
+
+/** Flatten the registry triads into the plan-shape view (chunk + restore). */
+function planShapeTriads(profile: TransferProfile): readonly TransferPlanShapeTriad[] {
+  return Object.freeze(
+    [...profile.triads, ...profile.restoreFamilies].map((triad) =>
+      Object.freeze({
+        id: triad.id,
+        payloadKind: triad.payloadKind,
+        begin: triad.begin,
+        block: triad.block,
+        end: triad.end,
+      }),
+    ),
+  );
+}
+
+/** The C5 parameter view for one device and family. */
+export function transferPlanShape(modelId: number, kind: TransferFamilyId): TransferPlanShape {
+  const profile = transferProfileOf(modelId);
+  return Object.freeze({
+    modelId,
+    kind,
+    containerProfile: profile.containerProfile,
+    triads: planShapeTriads(profile),
+    blockSeptets: profile.blockSeptets.v,
+    headerPayloadSeptets: profile.headerPayloadSeptets.v,
+    countUnit: profile.countUnit.v,
+    integrity: profile.integrity.v,
+    maxBytes: profile.maxBytes.v,
+    evidence: profile.evidence.e,
+  });
+}
+
+/**
+ * The container's declared-count law, exercised both ways: P650 counts u16
+ * WORDS (FM3/FM9) and P490 counts raw BYTES (III/AM4/VP4). `null` when the count
+ * unit is not established — the caller must then supply the staged size itself
+ * rather than let the engine guess.
+ */
+export function stagedBytesForCountUnit(modelId: number, declaredElements: number): number | null {
+  if (!Number.isInteger(declaredElements) || declaredElements < 0) {
+    throw new Error(`stagedBytesForCountUnit: declared count ${declaredElements} is not a natural number`);
+  }
+  const { countUnit } = transferProfileOf(modelId);
+  if (countUnit.v === 'words') return declaredElements * 2;
+  if (countUnit.v === 'bytes') return declaredElements;
+  return null;
+}
+
+/* ------------------------------------------------------------------------- *
  * Constants
  * ------------------------------------------------------------------------- */
 
 /** Top-level functions of every transfer family this module knows about. */
-export const GEN3_TRANSFER_FUNCS = Object.freeze({
-  preset: Object.freeze({ begin: 0x77, chunk: 0x78, commit: 0x79 }),
-  system: Object.freeze({ begin: 0x51, chunk: 0x52, commit: 0x53 }),
-  block: Object.freeze({ begin: 0x74, chunk: 0x75, commit: 0x76 }),
-  userCab: Object.freeze({ begin: 0x7a, chunk: 0x7b, commit: 0x7c }),
-  uploadPacked: Object.freeze({ begin: 0x5d, chunk: 0x5e, commit: 0x5f }),
-  uploadWords6A: Object.freeze({ begin: 0x6a, chunk: 0x6b, commit: 0x6c }),
-  uploadWords71: Object.freeze({ begin: 0x71, chunk: 0x72, commit: 0x73 }),
-  firmware: Object.freeze({ begin: 0x7d, chunk: 0x7e, commit: 0x7f }),
-});
+export interface Gen3TransferFuncs {
+  readonly begin: number;
+  readonly chunk: number;
+  readonly commit: number;
+}
+
+export type TransferElementUnit = 'u16' | 'u32' | 'byte' | 'unknown';
 
 /** The 14-bit element-count prefix can address at most 16,383 elements. */
 export const GEN3_TRANSFER_MAX_CHUNK_ELEMENTS = 0x3fff;
@@ -129,17 +256,22 @@ export const GEN3_TRANSFER_PACING_MS = 3;
 /** Hard frame bound; the 16 MiB staging cap is the real limit for byte chunks. */
 export const GEN3_TRANSFER_MAX_FRAMES = 40_000;
 
-/** Commit functions that overwrite device storage or flash. */
-export const GEN3_TRANSFER_DESTRUCTIVE_FUNCTIONS: readonly number[] = Object.freeze([
-  0x53, // system + GB + FC restore commit
-  0x76, // block page restore commit
-  0x79, // preset restore commit (flash slot / edit buffer)
-  0x7c, // user-cab restore commit
-  0x5f, // packed upload commit
-  0x6c, // word upload B commit
-  0x73, // word upload C commit
-  0x7f, // firmware commit (never built)
-]);
+/**
+ * Commit functions that overwrite device storage or flash — the END func of every
+ * triad the five profiles list. Derived, never a literal list: a device that adds
+ * a triad (AM4 `0x60/0x61/0x62`, VP4 `0x62`) contributes its own commit.
+ */
+function collectDestructiveTransferFunctions(): readonly number[] {
+  const found = new Set<number>();
+  for (const slug of DEVICE_SLUGS as readonly DeviceSlug[]) {
+    const transfer = DEVICE_PROFILES[slug].transfer;
+    for (const triad of [...transfer.restoreFamilies, ...transfer.triads]) found.add(triad.end);
+  }
+  return Object.freeze([...found].sort((a, b) => a - b));
+}
+
+export const GEN3_TRANSFER_DESTRUCTIVE_FUNCTIONS: readonly number[] =
+  collectDestructiveTransferFunctions();
 
 /** True when `func` is a COMMIT that overwrites device state. */
 export function isDestructiveTransferFunction(func: number): boolean {
@@ -156,11 +288,10 @@ export type TransferFamilyId =
   | 'block-restore'
   | 'user-cab-restore'
   | 'upload-5d'
+  | 'upload-60'
   | 'upload-6a'
   | 'upload-71'
   | 'firmware';
-
-export type TransferElementUnit = 'u16' | 'u32' | 'byte';
 
 /** The catalogue's authorization class for device execution. */
 export type TransferDeviceExecution =
@@ -168,17 +299,20 @@ export type TransferDeviceExecution =
   | 'gated-unqualified'
   | 'blocked';
 
-export interface Gen3TransferFuncs {
-  readonly begin: number;
-  readonly chunk: number;
-  readonly commit: number;
+/** Which profile list a family's triad comes from (C5: chunk plane vs restore plane). */
+export type TransferTriadGroup = 'chunk' | 'restore';
+
+/** A family's triad identity — resolved against the device profile at plan time. */
+export interface TransferTriadRef {
+  readonly group: TransferTriadGroup;
+  readonly id: string;
 }
 
-/** One transfer family, as catalogued. */
+/** One transfer family, as catalogued. The triad itself is per-device data. */
 export interface Gen3TransferFamily {
   readonly id: TransferFamilyId;
   readonly label: string;
-  readonly funcs: Gen3TransferFuncs;
+  readonly triad: TransferTriadRef;
   readonly elementUnit: TransferElementUnit;
   /** Element count observed in a canonical full chunk. */
   readonly canonicalChunkElements: number;
@@ -199,7 +333,7 @@ export const GEN3_TRANSFER_FAMILIES: readonly Gen3TransferFamily[] = Object.free
   Object.freeze({
     id: 'preset-restore',
     label: 'Preset slot / edit-buffer restore (0x77/0x78/0x79)',
-    funcs: GEN3_TRANSFER_FUNCS.preset,
+    triad: Object.freeze({ group: 'restore', id: 'preset' }),
     elementUnit: 'u16',
     canonicalChunkElements: 1024,
     supportedModels: ALL_MODELS,
@@ -216,7 +350,7 @@ export const GEN3_TRANSFER_FAMILIES: readonly Gen3TransferFamily[] = Object.free
   Object.freeze({
     id: 'system-restore',
     label: 'System + global blocks + FC restore (0x51/0x52/0x53)',
-    funcs: GEN3_TRANSFER_FUNCS.system,
+    triad: Object.freeze({ group: 'restore', id: 'system' }),
     elementUnit: 'u16',
     canonicalChunkElements: 1024,
     supportedModels: Object.freeze([MODEL_FM3]),
@@ -232,7 +366,7 @@ export const GEN3_TRANSFER_FAMILIES: readonly Gen3TransferFamily[] = Object.free
   Object.freeze({
     id: 'block-restore',
     label: 'Block page restore (0x74/0x75/0x76)',
-    funcs: GEN3_TRANSFER_FUNCS.block,
+    triad: Object.freeze({ group: 'restore', id: 'block' }),
     elementUnit: 'u16',
     canonicalChunkElements: 256,
     supportedModels: ALL_MODELS,
@@ -249,7 +383,7 @@ export const GEN3_TRANSFER_FAMILIES: readonly Gen3TransferFamily[] = Object.free
   Object.freeze({
     id: 'user-cab-restore',
     label: 'User CAB / IR restore (0x7A/0x7B/0x7C)',
-    funcs: GEN3_TRANSFER_FUNCS.userCab,
+    triad: Object.freeze({ group: 'restore', id: 'user-cab' }),
     elementUnit: 'u32',
     canonicalChunkElements: 256,
     supportedModels: Object.freeze([MODEL_FM3]),
@@ -266,7 +400,7 @@ export const GEN3_TRANSFER_FAMILIES: readonly Gen3TransferFamily[] = Object.free
   Object.freeze({
     id: 'upload-5d',
     label: 'Chunked upload 0x5D/0x5E/0x5F (packed 480-byte mode)',
-    funcs: GEN3_TRANSFER_FUNCS.uploadPacked,
+    triad: Object.freeze({ group: 'chunk', id: '5d' }),
     elementUnit: 'byte',
     canonicalChunkElements: 480,
     supportedModels: Object.freeze([MODEL_FM3]),
@@ -281,9 +415,26 @@ export const GEN3_TRANSFER_FAMILIES: readonly Gen3TransferFamily[] = Object.free
     ]),
   }),
   Object.freeze({
+    id: 'upload-60',
+    label: 'Chunked transfer 0x60/0x61/0x62 (AM4 second triad / VP4 first triad)',
+    triad: Object.freeze({ group: 'chunk', id: '60' }),
+    elementUnit: 'unknown',
+    canonicalChunkElements: 420,
+    supportedModels: Object.freeze([0x15, 0x14]),
+    qualifiedModels: Object.freeze([]),
+    evidence: 'statically-identified',
+    destructiveCommit: true,
+    deviceExecution: 'gated-unqualified',
+    unknowns: Object.freeze([
+      'payload element unit and field map are not decoded on either device',
+      'the commit finalisation (end handler body) is not decoded',
+      'no write receipt exists',
+    ]),
+  }),
+  Object.freeze({
     id: 'upload-6a',
     label: 'Chunked upload 0x6A/0x6B/0x6C (u32 word mode)',
-    funcs: GEN3_TRANSFER_FUNCS.uploadWords6A,
+    triad: Object.freeze({ group: 'chunk', id: '6a' }),
     elementUnit: 'u32',
     canonicalChunkElements: 256,
     supportedModels: Object.freeze([MODEL_FM3]),
@@ -300,7 +451,7 @@ export const GEN3_TRANSFER_FAMILIES: readonly Gen3TransferFamily[] = Object.free
   Object.freeze({
     id: 'upload-71',
     label: 'Chunked upload 0x71/0x72/0x73 (u32 word mode)',
-    funcs: GEN3_TRANSFER_FUNCS.uploadWords71,
+    triad: Object.freeze({ group: 'chunk', id: '71' }),
     elementUnit: 'u32',
     canonicalChunkElements: 256,
     supportedModels: Object.freeze([MODEL_FM3]),
@@ -317,7 +468,7 @@ export const GEN3_TRANSFER_FAMILIES: readonly Gen3TransferFamily[] = Object.free
   Object.freeze({
     id: 'firmware',
     label: 'Firmware image transfer (0x7D/0x7E/0x7F) — NEVER BUILT',
-    funcs: GEN3_TRANSFER_FUNCS.firmware,
+    triad: Object.freeze({ group: 'chunk', id: '7d' }),
     elementUnit: 'u32',
     canonicalChunkElements: 128,
     supportedModels: Object.freeze([MODEL_FM3]),
@@ -340,12 +491,45 @@ export function gen3TransferFamily(id: TransferFamilyId): Gen3TransferFamily {
 }
 
 /**
+ * The triad a family uses ON THIS DEVICE, resolved from the registry profile.
+ *
+ * A device that does not list the triad THROWS — a missing `0x5D/0x5E/0x5F` on
+ * the VP4 is never filled in from the FM3 (`absentTriads` carries the basis).
+ */
+export function transferTriadOf(modelId: number, familyId: TransferFamilyId): TransferTriadProfile {
+  const family = gen3TransferFamily(familyId);
+  const profile = transferProfileOf(modelId);
+  const list = family.triad.group === 'chunk' ? profile.triads : profile.restoreFamilies;
+  const found = list.find((triad) => triad.id === family.triad.id);
+  if (found !== undefined) return found;
+
+  const hexModel = '0x' + (modelId & 0xff).toString(16).padStart(2, '0');
+  const begin = /^[0-9a-f]{2}$/i.test(family.triad.id) ? Number.parseInt(family.triad.id, 16) : null;
+  const absent = begin === null ? undefined : profile.absentTriads.find((entry) => entry.begin === begin);
+  throw new Error(
+    `${familyId}: the ${family.triad.group === 'chunk' ? 'transfer' : 'restore'} triad ` +
+      `"${family.triad.id}" is not evidenced on model ${hexModel}` +
+      (absent !== undefined
+        ? ` — ${absent.basis}`
+        : ` (the ${hexModel} profile lists: ${
+            list.map((triad) => triad.id).join(', ') || 'none'
+          })`),
+  );
+}
+
+/** The engine's `{begin, chunk, commit}` view of a resolved profile triad. */
+export function resolveTransferTriad(modelId: number, familyId: TransferFamilyId): Gen3TransferFuncs {
+  const triad = transferTriadOf(modelId, familyId);
+  return Object.freeze({ begin: triad.begin, chunk: triad.block, commit: triad.end });
+}
+
+/**
  * Firmware is deliberately absent from the builder surface. This marker exists
  * so a consumer can present the gate without importing a builder that does not
  * exist.
  */
 export const GEN3_TRANSFER_FIRMWARE_GATE = Object.freeze({
-  funcs: GEN3_TRANSFER_FUNCS.firmware,
+  triad: Object.freeze({ group: 'chunk', id: '7d' }),
   implemented: false as const,
   deviceExecution: 'blocked' as const,
   reason:
@@ -606,7 +790,11 @@ export interface TransferPlan {
   readonly family: TransferFamilyId;
   readonly label: string;
   readonly modelId: number;
+  /** The triad on THIS device, resolved from the registry profile. */
   readonly funcs: Gen3TransferFuncs;
+  readonly triad: { readonly id: string; readonly payloadKind: string };
+  /** C5 parameters (block septets, header width, count unit, integrity, maxBytes). */
+  readonly transfer: TransferPlanShape;
   readonly elementUnit: TransferElementUnit;
   readonly steps: readonly TransferStep[];
   readonly declaredElements: number;
@@ -630,6 +818,8 @@ export interface TransferPlan {
 /** A frame plus the role it plays, without building it (preview only). */
 export interface TransferPlanPreview {
   readonly family: TransferFamilyId;
+  readonly triad: string;
+  readonly transfer: TransferPlanShape;
   readonly steps: readonly {
     readonly index: number;
     readonly role: TransferStepRole;
@@ -647,6 +837,8 @@ export interface TransferPlanPreview {
 export function describeTransferPlan(plan: TransferPlan): TransferPlanPreview {
   return {
     family: plan.family,
+    triad: plan.triad.id,
+    transfer: plan.transfer,
     steps: plan.steps.map((step) => ({
       index: step.index,
       role: step.role,
@@ -771,14 +963,16 @@ function planGate(family: Gen3TransferFamily, modelId: number): PlanGate {
         ],
       };
     case 'preset-restore':
-    case 'system-restore':
-      if (!family.qualifiedModels.includes(modelId)) {
+    case 'system-restore': {
+      const transfer = transferProfileOf(modelId);
+      if (!family.qualifiedModels.includes(modelId) || transfer.ackModel.v !== 'observed') {
         return {
           executable: false,
           deviceExecution: 'gated-unqualified',
           deviceQualified: false,
           gatedReasons: [
-            `D-23: the 0x64 ack model byte on model ${modelHex} is UNKNOWN; ack correlation is not qualified.`,
+            `D-23: the 0x64 ack model byte on model ${modelHex} is ${transfer.ackModel.v.toUpperCase()}; ` +
+              'ack correlation is not qualified.',
             `Only ${family.qualifiedModels
               .map((m) => '0x' + m.toString(16))
               .join(', ')} is qualified for this family.`,
@@ -795,6 +989,7 @@ function planGate(family: Gen3TransferFamily, modelId: number): PlanGate {
           'M-19: no captured host->device restore receipt exists; execution needs operator authorization and independent verification.',
         ],
       };
+    }
     default:
       return {
         executable: false,
@@ -826,10 +1021,44 @@ interface PlanAssembly {
   readonly stagedBytes: number;
   readonly maxStagingBytes?: number;
   readonly extraWarnings?: readonly string[];
+  /** Override the family gate (the generic profile-triad planner). */
+  readonly gate?: PlanGate;
+  /** Override the catalogued evidence class (generic profile-triad planner). */
+  readonly evidence?: Gen3Evidence;
+}
+
+/**
+ * The gate for a plan that is emitted straight from the device transfer profile.
+ * The SHAPE is evidence-backed (shared envelope + profile triad); execution is
+ * gated on the device's own ack model and commit finalisation, which are per
+ * device facts — never inherited from the FM3.
+ */
+function profileTriadGate(profile: TransferProfile, family: Gen3TransferFamily): PlanGate {
+  const ack = profile.ackModel;
+  const finalization = profile.finalization;
+  const reasons = [
+    ack.v === 'observed'
+      ? `The 0x64 ack model byte is observed on this build (${ack.src}), but the plan stays dry-run: ${finalization.v} commit finalisation (${finalization.src}) and no write receipt (M-19).`
+      : `${family.id}: the 0x64 ack model byte is ${ack.v.toUpperCase()} on this build (${ack.src}); ack correlation is not qualified.`,
+    `Commit finalisation: ${finalization.v.toUpperCase()} (${finalization.src}).`,
+    'Every payload is caller-supplied; the engine only orders the profile triad and emits the shared envelope.',
+  ];
+  return {
+    executable: false,
+    deviceExecution: ack.v === 'observed' ? 'requires-operator-authorization' : 'gated-unqualified',
+    deviceQualified: false,
+    gatedReasons: reasons,
+    warnings: [
+      'Envelope + triad order come from the registry profile; nothing about the device payload field map was inferred.',
+    ],
+  };
 }
 
 function assemblePlan(assembly: PlanAssembly): TransferPlan {
   const { family, modelId, chunks } = assembly;
+  const profile = transferProfileOf(modelId);
+  const triad = transferTriadOf(modelId, family.id);
+  const funcs = resolveTransferTriad(modelId, family.id);
   let chunkElementsSum = 0;
   let maxChunkElements = 0;
   for (const chunk of chunks) {
@@ -837,6 +1066,13 @@ function assemblePlan(assembly: PlanAssembly): TransferPlan {
     chunkElementsSum += chunk.elementCount;
     maxChunkElements = Math.max(maxChunkElements, chunk.elementCount);
   }
+  // The device's own reassembly bound (VP4 0x4000) can only LOWER the catalogue
+  // cap — never raise it.
+  const deviceCap = profile.maxBytes.v;
+  const stagingCap = Math.min(
+    assembly.maxStagingBytes ?? GEN3_TRANSFER_STAGING_LIMIT_BYTES,
+    deviceCap ?? Number.POSITIVE_INFINITY,
+  );
   assertTransferSizeGuard(
     {
       stagedBytes: assembly.stagedBytes,
@@ -844,9 +1080,7 @@ function assemblePlan(assembly: PlanAssembly): TransferPlan {
       chunkElementsSum,
       declaredElements: assembly.declaredElements,
       maxChunkElements,
-      ...(assembly.maxStagingBytes !== undefined
-        ? { maxStagingBytes: assembly.maxStagingBytes }
-        : {}),
+      maxStagingBytes: stagingCap,
     },
     family.id,
   );
@@ -865,21 +1099,23 @@ function assemblePlan(assembly: PlanAssembly): TransferPlan {
       destructive: role === 'commit' && family.destructiveCommit,
     });
   };
-  push('begin', family.funcs.begin, assembly.beginPayload, assembly.declaredElements);
-  for (const chunk of chunks) push('chunk', family.funcs.chunk, chunk.payload, chunk.elementCount);
-  push('commit', family.funcs.commit, assembly.commitPayload, null);
+  push('begin', funcs.begin, assembly.beginPayload, assembly.declaredElements);
+  for (const chunk of chunks) push('chunk', funcs.chunk, chunk.payload, chunk.elementCount);
+  push('commit', funcs.commit, assembly.commitPayload, null);
 
   const groupBytes = concatBytes(frames);
   const destructiveFunctions = steps
     .filter((step) => step.destructive)
     .map((step) => step.func)
     .filter((func, index, all) => all.indexOf(func) === index);
-  const gate = planGate(family, modelId);
+  const gate = assembly.gate ?? planGate(family, modelId);
   return {
     family: family.id,
     label: family.label,
     modelId,
-    funcs: family.funcs,
+    funcs,
+    triad: Object.freeze({ id: triad.id, payloadKind: triad.payloadKind }),
+    transfer: transferPlanShape(modelId, family.id),
     elementUnit: family.elementUnit,
     steps,
     declaredElements: assembly.declaredElements,
@@ -891,7 +1127,7 @@ function assemblePlan(assembly: PlanAssembly): TransferPlan {
     deviceExecution: gate.deviceExecution,
     executable: gate.executable,
     deviceQualified: gate.deviceQualified,
-    evidence: family.evidence,
+    evidence: assembly.evidence ?? family.evidence,
     gatedReasons: gate.gatedReasons,
     warnings: [...gate.warnings, ...(assembly.extraWarnings ?? [])],
   };
@@ -1226,6 +1462,96 @@ export function buildWordUploadPlan6A(input: WordUploadPlanInput): TransferPlan 
 /** Plan a 0x71/0x72/0x73 upload. Dry-run only. */
 export function buildWordUploadPlan71(input: WordUploadPlanInput): TransferPlan {
   return buildWordUploadPlan('upload-71', input);
+}
+
+/* ------------------------------------------------------------------------- *
+ * Profile-driven triad plan (the parameterised path)
+ * ------------------------------------------------------------------------- */
+
+export interface TriadTransferPlanInput {
+  readonly modelId: number;
+  /** A catalogued family whose triad this device lists (firmware is refused). */
+  readonly family: TransferFamilyId;
+  /** Begin payload, caller-supplied — the engine never infers a field map. */
+  readonly beginPayload: Uint8Array;
+  readonly chunks: readonly {
+    readonly payload: Uint8Array;
+    readonly elementCount: number;
+  }[];
+  /** Commit payload (empty for a family whose finalisation is an empty frame). */
+  readonly commitPayload?: Uint8Array;
+  readonly declaredElements: number;
+  /** Defaults to `declaredElements x elementUnit` when omitted. */
+  readonly stagedBytes?: number;
+  readonly maxStagingBytes?: number;
+}
+
+function elementUnitBytes(unit: TransferElementUnit): number | null {
+  if (unit === 'u16') return 2;
+  if (unit === 'u32') return 4;
+  if (unit === 'byte') return 1;
+  return null;
+}
+
+/** Map a registry evidence class onto the engine's evidence ladder. */
+function gen3EvidenceOf(e: EvidenceClass): Gen3Evidence {
+  if (e === 'Physical-device-validated') return 'physical-device-validated';
+  if (e === 'Offline-validated') return 'offline-validated';
+  if (e === 'Documented' || e === 'Dynamically-observed(offline)') return 'documented';
+  if (e === 'Statically-identified' || e === 'Editor-only') return 'statically-identified';
+  if (e === 'Hypothesis') return 'hypothesis';
+  return 'blocked';
+}
+
+/**
+ * Build a transfer plan from the DEVICE PROFILE alone: the triad, the block size
+ * and the reassembly bound come from `deviceProfile(modelId).transfer`; every
+ * payload is caller-supplied. This is how AM4 (`5D/60/6A/71/7D`) and VP4
+ * (`60/6A/71/7D`) are exercised without inventing a payload field map, and it is
+ * the only builder that accepts those models.
+ *
+ * Dry-run only, always: `executable` is false and the gate names the device's
+ * own ack/finalisation state.
+ */
+export function buildTriadTransferPlan(input: TriadTransferPlanInput): TransferPlan {
+  const family = gen3TransferFamily(input.family);
+  if (family.id === 'firmware') {
+    throw new Error(
+      `buildTriadTransferPlan: ${GEN3_TRANSFER_FIRMWARE_GATE.reason} `,
+    );
+  }
+  const triad = transferTriadOf(input.modelId, family.id);
+  const profile = transferProfileOf(input.modelId);
+  const unitBytes = elementUnitBytes(family.elementUnit);
+  if (input.stagedBytes === undefined && unitBytes === null) {
+    throw new Error(
+      `buildTriadTransferPlan: the ${family.elementUnit} element unit on model ` +
+        `0x${input.modelId.toString(16)} is not established — supply stagedBytes explicitly ` +
+        '(the engine never invents a payload width).',
+    );
+  }
+  const stagedBytes = input.stagedBytes ?? input.declaredElements * (unitBytes as number);
+  if (input.declaredElements < 1) {
+    throw new Error('buildTriadTransferPlan: at least one element is required');
+  }
+  return assemblePlan({
+    family,
+    modelId: input.modelId,
+    beginPayload: input.beginPayload,
+    chunks: input.chunks,
+    commitPayload: input.commitPayload ?? new Uint8Array(0),
+    declaredElements: input.declaredElements,
+    stagedBytes,
+    ...(input.maxStagingBytes !== undefined ? { maxStagingBytes: input.maxStagingBytes } : {}),
+    gate: profileTriadGate(profile, family),
+    evidence: gen3EvidenceOf(triad.evidence.e),
+    extraWarnings: [
+      `Triad resolved from the ${profile.containerProfile} profile: ` +
+        `${profile.blockSeptets.v ?? 'unknown'}-septet blocks, ` +
+        `${profile.headerPayloadSeptets.v ?? 'unknown'}-septet header, ` +
+        `count unit ${profile.countUnit.v ?? 'unknown'}, integrity ${profile.integrity.v ?? 'unknown'}.`,
+    ],
+  });
 }
 
 /* ------------------------------------------------------------------------- *

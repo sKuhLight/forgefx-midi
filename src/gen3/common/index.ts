@@ -311,8 +311,12 @@ export type {
 // dry-run planners. `executeTransferPlan` needs a caller-injected transport and
 // an explicit `TransferAuthorization` before a destructive commit; dry-run
 // plans for gated families never reach a device.
+//
+// The wire shape is a DEVICE FACT (W-CORE C5): `transferProfileOf()` /
+// `transferPlanShape()` / `transferTriadOf()` read the capability registry, and
+// `buildTriadTransferPlan()` is the profile-driven planner (AM4/VP4 included,
+// dry-run only). No per-device triad literal lives in the engine.
 export {
-  GEN3_TRANSFER_FUNCS,
   GEN3_TRANSFER_MAX_CHUNK_ELEMENTS,
   GEN3_TRANSFER_STAGING_LIMIT_BYTES,
   GEN3_TRANSFER_DEFAULT_TIMEOUT_MS,
@@ -323,6 +327,11 @@ export {
   GEN3_TRANSFER_FIRMWARE_GATE,
   isDestructiveTransferFunction,
   gen3TransferFamily,
+  transferProfileOf,
+  transferPlanShape,
+  transferTriadOf,
+  resolveTransferTriad,
+  stagedBytesForCountUnit,
   encodeTransferSeptets,
   decodeTransferSeptets,
   buildTransferFrame,
@@ -346,6 +355,7 @@ export {
   buildPackedUploadPlan,
   buildWordUploadPlan6A,
   buildWordUploadPlan71,
+  buildTriadTransferPlan,
   planPresetRestoreFromDump,
   planSystemRestoreFromDump,
   planUserCabRestoreFromRecord,
@@ -358,8 +368,13 @@ export type {
   TransferFamilyId,
   TransferElementUnit,
   TransferDeviceExecution,
+  TransferTriadGroup,
+  TransferTriadRef,
   Gen3TransferFuncs,
   Gen3TransferFamily,
+  TransferPlanShape,
+  TransferPlanShapeTriad,
+  TriadTransferPlanInput,
   TransferStepRole,
   TransferStep,
   TransferPlan,

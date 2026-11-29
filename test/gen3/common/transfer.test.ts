@@ -55,6 +55,7 @@ import {
   planPresetRestoreFromDump,
   planSystemRestoreFromDump,
   planUserCabRestoreFromRecord,
+  resolveTransferTriad,
   type Gen3TransferFamily,
   type TransferAuthorization,
   type TransferSessionSnapshot,
@@ -170,16 +171,19 @@ const cases: Array<() => void | Promise<void>> = [];
  * 1. Family table / destructive-function classification
  * ------------------------------------------------------------------ */
 cases.push(() => {
-  assert(GEN3_TRANSFER_FAMILIES.length === 8, `family table has ${GEN3_TRANSFER_FAMILIES.length} rows`);
+  assert(GEN3_TRANSFER_FAMILIES.length === 9, `family table has ${GEN3_TRANSFER_FAMILIES.length} rows`);
   const byId = new Map<string, Gen3TransferFamily>(GEN3_TRANSFER_FAMILIES.map((f) => [f.id, f]));
-  assert(byId.get('preset-restore')?.funcs.begin === 0x77, 'preset begin');
-  assert(byId.get('preset-restore')?.funcs.commit === 0x79, 'preset commit');
-  assert(byId.get('system-restore')?.funcs.begin === 0x51, 'system begin');
-  assert(byId.get('block-restore')?.funcs.begin === 0x74, 'block begin');
-  assert(byId.get('user-cab-restore')?.funcs.begin === 0x7a, 'cab begin');
-  assert(byId.get('upload-5d')?.funcs.begin === 0x5d, 'upload 5D begin');
-  assert(byId.get('upload-6a')?.funcs.begin === 0x6a, 'upload 6A begin');
-  assert(byId.get('upload-71')?.funcs.begin === 0x71, 'upload 71 begin');
+  // The triads are per-device profile data; FM3's are the catalogued reference.
+  assert(resolveTransferTriad(FM3, 'preset-restore').begin === 0x77, 'preset begin');
+  assert(resolveTransferTriad(FM3, 'preset-restore').commit === 0x79, 'preset commit');
+  assert(resolveTransferTriad(FM3, 'system-restore').begin === 0x51, 'system begin');
+  assert(resolveTransferTriad(FM3, 'block-restore').begin === 0x74, 'block begin');
+  assert(resolveTransferTriad(FM3, 'user-cab-restore').begin === 0x7a, 'cab begin');
+  assert(resolveTransferTriad(FM3, 'upload-5d').begin === 0x5d, 'upload 5D begin');
+  assert(resolveTransferTriad(FM3, 'upload-6a').begin === 0x6a, 'upload 6A begin');
+  assert(resolveTransferTriad(FM3, 'upload-71').begin === 0x71, 'upload 71 begin');
+  assert(byId.get('preset-restore')?.triad.id === 'preset', 'preset family points at the preset triad');
+  assert(byId.get('firmware')?.triad.id === '7d', 'firmware family points at the 7D triad');
   assert(byId.get('firmware')?.deviceExecution === 'blocked', 'firmware must be blocked');
   assert(gen3TransferFamily('firmware').evidence === 'blocked', 'firmware evidence');
   assert(GEN3_TRANSFER_FIRMWARE_GATE.implemented === false, 'firmware gate must be unimplemented');

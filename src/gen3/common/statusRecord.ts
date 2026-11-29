@@ -23,6 +23,23 @@
  * 496 payload bytes / 48 cells on the FM3 and 640 payload bytes / 84 cells on
  * the Axe-Fx III and FM9.
  *
+ * ── Topology is the registry's (C6) ──────────────────────────────────────
+ * The grid geometry and the cell-encoding confidence are NOT restated here.
+ * `geometryFor` reads `deviceProfile(model).topology` (W-CORE C1/C6) and:
+ *
+ *   - `kind: 'grid'`  → the profile's `rows`/`cols` must equal the declared
+ *                       cell count, or the frame is rejected;
+ *   - `kind: 'linear'` (VP4 0x14, AM4 0x15) → `NoGridTopologyError`. Those
+ *     devices have a serial chain, not a grid, so a `sub 0x2E` status record is
+ *     meaningless. Before C6 the length-inference branch gave them a
+ *     plausible-looking ghost grid (e.g. 48 cells → 4x12 "rows").
+ *   - an unregistered model byte → `UnsupportedModelError` (no fallback).
+ *
+ * `cellEncoding` (registry `topology.cellEncoding`) is surfaced unchanged on
+ * every record: FM3 `validated`, FM9 `contested`, III `unknown`. A consumer can
+ * therefore never mistake the raw decode for device truth; the richer
+ * `cellFormat` evidence object carries the note + closing artifact.
+ *
  * ── Cell-word format evidence (READ THIS BEFORE TRUSTING `cells`) ─────────
  * The decode below reads each cell as a 32-bit LE word whose LOW u16 is the
  * effect id and whose shunt is `0x400 + shuntIndex`. That layout is
@@ -36,13 +53,13 @@
  *     be right, and no FM9 `0x2E` capture exists in this repository to
  *     re-decode with both parsers. Applying the FM3 layout to FM9 therefore
  *     yields a *plausible-looking, unverified* grid.
- *   - **Axe-Fx III (0x10): ASSUMED.** No III `0x2E` reply was ever captured;
+ *   - **Axe-Fx III (0x10): UNKNOWN.** No III `0x2E` reply was ever captured;
  *     the low-u16 layout is an analogy from the FM3.
  *
- * Every record carries `cellFormat` / `cellsValidated` so a consumer cannot
- * mistake the raw decode for device truth. `cellsValidated` is `true` only on
- * the FM3. The closing artifact for FM9/III is one empty-target `0x2E`
- * capture decoded under both layouts (see `statusCellFormatFor`).
+ * Every record carries `cellFormat` / `cellEncoding` / `cellsValidated` so a
+ * consumer cannot mistake the raw decode for device truth. `cellsValidated` is
+ * `true` only on the FM3. The closing artifact for FM9/III is one empty-target
+ * `0x2E` capture decoded under both layouts (see `statusCellFormatFor`).
  *
  * Everything above the low u16 is undecoded — this codec therefore reports the
  * raw `cellWord` and does NOT invent a cable bitmask (audit defect D-14: the
@@ -57,6 +74,8 @@
  * Pure code, browser-safe, transport-independent.
  */
 
+import { deviceProfile, profileByModelByte } from '../../core/protocol/registry/index.js';
+import type { GridTopology } from '../../core/protocol/registry/index.js';
 import { buildFunc1Request, parseFunc1Reply, func1StatusName } from './container.js';
 import { GEN3_NAME_FIELD_BYTES, decodeGen3NameField } from './nameField.js';
 
@@ -83,8 +102,14 @@ export const STATUS_RECORD_PAYLOAD_BYTES = Object.freeze({
   iii: 640,
 });
 
-/** How far a model's `0x2E` cell-word layout is trusted. */
-export type Gen3StatusCellFormatStatus = 'validated' | 'contested' | 'assumed';
+/**
+ * How far a model's `0x2E` cell-word layout is trusted. The vocabulary is the
+ * registry's `topology.cellEncoding.state` (W-CORE C6) — one vocabulary, so a
+ * record and the profile cannot disagree. `unknown` means "no artifact decides
+ * it" (III: the FM3 layout is an analogy); `contested` means a competing
+ * reading exists (FM9: the round-1 bit-packed capture decode).
+ */
+export type Gen3StatusCellFormatStatus = 'validated' | 'contested' | 'unknown';
 
 /** Per-model evidence for the low-u16 cell decode (see the module header). */
 export interface Gen3StatusCellFormatEvidence {
@@ -120,7 +145,7 @@ const STATUS_CELL_FORMAT_BY_MODEL: Readonly<Record<number, Gen3StatusCellFormatE
   }),
   0x10: Object.freeze({
     format: 'u32-low-u16-eid',
-    status: 'assumed',
+    status: 'unknown',
     hardwareValidated: false,
     evidence: 'hypothesis: no Axe-Fx III sub 0x2E capture exists',
     note: 'The 640-byte/84-cell record length is documented; the cell-word layout is an FM3 analogy.',
@@ -131,7 +156,8 @@ const STATUS_CELL_FORMAT_BY_MODEL: Readonly<Record<number, Gen3StatusCellFormatE
 /**
  * The cell-format evidence of a registered gen-3 model. Throws for a model
  * outside III/FM3/FM9 — this codec has no evidence class for any other byte
- * and must not silently assume one.
+ * and must not silently assume one. `status` uses the registry's
+ * `topology.cellEncoding.state` vocabulary (validated / contested / unknown).
  */
 export function statusCellFormatFor(model: number, what = 'statusCellFormatFor'): Gen3StatusCellFormatEvidence {
   const format = STATUS_CELL_FORMAT_BY_MODEL[model];
@@ -146,25 +172,67 @@ export function statusCellFormatFor(model: number, what = 'statusCellFormatFor')
 
 /**
  * True when this model's `0x2E` cell layout was validated on physical hardware.
- * Only the FM3 (0x11) is `true` today; FM9 is contested and the III assumed.
+ * Only the FM3 (0x11) is `true` today; FM9 is contested and the III unknown.
  * Throws for an unregistered model (see {@link statusCellFormatFor}).
  */
 export function isStatusCellLayoutVerified(model: number, what = 'isStatusCellLayoutVerified'): boolean {
   return statusCellFormatFor(model, what).hardwareValidated;
 }
 
-/** Grid geometry per model byte, in cells of the status record. */
-const STATUS_RECORD_GEOMETRY: Readonly<Record<number, { rows: number; cols: number }>> = Object.freeze({
-  0x10: { rows: 6, cols: 14 }, // Axe-Fx III
-  0x11: { rows: 4, cols: 12 }, // FM3
-  0x12: { rows: 6, cols: 14 }, // FM9
-});
+/**
+ * Raised when a grid/status READ is attempted on a device whose topology has no
+ * grid (`topology.kind === 'linear'`: VP4 0x14, AM4 0x15). Sourced from the
+ * capability registry, not a model-byte literal — a device that gains a grid in
+ * the registry automatically gains the read path.
+ */
+export class NoGridTopologyError extends Error {
+  readonly modelByte: number;
+  readonly device: string;
+  readonly slots: number | undefined;
+  constructor(operation: string, modelByte: number, device: string, slots?: number) {
+    const hex = `0x${(modelByte & 0xff).toString(16).toUpperCase().padStart(2, '0')}`;
+    super(
+      `${operation}: model ${hex} (${device}) has a LINEAR topology (no grid): ` +
+        `${slots ?? 'N'} serial slot${slots === 1 ? '' : 's'}, one instance each. A sub 0x2E ` +
+        'status/grid record does not exist for it; refusing to invent a grid ' +
+        '(registry topology.kind === \'linear\', W-CORE C6).',
+    );
+    this.name = 'NoGridTopologyError';
+    this.modelByte = modelByte;
+    this.device = device;
+    this.slots = slots;
+  }
+}
+
+/**
+ * The registry's GRID topology for a model byte, or a throw.
+ *
+ *   - unregistered model byte → propagate `UnsupportedModelError` (no FM3/III fallback);
+ *   - `kind: 'linear'`        → {@link NoGridTopologyError};
+ *   - `kind: 'grid'`          → the profile's topology (rows/cols/cellEncoding/evidence).
+ */
+export function gridTopologyFor(model: number, what = 'gridTopologyFor'): GridTopology {
+  const profile = deviceProfile(model);
+  if (profile.topology.kind !== 'grid') {
+    throw new NoGridTopologyError(what, model, profile.slug, profile.topology.slots);
+  }
+  return profile.topology;
+}
+
+/**
+ * Non-throwing variant used by the read pre-flight: the registry profile when the
+ * model has one, `undefined` for an unregistered byte (the container reports that
+ * as `UnsupportedModelError`, keeping the framing error the caller's first one).
+ */
+function registeredProfileOrUndefined(model: number) {
+  return profileByModelByte(model);
+}
 
 /** Options for {@link parseStatusRecord}. */
 export interface ParseStatusRecordOptions {
   /**
    * Fail closed unless THIS model's cell layout is hardware-validated.
-   * FM3 (0x11) passes; FM9 (contested) and III (assumed) throw. Use this when a
+   * FM3 (0x11) passes; FM9 (contested) and III (unknown) throw. Use this when a
    * caller would otherwise act on effect ids read from an unverified grid.
    */
   readonly requireValidatedCells?: boolean;
@@ -212,8 +280,18 @@ export interface Gen3StatusRecord {
   /** Evidence behind the low-u16 cell decode for THIS model. */
   cellFormat: Gen3StatusCellFormatEvidence;
   /**
+   * The registry's cell-encoding confidence for this model
+   * (`topology.cellEncoding`, W-CORE C6): FM3 `validated`, FM9 `contested`,
+   * III `unknown`. The `state` is the single vocabulary a consumer should
+   * branch on; `layout` is the profile's one-line cell-word description.
+   */
+  cellEncoding: {
+    readonly state: Gen3StatusCellFormatStatus;
+    readonly layout?: string | null;
+  };
+  /**
    * True only when a physical capture of this model validated the cell layout.
-   * FM3 = true; FM9 (contested) and III (assumed) = false. Consumers must
+   * FM3 = true; FM9 (contested) and III (unknown) = false. Consumers must
    * surface `false` rather than presenting the cells as device truth.
    */
   cellsValidated: boolean;
@@ -232,19 +310,18 @@ function readName(payload: Uint8Array, offset: number): string {
 }
 
 function geometryFor(model: number, cellCount: number, what: string): { rows: number; cols: number } {
-  const known = STATUS_RECORD_GEOMETRY[model];
-  if (known !== undefined) {
-    if (known.rows * known.cols !== cellCount) {
-      throw new Error(
-        `${what}: model 0x${model.toString(16)} declares a ${known.rows}x${known.cols} grid ` +
-          `(${known.rows * known.cols} cells) but the payload carries ${cellCount} cells`,
-      );
-    }
-    return known;
+  // C6: the topology is the registry's. No length-inference branch — that is
+  // what gave a linear device (VP4/AM4) a plausible ghost grid, and what let a
+  // 4-row frame decode as FM3 under another model byte.
+  const topology = gridTopologyFor(model, what);
+  const expected = topology.rows * topology.cols;
+  if (expected !== cellCount) {
+    throw new Error(
+      `${what}: model 0x${model.toString(16)} declares a ${topology.rows}x${topology.cols} grid ` +
+        `(${expected} cells) but the payload carries ${cellCount} cells`,
+    );
   }
-  if (cellCount % 14 === 0) return { rows: cellCount / 14, cols: 14 };
-  if (cellCount % 12 === 0) return { rows: cellCount / 12, cols: 12 };
-  throw new Error(`${what}: cannot infer a grid geometry for ${cellCount} cells (model 0x${model.toString(16)})`);
+  return { rows: topology.rows, cols: topology.cols };
 }
 
 /**
@@ -262,6 +339,18 @@ export function parseStatusRecord(
   what = 'parseStatusRecord',
   options: ParseStatusRecordOptions = {},
 ): Gen3StatusRecord {
+  // C6 read-guard, BEFORE the envelope parse: a linear device (VP4 0x14 /
+  // AM4 0x15) has no status record at all, so refuse on the registry's topology
+  // rather than on whatever the func-1 field order would have implied. This is
+  // deliberately checked against BOTH the frame's model byte and an explicitly
+  // passed `model`, so neither route can reach the grid decode.
+  for (const candidate of [model, frame.length > 4 ? frame[4] : undefined]) {
+    if (candidate === undefined || !Number.isInteger(candidate)) continue;
+    const profile = registeredProfileOrUndefined(candidate);
+    if (profile !== undefined && profile.topology.kind !== 'grid') {
+      throw new NoGridTopologyError(what, candidate, profile.slug, profile.topology.slots);
+    }
+  }
   const reply = parseFunc1Reply(frame, {
     subOp: STATUS_RECORD_SUB_OP,
     ...(model !== undefined ? { model } : {}),
@@ -287,7 +376,16 @@ export function parseStatusRecord(
   const cellCount = cellBytes / 4;
   if (cellCount === 0) throw new Error(`${what}: the payload carries no grid cells`);
   const geometry = geometryFor(reply.model, cellCount, what);
+  const topology = gridTopologyFor(reply.model, what);
   const cellFormat = statusCellFormatFor(reply.model, what);
+  if (cellFormat.status !== topology.cellEncoding.state) {
+    // A drift guard, not a behaviour: the two records of the same fact must
+    // agree (registry topology.cellEncoding.state vs this module's evidence).
+    throw new Error(
+      `${what}: model 0x${reply.model.toString(16)} cell-encoding evidence disagrees with the ` +
+        `capability registry ('${cellFormat.status}' vs '${topology.cellEncoding.state}')`,
+    );
+  }
   if (options.requireValidatedCells === true && !cellFormat.hardwareValidated) {
     throw new Error(
       `${what}: model 0x${reply.model.toString(16)} sub 0x2E cell layout is ${cellFormat.status}, ` +
@@ -333,6 +431,10 @@ export function parseStatusRecord(
     sceneNames,
     cells,
     cellFormat,
+    cellEncoding: {
+      state: topology.cellEncoding.state,
+      ...(topology.cellEncoding.layout !== undefined ? { layout: topology.cellEncoding.layout } : {}),
+    },
     cellsValidated: cellFormat.hardwareValidated,
   };
 }

@@ -633,6 +633,8 @@ export {
   STATUS_RECORD_SCENE_COUNT,
   STATUS_RECORD_SHUNT_BASE,
   STATUS_RECORD_PAYLOAD_BYTES,
+  NoGridTopologyError,
+  gridTopologyFor,
   statusCellFormatFor,
   isStatusCellLayoutVerified,
   buildStatusRecordPoll,

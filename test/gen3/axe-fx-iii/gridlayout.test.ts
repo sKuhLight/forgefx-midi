@@ -14,7 +14,7 @@
  *    `test/gen3/common/status-record.test.ts`.
  * 3. PACKAGE 12: the 48-cell helper is FM3-only (the old `FM9` default was a
  *    mislabel), and the facade marks FM9/III cells unvalidated (FM9 contested,
- *    III assumed). Only the FM3 cell-fit is physical evidence.
+ *    III unknown). Only the FM3 cell-fit is physical evidence.
  */
 import {
   buildRequestGridLayout,
@@ -120,7 +120,7 @@ cases.push(() => {
 
 // 5. PACKAGE 12: the facade surfaces the per-model cell-format evidence. A
 //    640-byte / 84-cell payload parses for FM9 and III, but the low-u16 cell
-//    reading is NOT validated on either (FM9 contested, III assumed).
+//    reading is NOT validated on either (FM9 contested, III unknown).
 cases.push(() => {
   const payload = new Uint8Array(STATUS_RECORD_CELLS_OFFSET + 84 * 4);
   const view = new DataView(payload.buffer);
@@ -132,7 +132,7 @@ cases.push(() => {
 
   const iii = parseGen3StatusRecord(statusFrame(payload, III));
   assert(iii.cellsValidated === false, 'III cells must not be presented as validated');
-  assert(iii.cellFormat.status === 'assumed', `III cell format is ${iii.cellFormat.status}`);
+  assert(iii.cellFormat.status === 'unknown', `III cell format is ${iii.cellFormat.status}`);
 
   // The FM3-sized record (the fixture geometry) IS the validated case.
   const fm3 = parseGen3StatusRecord(statusFrame(new Uint8Array(STATUS_RECORD_CELLS_OFFSET + 48 * 4), FM3));

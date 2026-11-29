@@ -25,7 +25,7 @@
  *     as a 14x6 bit-packed region; no FM9 0x2E capture in this repository can
  *     reconcile the two readings. The decode below applies the FM3 layout and
  *     flags `cellsValidated: false`.
- *   - Axe-Fx III (0x10): **assumed**. Never captured; the 640-byte/84-cell
+ *   - Axe-Fx III (0x10): **unknown**. Never captured; the 640-byte/84-cell
  *     length is documented, the cell layout is an FM3 analogy.
  *
  * `parseGen3StatusRecord` / `statusCellFormatFor` expose this evidence so a

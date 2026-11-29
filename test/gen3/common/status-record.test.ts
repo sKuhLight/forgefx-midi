@@ -170,7 +170,7 @@ cases.push(() => {
     eq(record.cellsValidated, false, `model 0x${model.toString(16)} cells must NOT be marked validated`);
     eq(
       record.cellFormat.status,
-      model === FM9 ? 'contested' : 'assumed',
+      model === FM9 ? 'contested' : 'unknown',
       `model 0x${model.toString(16)} cell-format evidence class`,
     );
     const amp = record.cells.find((c) => c.effectId === 58);
@@ -262,7 +262,7 @@ cases.push(() => {
 });
 
 // 6. PACKAGE 12: the per-model cell-format claim is explicit and stable.
-//    Only the FM3 is hardware-validated; FM9 is contested; the III is assumed.
+//    Only the FM3 is hardware-validated; FM9 is contested; the III is unknown.
 cases.push(() => {
   eq(statusCellFormatFor(FM3).status, 'validated', 'FM3 status');
   eq(isStatusCellLayoutVerified(FM3), true, 'FM3 verified');
@@ -273,7 +273,7 @@ cases.push(() => {
     /bit-packed/.test(statusCellFormatFor(FM9).note) && statusCellFormatFor(FM9).closingArtifact !== undefined,
     'FM9 cell format must name the competing decode and its closing artifact',
   );
-  eq(statusCellFormatFor(III).status, 'assumed', 'III status');
+  eq(statusCellFormatFor(III).status, 'unknown', 'III status');
   eq(isStatusCellLayoutVerified(III), false, 'III not verified');
   assert(statusCellFormatFor(III).closingArtifact !== undefined, 'III closing artifact');
   let threw = false;

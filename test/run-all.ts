@@ -198,6 +198,10 @@ import {
   GEN3_TRANSFER_PROFILE_CASE_COUNT,
 } from './gen3/common/transfer-profile.test.js';
 import {
+  runCodecBrandsTests,
+  CODEC_BRANDS_CASE_COUNT,
+} from './gen3/common/codec-brands.test.js';
+import {
   runGen3FuncCapabilitiesTests,
   GEN3_FUNC_CAPABILITIES_CASE_COUNT,
 } from './gen3/common/func-capabilities.test.js';
@@ -408,6 +412,7 @@ const tests: Array<{ name: string; run: () => void | Promise<void> }> = [
   { name: `gen3/common transfer session (${GEN3_TRANSFER_SESSION_CASE_COUNT} cases: 0x69-0x6D read-only peeks, status-5 convention)`, run: runGen3TransferSessionTests },
   { name: `gen3/common transfer engine (${GEN3_TRANSFER_ENGINE_CASE_COUNT} cases: begin/chunk/commit, 0x64 acks, abort/timeout, gating, real-fixture round-trip)`, run: runGen3TransferEngineTests },
   { name: `gen3/common transfer profile (${GEN3_TRANSFER_PROFILE_CASE_COUNT} cases: C5 profile parameters, FM3 byte identity, AM4/VP4 triad plans, no triad literal)`, run: runGen3TransferProfileTests },
+  { name: `gen3/common codec brands + P490 (${CODEC_BRANDS_CASE_COUNT} cases: four branded roles, P490 AM4-fixture round-trip, cross-profile rejection, independent C4 selectors, VP4-F7 open, wire hashes)`, run: runCodecBrandsTests },
   { name: `gen3/common func capabilities (${GEN3_FUNC_CAPABILITIES_CASE_COUNT} cases: 0x5A-0x5C/0x67-0x69 unsupported on FM3, III/FM9 unclaimed)`, run: runGen3FuncCapabilitiesTests },
   { name: `gen3/common model required (${MODEL_REQUIRED_CASE_COUNT} cases: no default model byte, unknown throws, grep gate)`, run: runModelRequiredTests },
   { name: `axe-fx-iii/status dump (${GEN3_STATUS_DUMP_CASE_COUNT} cases: 0x13 model-byte parse)`, run: runGen3StatusDumpTests },

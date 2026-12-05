@@ -930,38 +930,33 @@ export function buildSetGridCell(opts: {
 //   F0 00 01 74 <model> 01 35 00 00 00 00 00 <OP> 00 00 00 00 00
 //   00 02 00 <b21> <b22> <b23> <cks> F7
 //
-// Two formulas, branched by grid row count:
-//
-// ── 6-row grids (III model=0x10, FM9 model=0x12) ─────────────────
-// Decoded via FM9-Edit loopMIDI (26 cables, 2026-06-05):
-//   srcGp    = (srcCol − 1) × 6 + (srcRow − 1)
-//   b21      = floor(srcGp / 2)
-//   colTerm  = floor(3·(srcCol−1)/2) + 1
-//   destSign = destRow >= 3 ? 1 : 0
-//   b22      = ((srcGp & 1) << 6) | (colTerm + destSign)
-//   b23      = ((|destRow−3| + (srcCol even ? 2 : 0)) % 4) << 5
-// Row-1 even srcCol refused — encoding not yet captured (6-row only).
-//
-// CANDIDATE FILL (community, hardware-unconfirmed): the MIT-licensed
-// `ai-tone-assistant` project encodes cables from an explicit from/to pair:
-//   from_pos = (srcCol−1)·6 + (srcRow−1);  to_pos = (destCol−1)·6 + (destRow−1)
-//   d9 = from_pos >> 1                       ← equals our b21 = floor(srcGp/2)
-//   d10 = (to_pos >> 2) | ((from_pos & 1) << 6)
-//   d11 = (to_pos & 3) << 5
-// This is byte-IDENTICAL to ours for the captured corpus (source rows 2-3);
-// it DIVERGES at source row 1 and predicts the row-1 even-col fill we refuse.
-// Do NOT adopt into the active path: his row-1 prediction is itself
-// hardware-unconfirmed and his low-bits model differs from our colTerm/
-// destSign law, so it could regress validated cells. Close it with a
-// source-row-1 capture (r1c2→r1c3) before wiring.
+// One encoding for every grid size: the source and destination cell indices,
+// numbered column-major from 0, bit-packed into b21..b23:
+//   fromPos = (srcCol − 1) × rows + (srcRow − 1)
+//   toPos   = srcCol × rows + (destRow − 1)          ← dest column = srcCol + 1
+//   b21     = fromPos >> 1
+//   b22     = ((fromPos & 1) << 6) | (toPos >> 2)
+//   b23     = (toPos & 3) << 5
 //
 // ── 4-row grids (FM3 model=0x11) ──────────────────────────────────
-// Decoded via FM3-Edit loopMIDI (10 cables, 2026-06-05):
-//   srcGp    = (srcCol − 1) × 4 + (srcRow − 1)
-//   b21      = floor(srcGp / 2)
-//   b22      = ((srcGp & 1) << 6) | srcCol       ← colTerm = srcCol; no destSign
-//   b23      = (destRow − 1) << 5                 ← linear 1-indexed encoding
-// All rows 1-4 and all srcCol parity (including row-1 even-col) work.
+// Matches the FM3-Edit loopMIDI decode (10 cables, 2026-06-05) exactly:
+// there toPos >> 2 = srcCol and (toPos & 3) = destRow − 1.
+//
+// ── 6-row grids (III model=0x10, FM9 model=0x12) ─────────────────
+// This replaces a formula fitted to FM9-Edit captures (2026-06-05):
+//   colTerm  = floor(3·(srcCol−1)/2) + 1;  destSign = destRow >= 3 ? 1 : 0
+//   b22      = ((srcGp & 1) << 6) | (colTerm + destSign)
+//   b23      = ((|destRow−3| + (srcCol even ? 2 : 0)) % 4) << 5
+// which agrees with the bit-packing on the captured cells but not elsewhere:
+// it gives other bytes for 162 of the 468 FM9 cables (destination row 2 from
+// odd columns; destination rows 1, 2, 5 and 6 from even columns) and refused
+// the 36 with a row-1 source in an even column. An FM9 (fw 12.0) acks the
+// wrong frames and places no cable. The bit-packing is the community
+// "candidate fill" from the MIT-licensed `ai-tone-assistant` project that
+// this comment used to hold back pending hardware confirmation; on an FM9
+// (fw 12.0, 2026-12-04) it wired one cable from every category where the
+// formulas differ, including the row-1 even-column source r1c4→r3c5.
+// Untested on an Axe-Fx III, which shares the 6-row grid.
 
 const GRID_ROUTING_SUB_ACTION = 0x35;
 export const ROUTING_OP_CONNECT = 0x01;
@@ -974,9 +969,8 @@ export const ROUTING_OP_DISCONNECT = 0x02;
  * `op`: `ROUTING_OP_CONNECT` (0x01) or `ROUTING_OP_DISCONNECT` (0x02).
  * Defaults to connect.
  *
- * `rows`: 6 for III/FM9 (default), 4 for FM3. The formulas for b22/b23
- * differ between 6-row and 4-row grids (both byte-confirmed from
- * FM9-Edit and FM3-Edit loopMIDI captures, 2026-06-05).
+ * `rows`: 6 for III/FM9 (default), 4 for FM3. Both grid sizes use the same
+ * encoding: the source and destination cell indices, bit-packed (see below).
  */
 export function buildSetGridRouting(opts: {
   srcRow: number;
@@ -1004,34 +998,20 @@ export function buildSetGridRouting(opts: {
   if (op !== ROUTING_OP_CONNECT && op !== ROUTING_OP_DISCONNECT) {
     throw new Error(`buildSetGridRouting: op must be ROUTING_OP_CONNECT (0x01) or ROUTING_OP_DISCONNECT (0x02): ${op}`);
   }
-  // Row-1 even-col is only unresolved on 6-row grids. FM3 (4-row) encodes
-  // them correctly with the 4-row formula (confirmed cable r1c2→r1c3).
-  if (rows === 6 && srcRow === 1 && srcCol % 2 === 0) {
-    throw new Error(
-      `buildSetGridRouting: source row=1 even column (col ${srcCol}) is not yet decoded ` +
-        `for 6-row grids. Capture r1c${srcCol}→r1c${srcCol + 1}, r1c${srcCol}→r3c${srcCol + 1}, ` +
-        `r1c${srcCol}→r5c${srcCol + 1} with FM9-Edit or III-Edit to close this corner.`,
-    );
-  }
-
+  // The 3 address bytes are the source and destination cell indices bit-packed,
+  // with cells numbered column-major from 0:
+  //   fromPos = (srcCol-1)*rows + (srcRow-1);  toPos = srcCol*rows + (destRow-1)
+  //   b21 = fromPos >> 1;  b22 = ((fromPos & 1) << 6) | (toPos >> 2);  b23 = (toPos & 3) << 5
+  // For rows=4 this is exactly the FM3 formula. For rows=6 it replaces the fitted
+  // colTerm/destSign formula, which gave wrong bytes for destination rows 1, 2, 5
+  // and 6 in many columns; an FM9 (fw 12.0) acks those frames and places no cable.
+  // Hardware-checked on an FM9: r2c1→r2c2, r3c2→r1c3, r1c3→r2c4, r2c4→r5c5,
+  // r5c6→r6c7, r5c6→r2c7 and the previously refused row-1 even-column source r1c4→r3c5.
   const srcGp = (srcCol - 1) * rows + (srcRow - 1);
-  const b21 = Math.floor(srcGp / 2);
-  let b22: number;
-  let b23: number;
-
-  if (rows === 4) {
-    // FM3 4-row formula (10/10 byte-confirmed, FM3-Edit loopMIDI, 2026-06-05):
-    //   colTerm = srcCol (linear, no 3/2 scaling); no destSign.
-    //   b23 = (destRow-1)*32 (simple 0-indexed row, no mod-4 wrap).
-    b22 = ((srcGp & 1) << 6) | srcCol;
-    b23 = (destRow - 1) << 5;
-  } else {
-    // 6-row formula (III/FM9, 26/26 byte-confirmed, FM9-Edit loopMIDI, 2026-06-05):
-    const colTerm = Math.floor((3 * (srcCol - 1)) / 2) + 1;
-    const destSign = destRow >= 3 ? 1 : 0;
-    b22 = ((srcGp & 1) << 6) | (colTerm + destSign);
-    b23 = ((Math.abs(destRow - 3) + (srcCol % 2 === 0 ? 2 : 0)) % 4) << 5;
-  }
+  const toPos = srcCol * rows + (destRow - 1);
+  const b21 = srcGp >> 1;
+  const b22 = ((srcGp & 1) << 6) | (toPos >> 2);
+  const b23 = (toPos & 3) << 5;
 
   // Payload layout (bytes after fn=0x01):
   // [sub=0x35, 0, 0, 0, 0, 0, OP, 0, 0, 0, 0, 0, 0, 0x02, 0, b21, b22, b23]

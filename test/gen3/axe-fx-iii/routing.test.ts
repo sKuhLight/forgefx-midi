@@ -7,15 +7,19 @@
  *   FM3:        4 rows × 12 cols (model 0x11) — 4-row routing decoded (FM3-Edit loopMIDI)
  *   VP4:        serial 4-slot     (model 0x14) — no routing primitive
  *
- * Wire encoding formula (6-row grids only, validated against 24 FM9-Edit
- * loopMIDI captures, 2026-06-05):
+ * Wire encoding (every grid size): the source and destination cell indices,
+ * numbered column-major from 0, bit-packed into b21..b23:
  *
- *   srcGp    = (srcCol - 1) * 6 + (srcRow - 1)
- *   b21      = floor(srcGp / 2)
- *   colTerm  = floor(3 * (srcCol - 1) / 2) + 1
- *   destSign = destRow >= 3 ? 1 : 0
- *   b22      = ((srcGp & 1) << 6) | (colTerm + destSign)
- *   b23      = ((|destRow - 3| + (srcCol % 2 === 0 ? 2 : 0)) % 4) << 5
+ *   fromPos = (srcCol - 1) * rows + (srcRow - 1)
+ *   toPos   = srcCol * rows + (destRow - 1)
+ *   b21     = fromPos >> 1
+ *   b22     = ((fromPos & 1) << 6) | (toPos >> 2)
+ *   b23     = (toPos & 3) << 5
+ *
+ * The 4-row case is the FM3 formula confirmed from FM3-Edit captures. The 6-row
+ * case replaces a fitted colTerm/destSign formula; the goldens below whose bytes
+ * changed (destination row 2, and the row-1 even-column source) were checked on
+ * an FM9 (fw 12.0): the old bytes are acked but place no cable, the new ones wire.
  *
  * Frame layout (26 bytes):
  *   F0 00 01 74 <model> 01 35 00 00 00 00 00 <OP> 00 00 00 00 00 00 02 00 <b21> <b22> <b23> <cs> F7
@@ -48,13 +52,15 @@ const cases: Array<() => void> = [];
 // ─── CONNECT goldens ──────────────────────────────────────────────────────────
 
 // Case 1: r2c1 → r2c2 — same-row serial forward (most common topology).
+// b23 was 0x20 under the old 6-row formula; on an FM9 those bytes place no cable,
+// while 0x60 wires r2c1→r2c2.
 // FM9 and III both golden to verify model-byte propagation: only bytes[4]
 // (model) and bytes[24] (checksum) differ; payload bytes[6..23] are identical.
 cases.push(() => {
   const fm9 = createModernFractalCodec(FM9).buildSetGridRouting({ srcRow: 2, srcCol: 1, destRow: 2 });
   const iii = createModernFractalCodec(III).buildSetGridRouting({ srcRow: 2, srcCol: 1, destRow: 2 });
-  const wantFm9 = parseHex('f0 00 01 74 12 01 35 00 00 00 00 00 01 00 00 00 00 00 00 02 00 00 41 20 41 f7');
-  const wantIii = parseHex('f0 00 01 74 10 01 35 00 00 00 00 00 01 00 00 00 00 00 00 02 00 00 41 20 43 f7');
+  const wantFm9 = parseHex('f0 00 01 74 12 01 35 00 00 00 00 00 01 00 00 00 00 00 00 02 00 00 41 60 01 f7');
+  const wantIii = parseHex('f0 00 01 74 10 01 35 00 00 00 00 00 01 00 00 00 00 00 00 02 00 00 41 60 03 f7');
   assert(fm9.length === wantFm9.length && fm9.every((b, i) => b === wantFm9[i]),
     `FM9 r2c1→r2c2: [${hexStr(fm9)}]`);
   assert(iii.length === wantIii.length && iii.every((b, i) => b === wantIii[i]),
@@ -88,13 +94,13 @@ cases.push(() => {
 // Typical for two col-1 blocks fanning into a single row-2 chain.
 cases.push(() => {
   const got = createModernFractalCodec(FM9).buildSetGridRouting({ srcRow: 3, srcCol: 1, destRow: 2 });
-  const want = parseHex('f0 00 01 74 12 01 35 00 00 00 00 00 01 00 00 00 00 00 00 02 00 01 01 20 00 f7');
+  const want = parseHex('f0 00 01 74 12 01 35 00 00 00 00 00 01 00 00 00 00 00 00 02 00 01 01 60 40 f7');
   assert(got.length === want.length && got.every((b, i) => b === want[i]),
     `FM9 r3c1→r2c2: [${hexStr(got)}]`);
 });
 
 // Case 5: r4c1 → r6c2 — lower rows, cross-row.
-// srcGp=3, b21=1; colTerm=1, destSign=1; b22=(1<<6)|(1+1)=66=0x42; b23=(3%4)<<5=0x60
+// fromPos=3, toPos=11; b21=1; b22=(1<<6)|(11>>2)=0x42; b23=(11&3)<<5=0x60
 // cs=(A0^01^42^60)&7F=(A1^42=E3,E3^60=83)&7F=0x03
 cases.push(() => {
   const got = createModernFractalCodec(FM9).buildSetGridRouting({ srcRow: 4, srcCol: 1, destRow: 6 });
@@ -104,7 +110,7 @@ cases.push(() => {
 });
 
 // Case 6: r5c1 → r5c2 — row 5, same-row serial.
-// srcGp=4, b21=2; colTerm=1, destSign=1 (5>=3); b22=(0<<6)|(1+1)=2=0x02; b23=(2%4)<<5=0x40
+// fromPos=4, toPos=10; b21=2; b22=(0<<6)|(10>>2)=0x02; b23=(10&3)<<5=0x40
 // cs=(A0^02^02^40)&7F=(A0^40)&7F=E0&7F=0x60
 cases.push(() => {
   const got = createModernFractalCodec(FM9).buildSetGridRouting({ srcRow: 5, srcCol: 1, destRow: 5 });
@@ -114,7 +120,7 @@ cases.push(() => {
 });
 
 // Case 7: r6c1 → r6c2 — bottom row, same-row serial.
-// srcGp=5, b21=2; colTerm=1, destSign=1 (6>=3); b22=(1<<6)|(1+1)=66=0x42; b23=(3%4)<<5=0x60
+// fromPos=5, toPos=11; b21=2; b22=(1<<6)|(11>>2)=0x42; b23=(11&3)<<5=0x60
 // cs=(A0^02^42^60)&7F=(A2^42=E0,E0^60=80)&7F=0x00
 cases.push(() => {
   const got = createModernFractalCodec(FM9).buildSetGridRouting({ srcRow: 6, srcCol: 1, destRow: 6 });
@@ -141,10 +147,10 @@ cases.push(() => {
 });
 
 // Case 10: r2c2 → r2c3 — even srcCol, same-row.
-// Exercises the even-srcCol formula branch (colTerm advances, b23 adds +2 offset).
+// Even source column, destination row 2: the old 6-row formula gave 03 42 60 here.
 cases.push(() => {
   const got = createModernFractalCodec(FM9).buildSetGridRouting({ srcRow: 2, srcCol: 2, destRow: 2 });
-  const want = parseHex('f0 00 01 74 12 01 35 00 00 00 00 00 01 00 00 00 00 00 00 02 00 03 42 60 01 f7');
+  const want = parseHex('f0 00 01 74 12 01 35 00 00 00 00 00 01 00 00 00 00 00 00 02 00 03 43 20 40 f7');
   assert(got.length === want.length && got.every((b, i) => b === want[i]),
     `FM9 r2c2→r2c3: [${hexStr(got)}]`);
 });
@@ -153,7 +159,7 @@ cases.push(() => {
 // Reverb branch on row 4 merging back into row 2 chain at col 4.
 cases.push(() => {
   const got = createModernFractalCodec(FM9).buildSetGridRouting({ srcRow: 4, srcCol: 3, destRow: 2 });
-  const want = parseHex('f0 00 01 74 12 01 35 00 00 00 00 00 01 00 00 00 00 00 00 02 00 07 44 20 43 f7');
+  const want = parseHex('f0 00 01 74 12 01 35 00 00 00 00 00 01 00 00 00 00 00 00 02 00 07 44 60 03 f7');
   assert(got.length === want.length && got.every((b, i) => b === want[i]),
     `FM9 r4c3→r2c4: [${hexStr(got)}]`);
 });
@@ -178,9 +184,9 @@ cases.push(() => {
 // The 6-row grid extends to col 14 (III/FM9). srcCol max = 13.
 cases.push(() => {
   const got = createModernFractalCodec(FM9).buildSetGridRouting({ srcRow: 2, srcCol: 13, destRow: 2 });
-  // srcGp=(13-1)*6+(2-1)=73; b21=36=0x24; colTerm=floor(3*12/2)+1=18+1=19=0x13
-  // destSign=0; b22=((73&1)<<6)|(19+0)=64|19=83=0x53; b23=(1+0)%4<<5=32=0x20
-  const want = parseHex('f0 00 01 74 12 01 35 00 00 00 00 00 01 00 00 00 00 00 00 02 00 24 53 20 77 f7');
+  // fromPos=(13-1)*6+(2-1)=73, toPos=13*6+(2-1)=79; b21=36=0x24
+  // b22=((73&1)<<6)|(79>>2)=64|19=0x53; b23=(79&3)<<5=0x60
+  const want = parseHex('f0 00 01 74 12 01 35 00 00 00 00 00 01 00 00 00 00 00 00 02 00 24 53 60 37 f7');
   assert(got.length === want.length && got.every((b, i) => b === want[i]),
     `FM9 r2c13→r2c14: [${hexStr(got)}]`);
 });
@@ -193,7 +199,7 @@ cases.push(() => {
   const got = createModernFractalCodec(FM9).buildSetGridRouting({
     srcRow: 2, srcCol: 1, destRow: 2, op: ROUTING_OP_DISCONNECT,
   });
-  const want = parseHex('f0 00 01 74 12 01 35 00 00 00 00 00 02 00 00 00 00 00 00 02 00 00 41 20 42 f7');
+  const want = parseHex('f0 00 01 74 12 01 35 00 00 00 00 00 02 00 00 00 00 00 00 02 00 00 41 60 02 f7');
   assert(got.length === want.length && got.every((b, i) => b === want[i]),
     `FM9 r2c1→r2c2 DISCONNECT: [${hexStr(got)}]`);
   assert(got[12] === ROUTING_OP_DISCONNECT, `op byte: got 0x${got[12].toString(16)}, want 0x02`);
@@ -302,20 +308,11 @@ cases.push(() => {
   assert(threw, 'rows=3 (invalid) should throw');
 });
 
-// Row-1 even-col: encoding not yet decoded (4 data points, pattern not closed).
+// Row-1 even-column source: no longer refused. An FM9 (fw 12.0) wired r1c4→r3c5 with these bytes.
 cases.push(() => {
-  let threw = false;
-  try {
-    createModernFractalCodec(FM9).buildSetGridRouting({ srcRow: 1, srcCol: 2, destRow: 1 });
-  } catch { threw = true; }
-  assert(threw, 'srcRow=1 srcCol=2 (even col) should throw');
-});
-cases.push(() => {
-  let threw = false;
-  try {
-    createModernFractalCodec(FM9).buildSetGridRouting({ srcRow: 1, srcCol: 4, destRow: 1 });
-  } catch { threw = true; }
-  assert(threw, 'srcRow=1 srcCol=4 (even col) should throw');
+  const got = createModernFractalCodec(FM9).buildSetGridRouting({ srcRow: 1, srcCol: 4, destRow: 3 });
+  const want = parseHex('f0 00 01 74 12 01 35 00 00 00 00 00 01 00 00 00 00 00 00 02 00 09 06 40 6f f7');
+  assert(got.length === want.length && got.every((b, i) => b === want[i]), `FM9 r1c4→r3c5: [${hexStr(got)}]`);
 });
 
 // srcRow out of range.

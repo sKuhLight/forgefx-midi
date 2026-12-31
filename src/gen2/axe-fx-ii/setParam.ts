@@ -45,11 +45,13 @@ const FRACTAL_MFR = [0x00, 0x01, 0x74] as const;
 // MULTIPURPOSE_RESPONSE = 0x64 is the device's response envelope
 // for several write ops). See opcodes.ts for the rationale.
 const FUNC_BLOCK_PARAM = AXE_FX_II_OPCODES.PARAM_SET;            // 0x02
+const FUNC_MODIFIER = AXE_FX_II_OPCODES.MODIFIER_SET;             // 0x07
 const FUNC_BLOCK_PARAM_DIRECT = AXE_FX_II_OPCODES.SET_PARAM_DIRECT; // 0x2e
 const FUNC_SET_GRID_CELL = AXE_FX_II_OPCODES.PLACE_EFFECT;       // 0x05
 const FUNC_SET_CELL_ROUTING = AXE_FX_II_OPCODES.CONNECT_EFFECT;  // 0x06
 const FUNC_SET_PRESET_NAME = AXE_FX_II_OPCODES.SET_NAME;         // 0x09
 const FUNC_GET_PRESET_NAME = AXE_FX_II_OPCODES.QUERY_NAME;       // 0x0F
+const FUNC_GET_STORED_PRESET_NAME = AXE_FX_II_OPCODES.QUERY_NAME_BY_NUM; // 0x15
 const FUNC_BLOCK_CHANNEL = AXE_FX_II_LEGACY_OPCODES.BLOCK_CHANNEL; // 0x11
 const FUNC_GET_PRESET_NUMBER = AXE_FX_II_OPCODES.PATCHNUM;       // 0x14
 const FUNC_PATCH_DUMP = AXE_FX_II_OPCODES.PATCH_DUMP;            // 0x03
@@ -232,6 +234,51 @@ export function buildGetBlockParameterValue(
     ]);
 }
 
+/** Query a modifier field by its target effect and parameter, without changing its assignment. */
+export function buildGetModifierValue(
+    target: AxeFxIIParamId,
+    field: number,
+    opts: BuildOptions = {},
+): number[] {
+    for (const [name, value] of Object.entries({ effectId: target.effectId, paramId: target.paramId, field })) {
+        if (!Number.isInteger(value) || value < 0 || value > 0x3fff) {
+            throw new RangeError(`${name} out of range (0..16383): ${value}`);
+        }
+    }
+    return buildEnvelope(opts.modelId ?? AXE_FX_II_XL_PLUS_MODEL_ID, [
+        FUNC_MODIFIER,
+        ...encode14(target.effectId),
+        ...encode14(target.paramId),
+        ...encode14(field),
+        0, 0, 0,
+        ACTION_QUERY,
+    ]);
+}
+
+/** Decode a modifier-field response only when it matches the requested target and model. */
+export function parseGetModifierValueResponse(
+    frame: readonly number[],
+    target: AxeFxIIParamId,
+    field: number,
+    modelId: number = AXE_FX_II_XL_PLUS_MODEL_ID,
+): { value: number; label: string } {
+    if (frame.length < 18 || frame[0] !== SYSEX_START || frame[1] !== 0 ||
+        frame[2] !== 1 || frame[3] !== 0x74 || frame[4] !== modelId ||
+        frame[5] !== FUNC_MODIFIER || frame[frame.length - 1] !== SYSEX_END ||
+        !frame.slice(1, -1).every((b) => Number.isInteger(b) && b >= 0 && b <= 0x7f) ||
+        fractalChecksum(frame.slice(0, -2)) !== frame[frame.length - 2] ||
+        (frame[6] | (frame[7] << 7)) !== target.effectId ||
+        (frame[8] | (frame[9] << 7)) !== target.paramId ||
+        (frame[10] | (frame[11] << 7)) !== field || frame[14] > 3 ||
+        frame[frame.length - 3] !== 0 || frame.slice(15, -3).includes(0)) {
+        throw new Error('Invalid modifier-field response');
+    }
+    return {
+        value: unpackValue16(frame[12], frame[13], frame[14]),
+        label: String.fromCharCode(...frame.slice(15, -3)),
+    };
+}
+
 /**
  * Build a block-bypass toggle via fn=0x02 (PARAM_SET).
  *
@@ -320,6 +367,22 @@ export function parseGetBlockParameterResponse(bytes: number[]): GetBlockParamet
     return { value, label };
 }
 
+/** Validate a complete, addressed GET response before using its device-rendered value. */
+export function parseGetBlockParameterResponseChecked(
+    bytes: number[],
+    target: AxeFxIIParamId,
+    modelId: number = AXE_FX_II_XL_PLUS_MODEL_ID,
+): GetBlockParameterResponse {
+    if (bytes.length < 21 || !isGetBlockParameterResponse(bytes, target, modelId) ||
+        bytes[bytes.length - 1] !== SYSEX_END ||
+        !bytes.slice(1, -1).every((b) => Number.isInteger(b) && b >= 0 && b <= 0x7f) ||
+        fractalChecksum(bytes.slice(0, -2)) !== bytes[bytes.length - 2] ||
+        bytes[12] > 3 || bytes[bytes.length - 3] !== 0 || bytes.slice(18, -3).includes(0)) {
+        throw new Error('Invalid block-parameter response');
+    }
+    return parseGetBlockParameterResponse(bytes);
+}
+
 /**
  * Build a GET_PRESET_NAME request (function 0x0F). Empty body —
  * envelope + function + checksum + F7.
@@ -345,8 +408,8 @@ export function isGetPresetNameResponse(
  * Parse a GET_PRESET_NAME response. Body is null-terminated ASCII
  * starting at byte 6.
  */
-export function parseGetPresetNameResponse(bytes: number[]): string {
-    if (!isGetPresetNameResponse(bytes)) {
+export function parseGetPresetNameResponse(bytes: number[], expectedModelId: number = AXE_FX_II_XL_PLUS_MODEL_ID): string {
+    if (!isGetPresetNameResponse(bytes, expectedModelId)) {
         throw new Error('Bytes do not match GET_PRESET_NAME response shape');
     }
     let nullIdx = -1;
@@ -355,6 +418,36 @@ export function parseGetPresetNameResponse(bytes: number[]): string {
     }
     const labelBytes = nullIdx > 6 ? bytes.slice(6, nullIdx) : [];
     return String.fromCharCode(...labelBytes).trim();
+}
+
+/** Read a stored name without recalling the preset. The XL has six banks of 128 slots. */
+export function buildGetStoredPresetName(location: number, opts: BuildOptions = {}): number[] {
+    if (!Number.isInteger(location) || location < 0 || location >= 768) {
+        throw new RangeError(`Invalid preset location: ${location}`);
+    }
+    return buildEnvelope(opts.modelId ?? AXE_FX_II_XL_PLUS_MODEL_ID, [
+        FUNC_GET_STORED_PRESET_NAME, Math.floor(location / 128), location % 128,
+    ]);
+}
+
+/** Validate the echoed slot, framing and checksum before accepting a stored name. */
+export function parseGetStoredPresetNameResponse(
+    bytes: number[], location: number, expectedModelId: number = AXE_FX_II_XL_PLUS_MODEL_ID,
+): string {
+    const nameBytes = bytes.slice(8, -2);
+    const terminator = nameBytes.indexOf(0);
+    if (!Number.isInteger(location) || location < 0 || location >= 768 ||
+        bytes.length < 11 || bytes[0] !== SYSEX_START ||
+        bytes[1] !== 0 || bytes[2] !== 1 || bytes[3] !== 0x74 ||
+        bytes[4] !== expectedModelId || bytes[5] !== FUNC_GET_STORED_PRESET_NAME ||
+        bytes[6] !== Math.floor(location / 128) || bytes[7] !== location % 128 ||
+        bytes[bytes.length - 1] !== SYSEX_END || terminator < 0 ||
+        nameBytes.slice(0, terminator).some((b) => b < 0x20 || b > 0x7e) ||
+        nameBytes.slice(terminator + 1).some((b) => b !== 0 && b !== 0x20) ||
+        fractalChecksum(bytes.slice(0, -2)) !== bytes[bytes.length - 2]) {
+        throw new Error(`Invalid stored preset name response for location ${location}`);
+    }
+    return String.fromCharCode(...nameBytes.slice(0, terminator)).trim();
 }
 
 /**
@@ -396,6 +489,63 @@ export function buildGetAllParams(
     }
     const modelId = opts.modelId ?? AXE_FX_II_XL_PLUS_MODEL_ID;
     return buildEnvelope(modelId, [FUNC_GET_ALL_PARAMS, ...encode14(effectId)]);
+}
+
+/** True once a bulk-read response for this block has reached its footer. */
+export function isGetAllParamsResponseComplete(
+    frames: readonly (readonly number[])[],
+    effectId: number,
+    modelId: number = AXE_FX_II_XL_PLUS_MODEL_ID,
+): boolean {
+    let started = false;
+    for (const f of frames) {
+        if (f.length < 8 || f[0] !== SYSEX_START || f[1] !== 0 || f[2] !== 1 || f[3] !== 0x74 || f[4] !== modelId) continue;
+        if (f[5] === FUNC_STATE_DUMP_HEADER && f.length >= 13 && (f[6] | (f[7] << 7)) === effectId) started = true;
+        else if (started && f[5] === FUNC_STATE_DUMP_FOOTER) return true;
+    }
+    return false;
+}
+
+/** Decode a complete, checksummed fn 0x1F block-state response. */
+export function parseGetAllParamsResponse(
+    frames: readonly (readonly number[])[],
+    effectId: number,
+    modelId: number = AXE_FX_II_XL_PLUS_MODEL_ID,
+): { values: (number | null)[]; itemCount: number; opFlag: number } {
+    let itemCount: number | undefined;
+    let opFlag = 0;
+    let complete = false;
+    const values: (number | null)[] = [];
+    for (const f of frames) {
+        if (f.length < 6 || f[0] !== SYSEX_START || f[1] !== 0 || f[2] !== 1 || f[3] !== 0x74 || f[4] !== modelId) continue;
+        const fn = f[5];
+        if (fn !== FUNC_STATE_DUMP_HEADER && fn !== FUNC_STATE_DUMP_CHUNK && fn !== FUNC_STATE_DUMP_FOOTER) continue;
+        if (itemCount === undefined && (fn !== FUNC_STATE_DUMP_HEADER || f.length < 8 || (f[6] | (f[7] << 7)) !== effectId)) continue;
+        if (f.length < 8 || f[f.length - 1] !== SYSEX_END ||
+            !f.slice(1, -1).every((b) => Number.isInteger(b) && b >= 0 && b <= 0x7f) ||
+            fractalChecksum(f.slice(0, -2)) !== f[f.length - 2]) {
+            throw new Error('Invalid bulk-read frame');
+        }
+        if (fn === FUNC_STATE_DUMP_HEADER) {
+            if (itemCount !== undefined || f.length !== 13) throw new Error('Invalid bulk-read header');
+            itemCount = f[8] | (f[9] << 7);
+            opFlag = f[10];
+        } else if (fn === FUNC_STATE_DUMP_CHUNK) {
+            const count = f[6] | (f[7] << 7);
+            if (f.length !== 10 + count * 3) throw new Error('Invalid bulk-read chunk length');
+            for (let i = 0; i < count; i++) {
+                const offset = 8 + i * 3;
+                values.push(f[offset + 2] > 3 ? null : unpackValue16(f[offset], f[offset + 1], f[offset + 2]));
+            }
+            if (values.length > itemCount!) throw new Error('Too many bulk-read values');
+        } else {
+            if (f.length !== 8 || values.length !== itemCount) throw new Error('Incomplete bulk-read response');
+            complete = true;
+            break;
+        }
+    }
+    if (!complete || itemCount === undefined) throw new Error('Missing bulk-read response');
+    return { values, itemCount, opFlag };
 }
 
 /**
@@ -459,8 +609,8 @@ export function isQueryStatesResponse(
  * between the 6-byte header and the final F7. Throws if the payload is
  * not a whole number of 5-byte records.
  */
-export function parseQueryStatesResponse(bytes: number[]): QueryStateRecord[] {
-    if (!isQueryStatesResponse(bytes)) {
+export function parseQueryStatesResponse(bytes: number[], expectedModelId: number = AXE_FX_II_XL_PLUS_MODEL_ID): QueryStateRecord[] {
+    if (!isQueryStatesResponse(bytes, expectedModelId)) {
         throw new Error('parseQueryStatesResponse: not a fn 0x0E QUERY_STATES response');
     }
     const payload = bytes.slice(6, bytes.length - 1); // drop 6-byte header + trailing F7; no checksum byte
@@ -516,11 +666,13 @@ export function isGetGridLayoutResponse(
     bytes: number[],
     expectedModelId: number = AXE_FX_II_XL_PLUS_MODEL_ID,
 ): boolean {
-    if (bytes.length < 8 + 48 * 4) return false;
+    if (bytes.length !== 8 + 48 * 4) return false;
     if (bytes[0] !== SYSEX_START) return false;
     if (bytes[1] !== FRACTAL_MFR[0] || bytes[2] !== FRACTAL_MFR[1] || bytes[3] !== FRACTAL_MFR[2]) return false;
     if (bytes[4] !== expectedModelId) return false;
     if (bytes[5] !== FUNC_GET_GRID_LAYOUT) return false;
+    if (bytes[bytes.length - 1] !== SYSEX_END) return false;
+    if (bytes.slice(1, -1).some((b) => !Number.isInteger(b) || b < 0 || b > 0x7f)) return false;
     return true;
 }
 
@@ -554,8 +706,8 @@ export interface GridCell {
  *   bytes[2]: routing flags
  *   bytes[3]: unused (per wiki)
  */
-export function parseGetGridLayoutResponse(bytes: number[]): GridCell[] {
-    if (!isGetGridLayoutResponse(bytes)) {
+export function parseGetGridLayoutResponse(bytes: number[], expectedModelId: number = AXE_FX_II_XL_PLUS_MODEL_ID): GridCell[] {
+    if (!isGetGridLayoutResponse(bytes, expectedModelId)) {
         throw new Error('Bytes do not match GET_GRID_LAYOUT response shape');
     }
     const cells: GridCell[] = [];
@@ -944,7 +1096,7 @@ export function buildGetPresetNumber(opts: BuildOptions = {}): number[] {
     return buildEnvelope(modelId, [FUNC_GET_PRESET_NUMBER]);
 }
 
-export function isGetPresetNumberResponse(bytes: readonly number[]): boolean {
+export function isGetPresetNumberResponse(bytes: readonly number[], expectedModelId?: number): boolean {
     if (bytes.length < 10) return false;
     if (bytes[0] !== SYSEX_START) return false;
     if (bytes[1] !== FRACTAL_MFR[0]) return false;
@@ -955,18 +1107,24 @@ export function isGetPresetNumberResponse(bytes: readonly number[]): boolean {
     // Distinguish from a bare request echo: a response must carry the
     // two-byte preset-number payload (total length = 6 header + 2 payload
     // + 1 cs + 1 end = 10 bytes).
-    return bytes.length === 10;
+    if (bytes.length !== 10) return false;
+    if (expectedModelId !== undefined) {
+        if (bytes[4] !== expectedModelId) return false;
+        if (!bytes.slice(1, -1).every((b) => Number.isInteger(b) && b >= 0 && b <= 0x7f)) return false;
+        if (fractalChecksum(bytes.slice(0, -2)) !== bytes[bytes.length - 2]) return false;
+    }
+    return true;
 }
 
 export interface GetPresetNumberResult {
     /** 0-based wire preset number (0..16383). */
     presetNumber: number;
-    /** 1-based front-panel display slot (presetNumber + 1). */
+    /** 1-based slot (presetNumber + 1); front-panel numbering may vary by model/configuration. */
     displaySlot: number;
 }
 
-export function parseGetPresetNumberResponse(bytes: readonly number[]): GetPresetNumberResult {
-    if (!isGetPresetNumberResponse(bytes)) {
+export function parseGetPresetNumberResponse(bytes: readonly number[], expectedModelId?: number): GetPresetNumberResult {
+    if (!isGetPresetNumberResponse(bytes, expectedModelId)) {
         throw new Error(
             `parseGetPresetNumberResponse: not a GET_PRESET_NUMBER response: ${bytes.map((b) => b.toString(16).padStart(2, '0')).join(' ')}`,
         );
@@ -1199,6 +1357,23 @@ export function isSetCellRoutingResponse(bytes: readonly number[]): boolean {
     if (bytes[5] !== FUNC_MULTIPURPOSE_RESPONSE) return false;
     if (bytes[6] !== FUNC_SET_CELL_ROUTING) return false;
     return bytes[bytes.length - 1] === SYSEX_END;
+}
+
+/** Decode a model- and function-specific, checksummed status response. */
+export function parseAxeFxIIStatusResponse(
+    bytes: readonly number[],
+    modelId: number,
+    functionId: number,
+): { resultCode: number; ok: boolean } {
+    if (bytes.length !== 10 || bytes[0] !== SYSEX_START ||
+        bytes[1] !== FRACTAL_MFR[0] || bytes[2] !== FRACTAL_MFR[1] || bytes[3] !== FRACTAL_MFR[2] ||
+        bytes[4] !== modelId || bytes[5] !== FUNC_MULTIPURPOSE_RESPONSE || bytes[6] !== functionId ||
+        bytes[9] !== SYSEX_END ||
+        !bytes.slice(1, -1).every((b) => Number.isInteger(b) && b >= 0 && b <= 0x7f) ||
+        fractalChecksum(bytes.slice(0, -2)) !== bytes[8]) {
+        throw new Error('Invalid Axe-Fx II status response');
+    }
+    return { resultCode: bytes[7], ok: bytes[7] === 0 };
 }
 
 export interface SetCellRoutingResult {

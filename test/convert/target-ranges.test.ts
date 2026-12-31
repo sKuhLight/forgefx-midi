@@ -47,9 +47,16 @@ export function runTargetRangesTests(): void {
     resolveTargetRange('vp4', 'reverb', 'mix') === undefined,
     'vp4 has no device-true range table and no inferred pair → must stay undefined',
   );
+  // gen-2 Axe-Fx II cab.level: device displays dB (-80..+20). A converted -72.5 dB must
+  // normalize to 0.075 on the wire, not pass through as a raw 0.075 "075" value.
+  const axe2CabLevel = resolveTargetRange('axe-fx-ii', 'cab', 'level');
   assert(
-    resolveTargetRange('axe-fx-ii', 'amp', 'bass') === undefined,
-    'gen-2 has no range coverage → must stay undefined (param-unverified)',
+    axe2CabLevel?.min === -80 && axe2CabLevel.max === 20 && axe2CabLevel.unit === 'dB',
+    `axe-fx-ii cab level expected -80..20 dB, got ${JSON.stringify(axe2CabLevel)}`,
+  );
+  assert(
+    resolveTargetRange('axe-fx-ii', 'amp', 'type') === undefined,
+    'gen-2 enum/switch params carry no display range → must stay undefined (param-unverified)',
   );
 
   // ── Enum options ──

@@ -21,14 +21,29 @@ import {
   buildSetBlockParameterValue,
   buildSetBlockParameterValueInteger,
   buildGetBlockParameterValue,
+  parseGetBlockParameterResponseChecked,
+  buildGetModifierValue,
+  parseGetModifierValueResponse,
   buildSetBlockBypass,
   buildGetPresetName,
+  parseGetPresetNameResponse,
+  buildGetPresetNumber,
+  parseGetPresetNumberResponse,
+  buildGetStoredPresetName,
+  parseGetStoredPresetNameResponse,
+  parseGetGridLayoutResponse,
   buildSetSceneNumber,
   buildSetBlockChannel,
   buildSwitchPreset,
   buildSetPresetName,
   buildStorePreset,
+  buildSetGridCell,
+  buildSetCellRouting,
+  parseAxeFxIIStatusResponse,
   buildGetAllParams,
+  buildStateBroadcastTripleMessages,
+  isGetAllParamsResponseComplete,
+  parseGetAllParamsResponse,
   buildQueryStates,
   parseQueryStatesResponse,
   mapQueryStatesToBlocks,
@@ -162,6 +177,16 @@ const cases: Case[] = [
     built: buildStorePreset(699),
     expected: envelope([0xf0, 0x00, 0x01, 0x74, 0x07, 0x1d, 0x05, 0x3b]),
   },
+  {
+    label: 'XL add block',
+    built: buildSetGridCell({ row: 2, col: 2, blockId: 124, modelId: 6 }),
+    expected: [0xf0, 0, 1, 0x74, 6, 5, 0x7c, 0, 5, 0, 0x7f, 0xf7],
+  },
+  {
+    label: 'XL connect adjacent cells',
+    built: buildSetCellRouting({ srcRow: 2, srcCol: 2, dstRow: 2, dstCol: 3, modelId: 6 }),
+    expected: [0xf0, 0, 1, 0x74, 6, 6, 5, 9, 1, 8, 0xf7],
+  },
   // SYSEX_GET_ALL_PARAMS (function 0x1F) — bulk per-block param dump.
   // Hardware-verified  (Q8.02 XL+): sending this for AMP 1
   // (effectId 106 = 0x6A) returned a 0x74/0x75/0x76 state-broadcast
@@ -207,6 +232,19 @@ const FN0E_RESPONSE = [
 ];
 
 export function runAxeFxIISetParamTests(): void {
+  const ack = envelope([0xf0, 0, 1, 0x74, 6, 0x64, 6, 0]);
+  if (!parseAxeFxIIStatusResponse(ack, 6, 6).ok) throw new Error('XL routing ACK rejected');
+  if (parseAxeFxIIStatusResponse(envelope([0xf0, 0, 1, 0x74, 6, 0x64, 6, 4]), 6, 6).ok) throw new Error('XL error accepted');
+  for (const [frame, model, fn] of [
+    [ack, 7, 6],
+    [ack, 6, 5],
+    [[...ack.slice(0, -2), ack[8] ^ 1, 0xf7], 6, 6],
+    [ack.slice(0, -1), 6, 6],
+  ] as [number[], number, number][]) {
+    let rejected = false;
+    try { parseAxeFxIIStatusResponse(frame, model, fn); } catch { rejected = true; }
+    if (!rejected) throw new Error('Invalid XL status accepted');
+  }
   // packValue16 wiki worked example: 52421 = 0xCCC5
   //   bits  0..6 → 1000101  = 0x45
   //   bits  7..13 → 0011001 = 0x19
@@ -248,6 +286,167 @@ export function runAxeFxIISetParamTests(): void {
     throw new Error(
       `AXE_FX_II_XL_PLUS_MODEL_ID drift — expected 0x07, got 0x${AXE_FX_II_XL_PLUS_MODEL_ID.toString(16)}`,
     );
+  }
+
+  // The parsers default to XL+ but accept an explicitly targeted XL response.
+  const xlName = envelope([0xf0, 0x00, 0x01, 0x74, 0x06, 0x0f, 0x58, 0x4c, 0x00]);
+  const xlGrid = envelope([0xf0, 0x00, 0x01, 0x74, 0x06, 0x20, 106, 0, 0, 0, ...new Array<number>(47 * 4).fill(0)]);
+  if (parseGetPresetNameResponse(xlName, 0x06) !== 'XL' || parseGetGridLayoutResponse(xlGrid, 0x06)[0]?.blockId !== 106) {
+    throw new Error('XL name/grid response parsing failed');
+  }
+  for (const parse of [() => parseGetPresetNameResponse(xlName), () => parseGetGridLayoutResponse(xlGrid)]) {
+    let rejected = false;
+    try { parse(); } catch { rejected = true; }
+    if (!rejected) throw new Error('XL response must not match the default XL+ model');
+  }
+  for (const malformed of [
+    xlGrid.slice(0, -1),
+    [...xlGrid, 0],
+    [...xlGrid.slice(0, -1), 0],
+    xlGrid.map((byte, i) => i === 6 ? 0x80 : byte),
+  ]) {
+    let rejected = false;
+    try { parseGetGridLayoutResponse(malformed, 0x06); } catch { rejected = true; }
+    if (!rejected) throw new Error('Malformed XL grid response must be rejected');
+  }
+
+  // The documented current-slot query uses bank and position, not a stored-name lookup.
+  if (!eqBytes(buildGetPresetNumber({ modelId: 6 }), [0xf0, 0, 1, 0x74, 6, 0x14, 0x17, 0xf7])) {
+    throw new Error('XL current-preset query vector failed');
+  }
+  for (const n of [0, 127, 128, 699, 767]) {
+    const frame = envelope([0xf0, 0, 1, 0x74, 6, 0x14, n >> 7, n & 0x7f]);
+    if (parseGetPresetNumberResponse(frame, 6).presetNumber !== n) {
+      throw new Error(`XL current-preset response failed at ${n}`);
+    }
+  }
+  const xlNumber = envelope([0xf0, 0, 1, 0x74, 6, 0x14, 1, 2]);
+  for (const frame of [
+    xlNumber.slice(0, -1),
+    [...xlNumber.slice(0, -2), xlNumber[xlNumber.length - 2] ^ 1, 0xf7],
+    envelope([0xf0, 0, 1, 0x74, 7, 0x14, 1, 2]),
+    envelope([0xf0, 0, 1, 0x74, 6, 0x14, 0x80, 2]),
+  ]) {
+    let rejected = false;
+    try { parseGetPresetNumberResponse(frame, 6); } catch { rejected = true; }
+    if (!rejected) throw new Error('Invalid XL current-preset response accepted');
+  }
+
+  const expectedValues = Array.from({ length: 130 }, (_, i) => i * 500);
+  const bulk = buildStateBroadcastTripleMessages(106, expectedValues, { modelId: 6 });
+  const frames = [bulk.header, ...bulk.chunks, bulk.footer];
+  if (!isGetAllParamsResponseComplete(frames, 106, 6) ||
+      isGetAllParamsResponseComplete(frames.slice(0, -1), 106, 6) ||
+      JSON.stringify(parseGetAllParamsResponse(frames, 106, 6).values) !== JSON.stringify(expectedValues)) {
+    throw new Error('XL block bulk-read response failed');
+  }
+  const flagged = [...bulk.chunks[0]];
+  flagged[10] = 4;
+  flagged[flagged.length - 2] = fractalChecksum(flagged.slice(0, -2));
+  if (parseGetAllParamsResponse([bulk.header, flagged, ...bulk.chunks.slice(1), bulk.footer], 106, 6).values[0] !== null) {
+    throw new Error('Unsupported bulk-read value must not be presented as a number');
+  }
+  const corrupt = [...bulk.chunks[0]];
+  corrupt[corrupt.length - 2] ^= 1;
+  for (const bad of [
+    frames.slice(0, -1),
+    [bulk.header, corrupt, ...bulk.chunks.slice(1), bulk.footer],
+    [bulk.header, ...bulk.chunks.slice(1), bulk.footer],
+    [bulk.header, ...bulk.chunks, bulk.chunks[0], bulk.footer],
+  ]) {
+    let rejected = false;
+    try { parseGetAllParamsResponse(bad, 106, 6); } catch { rejected = true; }
+    if (!rejected) throw new Error('Invalid XL bulk-read response accepted');
+  }
+  for (const [eid, model] of [[107, 6], [106, 7]]) {
+    let rejected = false;
+    try { parseGetAllParamsResponse(frames, eid, model); } catch { rejected = true; }
+    if (!rejected) throw new Error('Bulk-read response accepted for wrong target');
+  }
+
+  // The documented individual parameter response includes the device-rendered value.
+  const paramTarget = { effectId: 106, paramId: 1 };
+  const paramResponse = [0xf0, 0, 1, 0x74, 3, 2, 0x6a, 0, 1, 0, 0x7f, 0x7f, 1, 0x3f, 0, 0, 0, 0, 0x35, 0x2e, 0x30, 0x30, 0, 0x4a, 0xf7];
+  const parsedParam = parseGetBlockParameterResponseChecked(paramResponse, paramTarget, 3);
+  if (parsedParam.value !== 32767 || parsedParam.label !== '5.00') throw new Error('Checked parameter response failed');
+  for (const [frame, target, model] of [
+    [paramResponse.slice(0, -1), paramTarget, 3],
+    [[...paramResponse.slice(0, -2), 0, 0xf7], paramTarget, 3],
+    [paramResponse, { effectId: 106, paramId: 2 }, 3],
+    [paramResponse, paramTarget, 6],
+    [envelope([...paramResponse.slice(0, -3)]), paramTarget, 3],
+    [envelope([...paramResponse.slice(0, 12), 4, ...paramResponse.slice(13, -2)]), paramTarget, 3],
+  ] as [number[], { effectId: number; paramId: number }, number][]) {
+    let rejected = false;
+    try { parseGetBlockParameterResponseChecked(frame, target, model); } catch { rejected = true; }
+    if (!rejected) throw new Error('Invalid parameter response accepted');
+  }
+
+  // The documented modifier response targets Delay 1 / Ratio, not a modifier slot.
+  const modTarget = { effectId: 112, paramId: 3 };
+  const modResponse = [0xf0, 0, 1, 0x74, 3, 7, 0x70, 0, 3, 0, 0, 0, 1, 0, 0, 0x4c, 0x46, 0x4f, 0x20, 0x31, 0x41, 0, 0x66, 0xf7];
+  if (!eqBytes(buildGetModifierValue(modTarget, 0, { modelId: 6 }), envelope([
+    0xf0, 0, 1, 0x74, 6, 7, 0x70, 0, 3, 0, 0, 0, 0, 0, 0, 0,
+  ]))) throw new Error('Modifier query must use action 0 and a zero value');
+  const modifier = parseGetModifierValueResponse(modResponse, modTarget, 0, 3);
+  if (modifier.value !== 1 || modifier.label !== 'LFO 1A') throw new Error('Modifier response decoding failed');
+  // XL hardware: Wah 1 Control, source External 1.
+  const xlModifier = [0xf0, 0, 1, 0x74, 6, 7, 0x7c, 0, 5, 0, 0, 0, 10, 0, 0, 0x45, 0x58, 0x54, 0x52, 0x4e, 0x20, 0x31, 0, 0x33, 0xf7];
+  const xlSource = parseGetModifierValueResponse(xlModifier, { effectId: 124, paramId: 5 }, 0, 6);
+  if (xlSource.value !== 10 || xlSource.label !== 'EXTRN 1') throw new Error('XL modifier source response failed');
+  const missingTerminator = envelope([...modResponse.slice(0, -3)]);
+  const highValue = envelope([...modResponse.slice(0, 14), 4, ...modResponse.slice(15, -2)]);
+  for (const [response, target, field, model] of [
+    [modResponse, modTarget, 0, 6],
+    [modResponse, { effectId: 112, paramId: 4 }, 0, 3],
+    [modResponse, modTarget, 1, 3],
+    [[...modResponse.slice(0, -2), 0, 0xf7], modTarget, 0, 3],
+    [missingTerminator, modTarget, 0, 3],
+    [highValue, modTarget, 0, 3],
+  ] as [number[], { effectId: number; paramId: number }, number, number][]) {
+    let rejected = false;
+    try { parseGetModifierValueResponse(response, target, field, model); } catch { rejected = true; }
+    if (!rejected) throw new Error('Invalid modifier response accepted');
+  }
+  for (const bad of [-1, 16384, 1.5]) {
+    let rejected = false;
+    try { buildGetModifierValue(modTarget, bad, { modelId: 6 }); } catch { rejected = true; }
+    if (!rejected) throw new Error('Invalid modifier field accepted');
+  }
+
+  // XL slot 0 and slot 767 were queried on hardware without recalling a preset.
+  const slot0 = envelope([0xf0, 0, 1, 0x74, 6, 0x15, 0, 0, 0x54, 0x65, 0x73, 0x74, 0x20, 0]);
+  if (!eqBytes(buildGetStoredPresetName(0, { modelId: 6 }), [0xf0, 0, 1, 0x74, 6, 0x15, 0, 0, 0x16, 0xf7]) ||
+      !eqBytes(buildGetStoredPresetName(767, { modelId: 6 }), [0xf0, 0, 1, 0x74, 6, 0x15, 5, 0x7f, 0x6c, 0xf7]) ||
+      parseGetStoredPresetNameResponse(slot0, 0, 6) !== 'Test') {
+    throw new Error('Stored preset name hardware vector failed');
+  }
+  const emptyName = envelope([0xf0, 0, 1, 0x74, 6, 0x15, 0, 1, 0]);
+  if (parseGetStoredPresetNameResponse(emptyName, 1, 6) !== '') throw new Error('Empty stored name failed');
+  const paddedName = envelope([0xf0, 0, 1, 0x74, 6, 0x15, 0, 1, 0x41, 0, 0x20, 0]);
+  if (parseGetStoredPresetNameResponse(paddedName, 1, 6) !== 'A') throw new Error('Padded stored name failed');
+  for (const [location, expected] of [
+    [0, [0xf0, 0, 1, 0x74, 6, 0x3c, 0, 0, 0x3f, 0xf7]],
+    [767, [0xf0, 0, 1, 0x74, 6, 0x3c, 5, 0x7f, 0x45, 0xf7]],
+  ] as [number, number[]][]) {
+    if (!eqBytes(buildSwitchPreset(location, { modelId: 6 }), expected)) {
+      throw new Error(`XL preset switch vector failed for ${location}`);
+    }
+  }
+  for (const invalid of [-1, 768, 1.5]) {
+    let rejected = false;
+    try { buildGetStoredPresetName(invalid, { modelId: 6 }); } catch { rejected = true; }
+    if (!rejected) throw new Error(`Invalid stored location ${invalid} accepted`);
+  }
+  for (const [frame, location, model] of [
+    [slot0.slice(0, -1), 0, 6],
+    [[...slot0.slice(0, -2), slot0[slot0.length - 2] ^ 1, 0xf7], 0, 6],
+    [slot0, 1, 6],
+    [slot0, 0, 7],
+  ] as [number[], number, number][]) {
+    let rejected = false;
+    try { parseGetStoredPresetNameResponse(frame, location, model); } catch { rejected = true; }
+    if (!rejected) throw new Error('Invalid stored name response accepted');
   }
 
   // fn 0x0E QUERY_STATES parse round-trip. The 62-byte capture must tile

@@ -22,7 +22,9 @@
  *   - `vp4`               — no device-true range table ships, so ranges fall
  *                           back to the catalog's AM4-inferred `displayMin/Max`
  *                           where present; otherwise `undefined`.
- *   - everything else (gen-1/gen-2) → `undefined` (param-unverified).
+ *   - gen-2 (Axe-Fx II)   — knob display ranges + units from the shared gen-2 calibration
+ *                           resolver. Enum/switch params stay `undefined` (param-unverified).
+ *   - everything else (gen-1) → `undefined` (param-unverified).
  *
  * Enum coverage today:
  *   - `am4`               — from each enum param's `enumValues` map, when it
@@ -48,6 +50,8 @@ import { FM9_RANGES } from '../gen3/fm9/ranges.generated.js';
 import { VP4_PARAMS_BY_FAMILY } from '../gen3/vp4/params.js';
 import { resolveEnumValues } from '../gen3/axe-fx-iii/enumOverlay.js';
 import { gen3TaperIsLog } from '../devices/gen3/taper.js';
+import { resolveAxeFxIIParamKind } from '../devices/gen2/calibration.js';
+import { KNOWN_PARAMS as AXE2_KNOWN_PARAMS } from '../gen2/axe-fx-ii/params.js';
 import { AXE3_ENUM_OVERRIDES } from '../gen3/axe-fx-iii/index.js';
 import { FM3_ENUM_OVERRIDES } from '../gen3/fm3/index.js';
 import { FM9_ENUM_OVERRIDES } from '../gen3/fm9/index.js';
@@ -428,6 +432,25 @@ export function resolveTargetRange(
         ...(unit ? { unit } : {}),
         ...(log ? { log } : {}),
         ...(rec.unit === 'enum' ? { kind: 'enum' as const } : {}),
+      };
+    }
+    return undefined;
+  }
+
+  // gen-2 Axe-Fx II (II / XL / XL+): knob calibration comes from the shared gen-2 resolver. Enum and
+  // switch params carry no display range, so they stay undefined (param-unverified) as before.
+  if (port === 'axe-fx-ii') {
+    const kind = resolveAxeFxIIParamKind(family, nativeName);
+    if (kind && isRealRange(kind.displayMin, kind.displayMax)) {
+      const lo = Math.min(kind.displayMin!, kind.displayMax!);
+      const hi = Math.max(kind.displayMin!, kind.displayMax!);
+      const unit = unitSymbol(kind.unit);
+      const log = (AXE2_KNOWN_PARAMS as Record<string, { displayScale?: string }>)[`${family}.${nativeName}`]?.displayScale === 'log10';
+      return {
+        min: lo,
+        max: hi,
+        ...(unit ? { unit } : {}),
+        ...(log && lo > 0 ? { log } : {}),
       };
     }
     return undefined;

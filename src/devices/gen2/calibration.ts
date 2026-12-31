@@ -322,6 +322,9 @@ const EDITOR_OBSERVED: Record<string, CalibrationEntry> = {
  *     hardware reading is authoritative for the II.
  */
 const HARDWARE_SWEPT: Record<string, CalibrationEntry> = {
+  // Range comes from the catalog (-80..20); the unit is the device-rendered "dB" (seen as -72.5 dB at wire 0.075).
+  'cab.level': { displayMin: -80, displayMax: 20, unit: 'db', provenance: 'hardware-swept' },
+
   // ── frequencies (Hz, log10) ──
   'amp.tone_freq': { displayMin: 200, displayMax: 2000, displayScale: 'log10', unit: 'hz', provenance: 'hardware-swept' },
   'amp.wslpf': { displayMin: 400, displayMax: 40000, displayScale: 'log10', unit: 'hz', provenance: 'hardware-swept' },
@@ -730,6 +733,8 @@ export const resolveAxeFxIIParamKind: ParamKindResolver = (
     displayMin = param.displayMin;
     displayMax = param.displayMax;
     displayScale = param.displayScale;
+    // The catalog carries the range but not the rendered suffix; take the unit from the overlay when one exists.
+    overlayUnit = getCalibration(block, name)?.unit;
     source = 'codec_catalog';
   } else {
     const overlay = getCalibration(block, name);
